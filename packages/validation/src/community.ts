@@ -23,14 +23,14 @@ const plainText = (max: number) =>
     .max(max, `At most ${max} characters`)
     .refine((v) => !CONTROL.test(v), 'Contains characters that are not allowed');
 
+/** A file already uploaded to the external object store: https only (kept on one line for the security-static check). */
+const mediaUrl = z.url({ protocol: /^https$/ }).max(1000);
+
 export const postMediaInputSchema = z
   .object({
     kind: z.enum(POST_MEDIA_KINDS),
     /** Location of a file already uploaded to the external object store (https only). */
-    url: z
-      .url({ protocol: /^https$/ })
-      .max(1000)
-      .optional(),
+    url: mediaUrl.optional(),
     mediaId: objectId.optional(),
     photoKey: z
       .string()
