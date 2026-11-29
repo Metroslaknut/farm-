@@ -913,6 +913,35 @@
   padding-block: var(--ds-space-1);
   font-size: var(--ds-text-sm);
 }
+.fd-mobile-cards {
+  display: none;
+}
+.fd-mobile-cards__item {
+  margin-bottom: var(--ds-space-3);
+}
+.fd-mobile-cards__item h2 {
+  margin-top: 0;
+  font-size: var(--ds-text-lg);
+}
+.fd-mobile-cards__item dl {
+  display: grid;
+  gap: var(--ds-space-2);
+  margin: 0;
+}
+.fd-mobile-cards__item dl > div {
+  display: grid;
+  grid-template-columns: minmax(6rem, 0.7fr) minmax(0, 1.3fr);
+  gap: var(--ds-space-2);
+}
+.fd-mobile-cards__item dt {
+  color: var(--ds-text-muted);
+  font-size: var(--ds-text-sm);
+}
+.fd-mobile-cards__item dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 @media (max-width: 1023px) {
   .fd-filters {
     flex-wrap: wrap;
@@ -1038,6 +1067,12 @@
 
 /* Phones: every tap target at least --ds-touch-target (44px) tall (staging QA 2026-11-25). Desktop is unchanged. */
 @media (max-width: 767px) {
+  .fd-desktop-table {
+    display: none;
+  }
+  .fd-mobile-cards {
+    display: block;
+  }
   .fd-icon-btn {
     width: var(--ds-touch-target);
     height: var(--ds-touch-target);
