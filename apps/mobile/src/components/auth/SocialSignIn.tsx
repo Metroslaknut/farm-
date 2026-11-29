@@ -14,8 +14,9 @@ const LABEL = {
 } as const satisfies Record<OAuthProviderId, string>;
 
 /**
- * "or" divider + one button per provider the API has configured (none → renders nothing, so the screen looks exactly
- * as before). Outcomes go back to the screen; errors are shown here.
+ * "or" divider + one button per provider the API has configured. If discovery is unreachable, keep Google
+ * available as a fallback: the sign-in endpoint can still work when only the discovery route is unavailable.
+ * Outcomes go back to the screen; errors are shown here.
  */
 export function SocialSignIn({
   onAuthenticated,
@@ -37,7 +38,7 @@ export function SocialSignIn({
     publicApi
       .oauthProviders(ctrl.signal)
       .then((list) => setProviders(supportedProviders(list)))
-      .catch(() => setProviders([])); // offline / not configured: password sign-in only
+      .catch(() => setProviders(['google'])); // discovery can fail while the Google sign-in route remains available
     return () => ctrl.abort();
   }, []);
 
