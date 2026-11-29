@@ -21,7 +21,7 @@ import {
   type OAuthCallback,
   type OAuthOutcome,
 } from './oauth';
-import { nativeOAuthDeps, pendingVerifier } from './oauth-native';
+import { nativeOAuthDeps, oauthRedirectUri, pendingVerifier } from './oauth-native';
 import { session } from './session';
 
 export interface AuthState {
@@ -97,7 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return completeLogin(await publicApi.login({ identifier, password }));
       },
       signInWithProvider: (provider) =>
-        signInWithProvider(provider, nativeOAuthDeps(completeLogin)),
+        signInWithProvider(provider, oauthRedirectUri, nativeOAuthDeps(completeLogin)),
       async completeOAuthRedirect(callback) {
         const verifier = await pendingVerifier.take();
         if (!verifier) return null;
