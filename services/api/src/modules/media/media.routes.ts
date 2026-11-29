@@ -15,7 +15,7 @@ import type { AppContext } from '../../context';
 import { HttpError } from '../../lib/errors';
 import { absoluteUrl, parse, requireActor } from '../../lib/http';
 import { parseObjectId } from '../../lib/object-id';
-import { authenticate } from '../../middleware/authenticate';
+import { authenticate, authenticateOptional } from '../../middleware/authenticate';
 import { rateLimits } from '../../middleware/rate-limit';
 import { createComment, listComments } from '../community/comments.service';
 import { reportContent } from '../community/moderation.service';
@@ -28,6 +28,7 @@ import {
   hostEligibility,
   listLive,
   livePlayback,
+  listPublicLive,
 } from './live.service';
 import {
   createUpload,
@@ -39,6 +40,7 @@ import {
   updateVideo,
   videoLimits,
   videoPlayback,
+  publicVideoPlayback,
 } from './videos.service';
 
 const id = (req: { params: Record<string, unknown> }) => parseObjectId(req.params['id']);
@@ -62,6 +64,20 @@ export function videosRouter(ctx: AppContext): Router {
   const router = Router();
   const limits = rateLimits(ctx.env);
   const deps = { env: ctx.env, video: ctx.video };
+  router.get(
+    '/public/:id/playback',
+    authenticateOptional(ctx),
+    limits.playback,
+    async (req, res) => {
+      const playback = await publicVideoPlayback(id(req), deps);
+      res.setHeader('cache-control', 'no-store');
+      res.json({
+        ...playback,
+        url: absoluteUrl(req, playback.url)!,
+        thumbnailUrl: absoluteUrl(req, playback.thumbnailUrl),
+      });
+    },
+  );
   router.use(authenticate(ctx));
 
   router.get('/limits', (_req, res) => {
@@ -149,6 +165,12 @@ export function videosRouter(ctx: AppContext): Router {
 export function liveRouter(ctx: AppContext): Router {
   const router = Router();
   const limits = rateLimits(ctx.env);
+  router.get('/public', authenticateOptional(ctx), limits.assistant, async (req, res) => {
+    const limit = Number(req.query['limit'] ?? 20);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 50)
+      throw new HttpError(400, 'VALIDATION_ERROR', 'Invalid limit');
+    res.json(await listPublicLive(limit));
+  });
   router.use(authenticate(ctx));
 
   router.get('/', async (req, res) => {

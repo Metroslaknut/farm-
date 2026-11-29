@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PostDTO } from '@farmplus/shared-types';
 
@@ -8,11 +8,13 @@ const request = vi.hoisted(() => vi.fn());
 vi.mock('../src/api', () => ({ api: { request } }));
 
 import { MediaGrid } from '../src/pages/community/MediaViewer';
+import { CommunityComposer } from '../src/pages/community/CommunityComposer';
 import { PostCard } from '../src/pages/community/PostCard';
 import { PostComposer } from '../src/pages/community/PostComposer';
 import FeedPage from '../src/pages/community/FeedPage';
 import ModerationPage from '../src/pages/admin/moderation';
 import { setLocale } from '../src/i18n';
+import { renderAs } from './helpers';
 
 const ID = (n: number) => String(n).padStart(24, '0');
 const post = (over: Partial<PostDTO> = {}): PostDTO => ({
@@ -29,10 +31,11 @@ const post = (over: Partial<PostDTO> = {}): PostDTO => ({
   ...over,
 });
 
-const wrap = (ui: React.ReactNode) => render(<MemoryRouter>{ui}</MemoryRouter>);
+const wrap = (ui: ReactElement) => renderAs(ui);
 
 beforeEach(() => {
   request.mockReset();
+  request.mockResolvedValue({ items: [] });
 });
 
 describe('PostCard', () => {
@@ -156,6 +159,28 @@ describe('PostCard', () => {
       }),
     );
     expect(await screen.findByText(/moderators will take a look/)).toBeTruthy();
+  });
+});
+
+describe('community composer live setup', () => {
+  it('asks for the live title and audience in a popup, then creates a browser session', async () => {
+    setLocale('en');
+    request.mockResolvedValue({
+      live: { id: ID(70), mode: 'whip' },
+      ingest: { whipUrl: 'https://mock.invalid/whip' },
+    });
+    const user = userEvent.setup();
+    renderAs(<CommunityComposer onSubmit={async () => undefined} />);
+    await user.click(screen.getByRole('button', { name: /Go live/i }));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    await user.type(screen.getByLabelText('Title'), 'Morning at the farm');
+    await user.selectOptions(screen.getByLabelText('Who can watch'), 'followers');
+    await user.click(screen.getByRole('button', { name: 'Create live stream' }));
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith('POST', '/live', {
+        body: { title: 'Morning at the farm', access: 'followers', mode: 'whip' },
+      }),
+    );
   });
 });
 
@@ -341,7 +366,7 @@ describe('community in Thai', () => {
     expect(await screen.findByText('Calf born today')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'ชุมชน' })).toBeTruthy();
     expect(screen.getByLabelText('แบ่งปันกับชุมชน')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'โพสต์' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'เปิดหน้าต่างสร้างโพสต์' })).toBeTruthy();
     expect(screen.getByRole('option', { name: 'คนที่ฉันติดตาม' })).toBeTruthy();
     expect(screen.getByRole('option', { name: 'มาแรงสัปดาห์นี้' })).toBeTruthy();
     expect(screen.getByText('ผู้ติดตาม', { selector: '.ds-badge, span' })).toBeTruthy();

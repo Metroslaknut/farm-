@@ -6,27 +6,26 @@ Mobile: `apps/mobile/app/community/**`, `src/components/community/**` (entry car
 
 ## Model
 
-| Collection        | Notes                                                                                                                              |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `posts`           | author, text (≤ 2000), ≤ 4 media (`image`/`video`, https links only), `visibility`, `status`, counters, `edits[]`, `moderation[]`  |
-| `comments`        | `postId`, `parentId` (replies are one level deep: a reply to a reply attaches to the top-level comment), status, counters, history |
-| `reactions`       | one row per `(targetType, targetId, userId)` — **unique index**; target is a post or a comment                                     |
-| `follows`         | unique `(followerId, followeeId)`                                                                                                  |
-| `content_reports` | reporter, target, reason, **snapshot of the reported content**, status, resolution; unique open report per `(reporter, target)`    |
+| Collection        | Notes                                                                                                                                                                                                     |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `posts`           | author, text (≤ 2000), ≤ 4 images or one provider video (`mediaId`), `kind` (`standard`/`live`), optional `liveSessionId`, publication state, `visibility`, `status`, counters, `edits[]`, `moderation[]` |
+| `comments`        | `postId`, `parentId` (replies are one level deep: a reply to a reply attaches to the top-level comment), status, counters, history                                                                        |
+| `reactions`       | one row per `(targetType, targetId, userId)` — **unique index**; target is a post or a comment                                                                                                            |
+| `follows`         | unique `(followerId, followeeId)`                                                                                                                                                                         |
+| `content_reports` | reporter, target, reason, **snapshot of the reported content**, status, resolution; unique open report per `(reporter, target)`                                                                           |
 
 Content `status`: `published` (visible), `hidden` / `removed` (set by moderators), `deleted` (set by the author; soft delete). Nothing is ever physically removed, so
 moderators keep the evidence and every status change is appended to `moderation[]` (who, when, why).
 
 ## Rules enforced by the API
 
-- **Authentication on everything**; the feed is for signed-in members. Public author data is only `id`, `displayName`, `avatarUrl` (never e-mail/phone).
+- Public discovery uses `GET /posts/public`: guests see published public posts only; sign-in-specific state is optional. Mutations and private/follower views still require authentication. Public author data is only `id`, `displayName`, `avatarUrl` (never e-mail/phone).
 - **Visibility** (`public` / `followers` / `private`) is decided in one function (`loadVisiblePost`). Feed, by-id read, comments, reactions and reports all go through
   it, so a post the caller may not see is `404` everywhere (indistinguishable from missing). Unfollowing removes access immediately.
 - **Edit/delete only your own content** (`404` for anyone else, even the post owner for comments, even moderators). Edits keep the previous text (last 10) and mark `editedAt`.
   Moderated content is locked for the author (`409 CONTENT_LOCKED`); the author can still delete it. A moderator can never resurrect something the author deleted.
 - **No mass assignment**: strict schemas reject `authorId`, `status`, counters, etc.
-- **Media is external**: only `https` URLs, host allow-list `MEDIA_ALLOWED_HOSTS` (same setting as animal media; required in production), MIME prefix must match the kind,
-  no duplicate URL in a post. FARM+ stores links, never files. Clients render with `referrerpolicy="no-referrer"` and lazy loading (web), text is never rendered as HTML.
+- **Media**: legacy external `https` URLs still use `MEDIA_ALLOWED_HOSTS`. Community photos are magic-byte checked, temporarily stored through existing photo storage, claimed by one author/post, then cleaned up if abandoned. Videos reference an owned `mediaId`, may be attached once, and expose no provider asset identifier; clients request short-lived playback URLs only when needed. A post with a processing video is visible only to its author until ready. FARM+ never stores video bytes.
 - **Reactions are idempotent**: the unique index decides; the counter only moves when a row was really inserted/removed (30 parallel likes → 1 row, count 1).
 - **Follows**: idempotent; not yourself; target must be an active user. `GET /users/:id/profile` shows counts of _public_ posts only.
 - **Reports**: only on content you can see, not your own, one open report per reporter/target (`409 ALREADY_REPORTED`). Moderators resolve with `dismiss` / `hide` / `remove`;
@@ -49,7 +48,9 @@ moderators keep the evidence and every status change is appended to `moderation[
 
 | Method           | Path                                          | Notes                                             |
 | ---------------- | --------------------------------------------- | ------------------------------------------------- |
-| GET / POST       | `/posts`                                      | feed / create                                     |
+| GET / POST       | `/posts`                                      | member feed / create                              |
+| GET              | `/posts/public`                               | public read-only feed (optional auth)             |
+| POST / DELETE    | `/posts/photos`, `/posts/photos/:key`         | temporary author-owned community photo upload     |
 | GET/PATCH/DELETE | `/posts/:id`                                  | read / edit (author) / soft-delete (author)       |
 | POST / DELETE    | `/posts/:id/reactions`                        | like / unlike                                     |
 | GET / POST       | `/posts/:id/comments`                         | list (`?parentId`) / create (`{body, parentId?}`) |
@@ -74,6 +75,7 @@ Errors: `404` (not found / not visible / not yours), `409 CONTENT_LOCKED`, `ALRE
   suspending the account is an Admin → Users action.
 - Trending is a simple engagement sort (see above); counters are denormalised and could drift after a manual database edit (no reconciliation job yet).
 - Rate limits are per IP and in-memory (single instance); use a shared store before running several API instances.
-- Video playback: web uses `<video>`; mobile opens videos in the system player/browser (no video library is installed). Mobile edits only the text of comments (a post's text/media/visibility are edited on web).
+- Video posts and live posts are linked to the existing media/live-session lifecycle; no video recording is created for a live stream.
+- Video playback: web uses `<video>`; mobile uses the installed `expo-video` player and signed playback endpoint. Native community posts can attach photos from the image picker; mobile editing of a post's text/media/visibility remains deferred.
 - Existing databases: new permission `content.moderate` is added at startup; the default `moderator`/`admin` roles only receive it when a role is first created, so an admin must grant
   it to already existing roles (super_admin gets it automatically).

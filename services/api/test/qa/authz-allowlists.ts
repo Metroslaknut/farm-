@@ -35,6 +35,12 @@ export const PUBLIC_ANONYMOUS: Record<string, string> = {
     "help assistant: guests get help-article search only (public content, no AI call); a valid token unlocks AI answers within daily limits; never returns anyone's data, rate limited",
   'GET /api/v1/animal-photos/:key':
     'device-uploaded animal photo for <img> tags (no token possible); the 192-bit random key is the capability, images only',
+  'GET /api/v1/posts/public':
+    'public read-only community feed; published public posts only, optional viewer state, rate limited',
+  'GET /api/v1/live/public':
+    'public read-only live discovery; public active streams only, optional viewer state, rate limited',
+  'GET /api/v1/videos/public/:id/playback':
+    'short-lived playback URL for a published public video only, rate limited; no asset identifiers exposed',
 };
 
 /** Signature-authenticated machine endpoints: anonymous callers must be refused (401), never served. */
@@ -70,6 +76,7 @@ export const SELF_SERVICE: Set<string> = new Set([
   'GET /api/v1/farm-invitations',
   'GET /api/v1/animal-types',
   'GET /api/v1/posts',
+  'GET /api/v1/posts/public',
   'GET /api/v1/marketplace/listings',
   'GET /api/v1/marketplace/favorites',
   // Whether the caller may sell: their own roles + one non-sensitive setting, read-only.
@@ -85,7 +92,9 @@ export const SELF_SERVICE: Set<string> = new Set([
   'GET /api/v1/orders',
   'GET /api/v1/videos/limits',
   'GET /api/v1/videos',
+  'GET /api/v1/videos/public/:id/playback',
   'GET /api/v1/live',
+  'GET /api/v1/live/public',
   // Whether the caller may start a live stream: their own roles + one non-sensitive setting, read-only.
   'GET /api/v1/live/eligibility',
   'GET /api/v1/wallet',

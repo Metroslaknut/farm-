@@ -21,7 +21,7 @@ src/
   lib/                   deep-links.ts · permissions.ts
 ```
 
-Feature screens are intentionally stubs ("Coming soon" + route params) — no business logic yet.
+Community/video/live feature screens remain native Expo routes. The Home tab combines the public/authenticated community feed, a horizontal live-now strip, and post/photo/video/live actions. Photo posts use the existing community photo endpoint; video upload keeps the existing direct-upload flow and native playback uses `expo-video`. Live hosting opens the configured web `/live/host` route (`EXPO_PUBLIC_WEB_BASE_URL`) because Expo Go cannot load a native broadcaster.
 
 ## Theme (white + red)
 
@@ -62,11 +62,15 @@ other schemes, `http://`) opens Home. Expo Go form `exp://host/--/path` is accep
 HTTPS universal/app links: set `FARMPLUS_LINK_HOST` at build time (adds `associatedDomains` / Android `intentFilters`) and host
 `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json` on that domain (not done here).
 
-## Permissions (prepared, not yet used by a feature)
+## Permissions
 
 `app.json` plugins declare Thai + English rationale strings for camera, microphone and photo-library access, `RECORD_AUDIO` on Android, and
 block the legacy storage permissions. `src/lib/permissions.ts` requests them just-in-time and returns `granted | denied | blocked`
-(blocked → `openAppSettings()`). Media selection should use the system picker (no broad media permission needed on Android 13+/iOS limited access).
+(blocked → `openAppSettings()`). Community photo selection uses the system picker and handles denied/blocked access with a Settings action. Camera and microphone prompts remain unused because native live hosting is deferred.
+
+## Native live hosting proposal
+
+The candidate is `react-native-webrtc` with the Expo community config plugin and a WHIP signaling adapter. It requires an Expo development build; it cannot run in Expo Go. Do not add it until a version pair is verified for this repo's Expo SDK 57 / React Native 0.86. It adds native WebRTC binaries (bundle growth varies by platform/build configuration), camera and microphone usage strings, Android `CAMERA` and `RECORD_AUDIO` permissions, and a rebuild whenever native dependencies change. The existing `expo-camera` rationale strings already cover camera/microphone use. RTMP would need a separate native encoder and should be evaluated only if WHIP is unavailable; no RTMP library is selected. Until then, live starts in the system browser. See [Expo's custom native code guide](https://docs.expo.dev/workflow/customizing/) and [react-native-webrtc](https://github.com/react-native-webrtc/react-native-webrtc).
 
 ## Verified / not verified
 

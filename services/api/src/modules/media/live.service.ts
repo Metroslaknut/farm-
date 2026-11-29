@@ -3,7 +3,7 @@ import type { CursorPage, LiveDTO, LiveIngest, PlaybackInfo } from '@farmplus/sh
 import type { CreateLiveInput } from '@farmplus/validation';
 import type { Actor } from '../../context';
 import { HttpError, forbidden, notFound } from '../../lib/errors';
-import { ACTIVE_LIVE_STATES, Follow, LiveSession, type LiveSessionDoc } from '../../models';
+import { ACTIVE_LIVE_STATES, Follow, LiveSession, Post, type LiveSessionDoc } from '../../models';
 import { recordAudit } from '../../services/audit.service';
 import {
   MODERATION_NOTICE,
@@ -30,14 +30,19 @@ export const UNSTARTED_TTL_MS = 12 * 3_600_000;
 export const MAX_LIVE_DURATION_MS = 12 * 3_600_000;
 const HOST_ROLES = ['farm_owner', 'seller'];
 
-export async function toLiveDTOs(actor: Actor, sessions: LiveSessionDoc[]): Promise<LiveDTO[]> {
+export async function toLiveDTOs(
+  actor: Actor | null,
+  sessions: LiveSessionDoc[],
+): Promise<LiveDTO[]> {
   const hosts = await authorsById(sessions.map((s) => s.hostId));
-  const followed = await followedSet(
-    actor.userId,
-    sessions.map((s) => s.hostId),
-  );
+  const followed = actor
+    ? await followedSet(
+        actor.userId,
+        sessions.map((s) => s.hostId),
+      )
+    : new Set<string>();
   return sessions.map((s) => {
-    const isHost = String(s.hostId) === actor.userId;
+    const isHost = Boolean(actor && String(s.hostId) === actor.userId);
     const notice = isHost ? MODERATION_NOTICE[s.status] : undefined;
     return {
       id: String(s._id),
@@ -45,6 +50,7 @@ export async function toLiveDTOs(actor: Actor, sessions: LiveSessionDoc[]): Prom
       title: s.title,
       description: s.description ?? null,
       access: s.access,
+      mode: s.mode ?? 'rtmps',
       state: s.state,
       status: s.status,
       startedAt: s.startedAt?.toISOString() ?? null,
@@ -54,6 +60,17 @@ export async function toLiveDTOs(actor: Actor, sessions: LiveSessionDoc[]): Prom
       ...(notice ? { moderationNotice: notice } : {}),
     };
   });
+}
+
+export async function listPublicLive(limit = 20): Promise<CursorPage<LiveDTO>> {
+  const rows = await LiveSession.find({
+    access: 'public',
+    status: 'published',
+    state: { $in: ['live', 'interrupted'] },
+  })
+    .sort({ startedAt: -1, _id: -1 })
+    .limit(Math.min(50, Math.max(1, limit)));
+  return { items: await toLiveDTOs(null, rows) };
 }
 
 const audit = (actor: Actor | null, action: string, live: LiveSessionDoc, extra = {}) =>
@@ -119,12 +136,17 @@ export async function createLive(
     );
 
   const id = new Types.ObjectId();
+  const mode = input.mode ?? 'rtmps';
   let ingest;
   try {
-    ingest = await video.createLiveInput({ liveId: String(id), title: input.title });
+    ingest = await video.createLiveInput({ liveId: String(id), title: input.title, mode });
   } catch (error) {
     if (error instanceof ProviderError) throw unavailable();
     throw error;
+  }
+  if (mode === 'whip' && !ingest.whipUrl) {
+    await video.deleteLiveInput(ingest.providerInputId).catch(() => undefined);
+    throw unavailable();
   }
   try {
     const live = await LiveSession.create({
@@ -133,13 +155,17 @@ export async function createLive(
       title: input.title,
       description: input.description ?? null,
       access: input.access,
+      mode,
       provider: video.name,
       providerInputId: ingest.providerInputId,
     });
     await audit(actor, 'live.created', live, { access: input.access });
     return {
       live: (await toLiveDTOs(actor, [live]))[0]!,
-      ingest: { rtmpsUrl: ingest.rtmpsUrl, streamKey: ingest.streamKey },
+      ingest:
+        mode === 'whip'
+          ? { whipUrl: ingest.whipUrl! }
+          : { rtmpsUrl: ingest.rtmpsUrl, streamKey: ingest.streamKey },
     };
   } catch (error) {
     // Don't leave an orphaned provider input behind (also covers losing the one-active-session race).
@@ -167,6 +193,10 @@ export async function getIngest(
     const ingest = await video.getLiveInput(live.providerInputId);
     if (!ingest) throw unavailable();
     await audit(actor, 'live.ingest_viewed', live);
+    if (live.mode === 'whip') {
+      if (!ingest.whipUrl) throw unavailable();
+      return { whipUrl: ingest.whipUrl };
+    }
     return { rtmpsUrl: ingest.rtmpsUrl, streamKey: ingest.streamKey };
   } catch (error) {
     if (error instanceof ProviderError) throw unavailable();
@@ -187,6 +217,7 @@ export async function closeSession(
   );
   if (!before) return null;
   await video.deleteLiveInput(before.providerInputId).catch(() => undefined);
+  await audit(null, 'live.ended', before, { reason });
   return before;
 }
 
@@ -196,8 +227,7 @@ export async function endLive(
   video: VideoProvider,
 ): Promise<LiveDTO> {
   const live = await loadHosted(actor, id);
-  const closed = await closeSession(live._id, 'host', video);
-  if (closed) await audit(actor, 'live.ended', closed, { reason: 'host' });
+  await closeSession(live._id, 'host', video);
   return (await toLiveDTOs(actor, [(await LiveSession.findById(live._id)) ?? live]))[0]!;
 }
 
@@ -268,11 +298,19 @@ export async function livePlayback(
   if (live.state === 'created' && String(live.hostId) !== actor.userId)
     throw new HttpError(409, 'NOT_LIVE_YET', 'This live stream has not started yet');
   try {
-    const p = await video.signedPlayback(
-      { kind: 'live', providerId: live.providerInputId },
-      PLAYBACK_TTL_SECONDS,
-    );
-    return { url: p.url, thumbnailUrl: p.thumbnailUrl, expiresAt: p.expiresAt.toISOString() };
+    const p =
+      live.mode === 'whip'
+        ? await video.signedLivePlayback(live.providerInputId, PLAYBACK_TTL_SECONDS)
+        : await video.signedPlayback(
+            { kind: 'live', providerId: live.providerInputId },
+            PLAYBACK_TTL_SECONDS,
+          );
+    return {
+      url: p.url,
+      thumbnailUrl: p.thumbnailUrl,
+      expiresAt: p.expiresAt.toISOString(),
+      protocol: live.mode === 'whip' ? 'whep' : 'hls',
+    };
   } catch (error) {
     if (error instanceof ProviderError) throw unavailable();
     throw error;
@@ -296,6 +334,45 @@ export async function onLiveConnected(providerInputId: string, provider: string)
     ],
     { updatePipeline: true },
   );
+  const live = await LiveSession.findOne({
+    provider,
+    providerInputId,
+    state: 'live',
+    status: 'published',
+  });
+  if (live) {
+    if (res.modifiedCount === 1)
+      await recordAudit({
+        actorId: live.hostId,
+        action: 'live.started',
+        targetType: 'live',
+        targetId: live._id,
+        metadata: { access: live.access },
+      });
+    const result = await Post.updateOne(
+      { liveSessionId: live._id },
+      {
+        $setOnInsert: {
+          authorId: live.hostId,
+          body: [live.title, live.description].filter(Boolean).join('\n'),
+          media: [],
+          visibility: live.access,
+          kind: 'live',
+          publicationState: 'published',
+          liveSessionId: live._id,
+        },
+      },
+      { upsert: true },
+    );
+    if (result.upsertedCount)
+      await recordAudit({
+        actorId: live.hostId,
+        action: 'post.created',
+        targetType: 'post',
+        targetId: result.upsertedId as Types.ObjectId,
+        metadata: { kind: 'live', mediaType: 'live', visibility: live.access },
+      });
+  }
   return res.modifiedCount === 1;
 }
 

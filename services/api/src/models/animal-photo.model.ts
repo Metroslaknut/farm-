@@ -10,8 +10,11 @@ import { Schema, model, type HydratedDocument, type Types } from 'mongoose';
 export interface AnimalPhotoAttrs {
   _id: Types.ObjectId;
   key: string;
-  farmId: Types.ObjectId;
-  animalId: Types.ObjectId;
+  farmId?: Types.ObjectId | null;
+  animalId?: Types.ObjectId | null;
+  /** Set for community composer uploads; those files expire unless attached to a post. */
+  communityPostId?: Types.ObjectId | null;
+  communityExpiresAt?: Date | null;
   /** Set when the photo was uploaded for a breeding record (it is then filed under the record's dam). */
   breedingRecordId?: Types.ObjectId | null;
   uploadedBy: Types.ObjectId;
@@ -26,8 +29,10 @@ export interface AnimalPhotoAttrs {
 const schema = new Schema<AnimalPhotoAttrs>(
   {
     key: { type: String, required: true, unique: true },
-    farmId: { type: Schema.Types.ObjectId, required: true, index: true },
-    animalId: { type: Schema.Types.ObjectId, required: true, index: true },
+    farmId: { type: Schema.Types.ObjectId, default: null, index: true },
+    animalId: { type: Schema.Types.ObjectId, default: null, index: true },
+    communityPostId: { type: Schema.Types.ObjectId, default: null, index: true },
+    communityExpiresAt: { type: Date, default: null },
     breedingRecordId: { type: Schema.Types.ObjectId, default: null },
     uploadedBy: { type: Schema.Types.ObjectId, required: true },
     mimeType: { type: String, required: true },
@@ -36,6 +41,11 @@ const schema = new Schema<AnimalPhotoAttrs>(
     data: { type: Buffer },
   },
   { timestamps: { createdAt: true, updatedAt: false }, collection: 'animal_photos' },
+);
+
+schema.index(
+  { communityExpiresAt: 1 },
+  { partialFilterExpression: { communityExpiresAt: { $type: 'date' } } },
 );
 
 export type AnimalPhotoDoc = HydratedDocument<AnimalPhotoAttrs>;

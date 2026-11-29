@@ -1,4 +1,4 @@
-import { Router, type Request, type RequestHandler } from 'express';
+import express, { Router, type Request, type RequestHandler } from 'express';
 import {
   commentListQuerySchema,
   createCommentSchema,
@@ -12,12 +12,20 @@ import {
 import type { AppContext } from '../../context';
 import { parse, requireActor } from '../../lib/http';
 import { parseObjectId } from '../../lib/object-id';
-import { authenticate } from '../../middleware/authenticate';
+import { authenticate, authenticateOptional } from '../../middleware/authenticate';
 import { rateLimits } from '../../middleware/rate-limit';
 import { createComment, deleteComment, listComments, updateComment } from './comments.service';
 import { follow, profileOf, unfollow } from './follows.service';
 import { reportContent } from './moderation.service';
-import { createPost, deletePost, getPost, listFeed, updatePost } from './posts.service';
+import {
+  createPost,
+  deletePost,
+  getPost,
+  listFeed,
+  listPublicFeed,
+  updatePost,
+} from './posts.service';
+import { removeCommunityPhoto, uploadCommunityPhoto } from './photos.service';
 import { react, unreact } from './reactions.service';
 
 const id = (req: Request, name = 'id') => parseObjectId(req.params[name]);
@@ -33,14 +41,36 @@ function policy(ctx: AppContext) {
 export function postsRouter(ctx: AppContext): Router {
   const router = Router();
   const limits = rateLimits(ctx.env);
+  router.get('/public', authenticateOptional(ctx), limits.assistant, async (req, res) => {
+    const query = parse(feedQuerySchema, req.query);
+    res.json(await listPublicFeed(req.actor ?? null, query));
+  });
   router.use(authenticate(ctx));
 
   router.get('/', async (req, res) => {
     res.json(await listFeed(requireActor(req), parse(feedQuerySchema, req.query)));
   });
+  router.post(
+    '/photos',
+    limits.upload,
+    express.raw({ type: 'image/*', limit: '3mb' }),
+    async (req, res) => {
+      const bytes = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+      res.status(201).json(await uploadCommunityPhoto(requireActor(req), bytes, ctx.photos));
+    },
+  );
+  router.delete('/photos/:key', async (req, res) => {
+    await removeCommunityPhoto(requireActor(req), String(req.params['key']), ctx.photos);
+    res.status(204).end();
+  });
   router.post('/', limits.post, async (req, res) => {
     res.status(201).json({
-      post: await createPost(requireActor(req), parse(createPostSchema, req.body), policy(ctx)),
+      post: await createPost(
+        requireActor(req),
+        parse(createPostSchema, req.body),
+        policy(ctx),
+        ctx.photos,
+      ),
     });
   });
   router.get('/:id', async (req, res) => {
@@ -53,11 +83,12 @@ export function postsRouter(ctx: AppContext): Router {
         id(req),
         parse(updatePostSchema, req.body),
         policy(ctx),
+        ctx.photos,
       ),
     });
   });
   router.delete('/:id', async (req, res) => {
-    await deletePost(requireActor(req), id(req));
+    await deletePost(requireActor(req), id(req), ctx.photos, ctx.video);
     res.status(204).end();
   });
 

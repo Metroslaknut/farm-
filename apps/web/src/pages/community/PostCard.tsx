@@ -22,11 +22,15 @@ export function PostCard({
   onChange,
   onRemoved,
   detail = false,
+  readOnly = false,
+  onLoginRequired,
 }: {
   post: PostDTO;
   onChange: (post: PostDTO) => void;
   onRemoved: (id: string) => void;
   detail?: boolean;
+  readOnly?: boolean;
+  onLoginRequired?: () => void;
 }) {
   const t = useT('community');
   const { dateTime } = useDateFormat();
@@ -38,8 +42,24 @@ export function PostCard({
   const [reported, setReported] = useState(false);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [shared, setShared] = useState(false);
+
+  const share = async () => {
+    const url = new URL(`/community/posts/${post.id}`, window.location.origin).toString();
+    try {
+      if (navigator.share) await navigator.share({ url });
+      else {
+        await navigator.clipboard.writeText(url);
+        setShared(true);
+      }
+    } catch (e) {
+      if (e instanceof Error && e.name === 'AbortError') return;
+      setError(errorMessage(e));
+    }
+  };
 
   const toggleLike = async () => {
+    if (readOnly) return onLoginRequired?.();
     const was = post.viewer.reacted;
     // optimistic update, rolled back if the API refuses
     onChange({
@@ -121,6 +141,15 @@ export function PostCard({
         </header>
 
         {post.moderationNotice && <Alert tone="warning">{post.moderationNotice}</Alert>}
+        {post.kind === 'live' && (
+          <p>
+            <Link to={post.liveSessionId ? `/live/${post.liveSessionId}` : '/live'}>
+              <Badge tone={post.liveState === 'live' ? 'danger' : 'warning'}>
+                {t(post.liveState === 'live' ? 'post.liveNow' : 'post.liveEnded')}
+              </Badge>
+            </Link>
+          </p>
+        )}
         {reported && <Alert tone="info">{t('common.reported')}</Alert>}
         {error && <Alert tone="danger">{error}</Alert>}
 
@@ -131,7 +160,15 @@ export function PostCard({
             onCancel={() => setEditing(false)}
             onSubmit={async (value) => {
               const res = await api.request<{ post: PostDTO }>('PATCH', `/posts/${post.id}`, {
-                body: value,
+                body: {
+                  ...value,
+                  media: value.media.map((media, index) => {
+                    const existing = post.media[index];
+                    return existing?.mediaId && media.kind === 'video' && !media.url
+                      ? { ...media, mediaId: existing.mediaId }
+                      : media;
+                  }),
+                },
               });
               onChange(res.post);
               setEditing(false);
@@ -142,7 +179,7 @@ export function PostCard({
             {post.body && (
               <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{post.body}</p>
             )}
-            <MediaGrid media={post.media} />
+            <MediaGrid media={post.media} publicOnly={readOnly} />
           </>
         )}
 
@@ -158,9 +195,16 @@ export function PostCard({
           </Button>
           {detail ? (
             <span>{plural(post.commentCount)}</span>
+          ) : readOnly ? (
+            <Button size="sm" variant="ghost" onClick={onLoginRequired}>
+              {plural(post.commentCount)}
+            </Button>
           ) : (
             <Link to={`/community/posts/${post.id}`}>{plural(post.commentCount)}</Link>
           )}
+          <Button size="sm" variant="ghost" onClick={() => void share()}>
+            {shared ? t('post.linkCopied') : t('post.share')}
+          </Button>
         </footer>
       </article>
 

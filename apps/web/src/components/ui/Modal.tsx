@@ -7,6 +7,7 @@ interface ModalProps {
   onClose: () => void;
   title: string;
   children: ReactNode;
+  className?: string | undefined;
   /** Action buttons, right-aligned. */
   footer?: ReactNode;
 }
@@ -15,7 +16,7 @@ interface ModalProps {
  * Native <dialog>.showModal(): the browser provides the focus trap, inert background, Escape handling and
  * focus return to the opener — more reliable than re-implementing them. We add backdrop-click and a labelled close button.
  */
-export function Modal({ open, onClose, title, children, footer }: ModalProps) {
+export function Modal({ open, onClose, title, children, footer, className }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const t = useT('layout');
@@ -35,7 +36,7 @@ export function Modal({ open, onClose, title, children, footer }: ModalProps) {
   return (
     <dialog
       ref={ref}
-      className="ds-modal"
+      className={['ds-modal', className].filter(Boolean).join(' ')}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault(); // we close through state so React stays the source of truth

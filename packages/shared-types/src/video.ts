@@ -46,6 +46,7 @@ export interface PlaybackInfo {
   url: string;
   thumbnailUrl?: string | undefined;
   expiresAt: string;
+  protocol?: 'hls' | 'whep' | undefined;
 }
 
 export interface VideoDTO {
@@ -96,6 +97,7 @@ export interface LiveDTO {
   title: string;
   description?: string | null;
   access: LiveAccess;
+  mode?: 'rtmps' | 'whip' | undefined;
   state: LiveState;
   status: ContentStatus;
   startedAt?: string | null;
@@ -107,8 +109,9 @@ export interface LiveDTO {
 
 /** Shown to the host only (never in lists or to viewers). */
 export interface LiveIngest {
-  rtmpsUrl: string;
-  streamKey: string;
+  rtmpsUrl?: string | undefined;
+  streamKey?: string | undefined;
+  whipUrl?: string | undefined;
 }
 
 export interface VideoLimitsDTO {

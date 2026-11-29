@@ -8,6 +8,7 @@ import { errorMessage } from '../../lib/format';
 import { pollWhileVisible } from '../../lib/poll';
 import { ReportDialog } from '../community/ReportDialog';
 import { Player } from '../videos/Player';
+import { WebRtcPlayer } from './WebRtcPlayer';
 import '../videos/videos.css';
 
 const BANNER = {
@@ -83,15 +84,25 @@ export default function LiveViewerPage() {
           className="vf-feed"
           style={{ height: '60vh', scrollSnapType: 'none', overflow: 'hidden' }}
         >
-          <Player
-            key={`${live.id}-${state === 'live'}`}
-            live
-            label={live.title}
-            active={state === 'live'}
-            muted={muted}
-            onToggleMute={() => setMuted((m) => !m)}
-            fetchPlayback={() => api.request<PlaybackInfo>('GET', `/live/${live.id}/playback`)}
-          />
+          {live.mode === 'whip' ? (
+            <WebRtcPlayer
+              key={`${live.id}-${state === 'live'}`}
+              label={live.title}
+              active={state === 'live'}
+              muted={muted}
+              fetchPlayback={() => api.request<PlaybackInfo>('GET', `/live/${live.id}/playback`)}
+            />
+          ) : (
+            <Player
+              key={`${live.id}-${state === 'live'}`}
+              live
+              label={live.title}
+              active={state === 'live'}
+              muted={muted}
+              onToggleMute={() => setMuted((m) => !m)}
+              fetchPlayback={() => api.request<PlaybackInfo>('GET', `/live/${live.id}/playback`)}
+            />
+          )}
         </div>
       )}
       {!live.viewer.isHost && state !== 'ended' && (

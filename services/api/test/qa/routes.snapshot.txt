@@ -9,6 +9,7 @@ DELETE /api/v1/marketplace/listings/:id/favorite
 DELETE /api/v1/notifications/:id
 DELETE /api/v1/posts/:id
 DELETE /api/v1/posts/:id/reactions
+DELETE /api/v1/posts/photos/:key
 DELETE /api/v1/shop/cart
 DELETE /api/v1/shop/cart/items/:productId
 DELETE /api/v1/shop/products/:id/reviews/mine
@@ -98,6 +99,7 @@ GET /api/v1/live
 GET /api/v1/live/:id
 GET /api/v1/live/:id/playback
 GET /api/v1/live/eligibility
+GET /api/v1/live/public
 GET /api/v1/marketplace/favorites
 GET /api/v1/marketplace/listings
 GET /api/v1/marketplace/listings/:id
@@ -121,6 +123,7 @@ GET /api/v1/permissions
 GET /api/v1/posts
 GET /api/v1/posts/:id
 GET /api/v1/posts/:id/comments
+GET /api/v1/posts/public
 GET /api/v1/ready
 GET /api/v1/registrations/mine
 GET /api/v1/roles
@@ -141,6 +144,7 @@ GET /api/v1/videos/:id
 GET /api/v1/videos/:id/comments
 GET /api/v1/videos/:id/playback
 GET /api/v1/videos/limits
+GET /api/v1/videos/public/:id/playback
 GET /api/v1/wallet
 GET /api/v1/wallet/transactions
 GET /api/v1/wallet/withdrawals
@@ -314,6 +318,7 @@ POST /api/v1/posts
 POST /api/v1/posts/:id/comments
 POST /api/v1/posts/:id/reactions
 POST /api/v1/posts/:id/reports
+POST /api/v1/posts/photos
 POST /api/v1/registrations
 POST /api/v1/shipping/quotes
 POST /api/v1/shop/admin/categories/:key/sales

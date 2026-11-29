@@ -114,6 +114,7 @@ The worker also reads `NODE_ENV`, `DEPLOY_ENV`, `GIT_SHA`, `LOG_LEVEL`. It needs
 | Variable                   | Meaning                                                                                                         |
 | -------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `EXPO_PUBLIC_API_BASE_URL` | API origin. **Required and `https://` for release builds** (the build fails otherwise).                         |
+| `EXPO_PUBLIC_WEB_BASE_URL` | Optional web origin. The mobile live button opens `<origin>/live/host` in the system browser.                   |
 | `FARMPLUS_LINK_HOST`       | Domain for https universal/app links (needs `apple-app-site-association` and `assetlinks.json` on that domain). |
 | `EAS_PROJECT_ID`           | Project id from `eas init` (an identifier, not a credential). Required for release builds.                      |
 | `EAS_BUILD_PROFILE`        | Set by EAS. `production` triggers the release-configuration checks.                                             |

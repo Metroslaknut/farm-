@@ -10,6 +10,7 @@ import { useTours } from '../../tours/TourProvider';
 import { useLocale, useT, type Translate } from '../../i18n';
 import { useAsync } from '../../lib/useAsync';
 import { InboxLinks } from '../inbox/InboxLinks';
+import { useInbox } from '../../lib/inbox';
 import type { NavItem } from './Header';
 import { Icon, type IconName } from './Icon';
 import { LanguageToggle } from './LanguageToggle';
@@ -60,9 +61,11 @@ export function SiteHeader() {
   const t = useT('layout');
   const tt = useT('tours');
   const tours = useTours();
+  const { counts } = useInbox();
   const [locale] = useLocale();
   // Phones (< 768px, the header's own breakpoint): the search box is too narrow for the full hint.
   const wideSearch = useMinWidth('md');
+  const mobile = typeof window.matchMedia === 'function' && !wideSearch;
 
   // The cart count follows navigation (an item added on a product page shows up on the next page).
   const cart = useAsync(
@@ -372,6 +375,36 @@ export function SiteHeader() {
                 </li>
               ))}
             </ul>
+            {mobile && (
+              <div className="site-mobile-menu__extra">
+                <div className="site-mobile-menu__preferences">
+                  <LanguageToggle />
+                  <ThemeToggle />
+                </div>
+                <Link to="/market/orders">{t('header.trackOrders')}</Link>
+                <Link to="/market/wallet">{t('header.wallet')}</Link>
+                <Link to="/help">{t('header.help')}</Link>
+                <Link to="/market/sell">{t('header.sellAnimals')}</Link>
+                <Link to="/shop?onSale=true">{t('header.promotions')}</Link>
+                {signedIn ? (
+                  <>
+                    <Link to="/farms/profile">{t('header.profile')}</Link>
+                    <Link to="/farms/settings">{t('header.settings')}</Link>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuFor(null);
+                        void auth?.logout().then(() => navigate('/farms/sign-in'));
+                      }}
+                    >
+                      {t('header.signOut')}
+                    </button>
+                  </>
+                ) : (
+                  <Link to="/farms/sign-in">{t('header.signIn')}</Link>
+                )}
+              </div>
+            )}
           </nav>
           <Link to="/market/sell" className="site-navbar__cta">
             <Icon name="plus" size={18} />
@@ -379,6 +412,40 @@ export function SiteHeader() {
           </Link>
         </div>
       </div>
+      {mobile && (
+        <nav className="site-mobile-tabs" aria-label={t('header.mainMenu')}>
+          <NavLink to="/" end aria-label={t('nav.home')}>
+            <Icon name="home" size={20} />
+            <span>{t('nav.home')}</span>
+          </NavLink>
+          <NavLink to="/videos" aria-label={t('nav.videos')}>
+            <Icon name="video" size={20} />
+            <span>{t('nav.videos')}</span>
+          </NavLink>
+          <NavLink to="/market" aria-label={t('nav.market')}>
+            <Icon name="cow" size={20} />
+            <span>{t('nav.market')}</span>
+          </NavLink>
+          <NavLink to="/notifications" aria-label={t('nav.notifications')}>
+            <Icon name="bell" size={20} />
+            <span>{t('nav.notifications')}</span>
+            {counts.notifications > 0 && (
+              <span className="site-mobile-tabs__badge">
+                {counts.notifications > 99 ? '99+' : counts.notifications}
+              </span>
+            )}
+          </NavLink>
+          <button
+            type="button"
+            aria-label={menuOpen ? t('header.closeMenu') : t('nav.menu')}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuFor(menuOpen ? null : pathname)}
+          >
+            <Icon name="menu" size={20} />
+            <span>{t('nav.menu')}</span>
+          </button>
+        </nav>
+      )}
     </header>
   );
 }

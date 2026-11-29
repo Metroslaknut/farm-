@@ -17,6 +17,7 @@ export interface LiveSessionAttrs {
   title: string;
   description?: string | null;
   access: LiveAccess;
+  mode: 'rtmps' | 'whip';
   state: LiveState;
   /** Moderation status. The stream key is NOT stored here: it is re-read from the provider for the host on request. */
   status: ContentStatus;
@@ -37,6 +38,7 @@ const schema = new Schema<LiveSessionAttrs>(
     title: { type: String, required: true, maxlength: 120 },
     description: { type: String, default: null, maxlength: 500 },
     access: { type: String, enum: LIVE_ACCESS, default: 'public' },
+    mode: { type: String, enum: ['rtmps', 'whip'], default: 'rtmps' },
     state: { type: String, enum: LIVE_STATES, default: 'created' },
     status: { type: String, enum: CONTENT_STATUSES, default: 'published' },
     provider: { type: String, required: true },

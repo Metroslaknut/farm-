@@ -131,8 +131,7 @@ curl http://localhost:4000/api/v1/health
 ## Assumptions & limitations (Part 01)
 
 - Workspace root is the current folder (`farm+`); package name is `farm-plus`. The folder is not yet a git repo.
-- Web and Mobile screens are minimal placeholders that only show API health. Mobile uses the default Expo
-  template icons/splash as placeholders (`apps/mobile/assets`) — replace with brand assets.
+- Mobile includes the Home community feed, photo/video posting, native video playback, and live viewing; livestream hosting opens the configured web host page. App icons/splash still use Expo placeholders (`apps/mobile/assets`).
 - Redis/BullMQ, Socket.IO and media storage are intentionally **not** installed yet.
 - API tests run against `mongodb-memory-server`, which downloads a `mongod` binary on first use (needs network once).
 - See the limitations list in [docs/architecture/auth.md](docs/architecture/auth.md) (no email/SMS provider yet, in-memory rate limits, etc.).

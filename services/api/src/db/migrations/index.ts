@@ -130,6 +130,42 @@ export const MIGRATIONS: Migration[] = [
       log(`nameTh set on ${filled} built-in categor${filled === 1 ? 'y' : 'ies'}`);
     },
   },
+  {
+    id: '0004-community-post-publication-state',
+    description:
+      'Adds explicit standard post kind and published publication state to legacy posts; additive, idempotent and backward compatible.',
+    async up({ db, log }) {
+      const posts = db.collection('posts');
+      let updated = 0;
+      while (true) {
+        const batch = await posts
+          .find(
+            { $or: [{ kind: { $exists: false } }, { publicationState: { $exists: false } }] },
+            { projection: { _id: 1 }, sort: { _id: 1 }, limit: 500 },
+          )
+          .toArray();
+        if (!batch.length) break;
+        const result = await posts.bulkWrite(
+          batch.map(({ _id }) => ({
+            updateOne: {
+              filter: { _id },
+              update: [
+                {
+                  $set: {
+                    kind: { $ifNull: ['$kind', 'standard'] },
+                    publicationState: { $ifNull: ['$publicationState', 'published'] },
+                  },
+                },
+              ],
+            },
+          })),
+          { ordered: false },
+        );
+        updated += result.modifiedCount;
+      }
+      log(`updated ${updated} legacy post(s)`);
+    },
+  },
 ];
 
 /**

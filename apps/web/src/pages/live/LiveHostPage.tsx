@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   LIVE_ACCESS,
   type CursorPage,
@@ -40,6 +40,8 @@ const KEY_VISIBLE_MS = 60_000;
 /** `/live/host` — create, monitor and end your live stream. Only the host ever sees the stream key. */
 export default function LiveHostPage() {
   const t = useT('live');
+  const location = useLocation();
+  const handoff = location.state as { live?: LiveDTO; ingest?: LiveIngest } | null;
   // Whether this account may host (farm owners and approved sellers): said up front, not after "Create" (QA, 28 Nov).
   const eligibility = useAsync(
     (signal) => api.request<{ canHost: boolean }>('GET', '/live/eligibility', { signal }),
@@ -48,16 +50,18 @@ export default function LiveHostPage() {
   const notHost = eligibility.data?.canHost === false;
   const { user } = useAuth();
   const me = user?.id;
-  const [live, setLive] = useState<LiveDTO | null | undefined>(undefined);
-  const [ingest, setIngest] = useState<LiveIngest>();
+  const [live, setLive] = useState<LiveDTO | null | undefined>(() => handoff?.live ?? undefined);
+  const [ingest, setIngest] = useState<LiveIngest | undefined>(() => handoff?.ingest);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [access, setAccess] = useState<LiveAccess>('public');
+  const [mode, setMode] = useState<'rtmps' | 'whip'>('rtmps');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [busy, setBusy] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [muted, setMuted] = useState(true);
   const hideTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [whipUrl, setWhipUrl] = useState<string | undefined>(() => handoff?.ingest?.whipUrl);
   // VIDEO_PROVIDER=none: a new live cannot be created (an existing one is still shown and can be ended).
   const limits = useAsync(
     (signal) => api.request<VideoLimitsDTO>('GET', '/videos/limits', { signal }),
@@ -92,6 +96,7 @@ export default function LiveHostPage() {
   }, [refresh]);
 
   const showIngest = (value: LiveIngest) => {
+    if (value.whipUrl) setWhipUrl(value.whipUrl);
     setIngest(value);
     clearTimeout(hideTimer.current);
     hideTimer.current = setTimeout(() => setIngest(undefined), KEY_VISIBLE_MS); // the key does not stay on screen
@@ -102,6 +107,7 @@ export default function LiveHostPage() {
     const payload = {
       title: title.trim(),
       access,
+      mode,
       ...(description.trim() ? { description: description.trim() } : {}),
     };
     const parsed = createLiveSchema.safeParse(payload);
@@ -145,6 +151,7 @@ export default function LiveHostPage() {
       await api.request('POST', `/live/${live.id}/end`);
       setIngest(undefined);
       setLive(null);
+      setWhipUrl(undefined);
       setConfirmEnd(false);
     } catch (e) {
       setErrors({ _form: errorMessage(e) });
@@ -206,6 +213,14 @@ export default function LiveHostPage() {
                 </option>
               ))}
             </Select>
+            <Select
+              label={t('host.mode')}
+              value={mode}
+              onChange={(e) => setMode(e.target.value as 'rtmps' | 'whip')}
+            >
+              <option value="rtmps">{t('host.modeRtmps')}</option>
+              <option value="whip">{t('host.modeBrowser')}</option>
+            </Select>
             <Button
               type="submit"
               variant="primary"
@@ -247,19 +262,24 @@ export default function LiveHostPage() {
               headingLevel={2}
               style={{ marginTop: 'var(--ds-space-4)' }}
             >
-              <Alert tone="warning">{t('host.keyWarning')}</Alert>
-              <p>
-                {t('host.server')} <code data-testid="ingest-url">{ingest.rtmpsUrl}</code>
-              </p>
-              <p>
-                {t('host.streamKey')} <code data-testid="ingest-key">{ingest.streamKey}</code>
-              </p>
-              <Button size="sm" onClick={() => setIngest(undefined)}>
-                {t('host.hide')}
-              </Button>
+              {!ingest.whipUrl && (
+                <>
+                  <Alert tone="warning">{t('host.keyWarning')}</Alert>
+                  <p>
+                    {t('host.server')} <code data-testid="ingest-url">{ingest.rtmpsUrl}</code>
+                  </p>
+                  <p>
+                    {t('host.streamKey')} <code data-testid="ingest-key">{ingest.streamKey}</code>
+                  </p>
+                  <Button size="sm" onClick={() => setIngest(undefined)}>
+                    {t('host.hide')}
+                  </Button>
+                </>
+              )}
             </Card>
           )}
-          {(live.state === 'live' || live.state === 'interrupted') && (
+          {live.mode === 'whip' && whipUrl && <BrowserBroadcaster whipUrl={whipUrl} />}
+          {live.mode !== 'whip' && (live.state === 'live' || live.state === 'interrupted') && (
             <div
               className="vf-feed"
               data-tour="live-preview"
@@ -293,5 +313,134 @@ export default function LiveHostPage() {
         <p>{t('host.endBody')}</p>
       </Modal>
     </>
+  );
+}
+
+function BrowserBroadcaster({ whipUrl }: { whipUrl: string }) {
+  const t = useT('live');
+  const video = useRef<HTMLVideoElement>(null);
+  const stream = useRef<MediaStream | undefined>(undefined);
+  const peer = useRef<RTCPeerConnection | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [facing, setFacing] = useState<'user' | 'environment'>('user');
+  const stop = () => {
+    peer.current?.close();
+    peer.current = undefined;
+    stream.current?.getTracks().forEach((track) => track.stop());
+    stream.current = undefined;
+    if (video.current) video.current.srcObject = null;
+    setBusy(false);
+  };
+  useEffect(() => stop, []);
+  const start = async () => {
+    setError('');
+    setBusy(true);
+    try {
+      const media = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+        video: { facingMode: facing },
+      });
+      stream.current = media;
+      if (video.current) video.current.srcObject = media;
+      const pc = new RTCPeerConnection();
+      peer.current = pc;
+      media.getTracks().forEach((track) => pc.addTrack(track, media));
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      if (pc.iceGatheringState !== 'complete')
+        await new Promise<void>((resolve) => {
+          const timer = window.setTimeout(resolve, 5000);
+          pc.addEventListener('icegatheringstatechange', () => {
+            if (pc.iceGatheringState === 'complete') {
+              clearTimeout(timer);
+              resolve();
+            }
+          });
+        });
+      const response = await fetch(whipUrl, {
+        method: 'POST',
+        headers: { 'content-type': 'application/sdp' },
+        body: pc.localDescription?.sdp,
+      });
+      if (!response.ok) throw new Error(`WHIP ${response.status}`);
+      await pc.setRemoteDescription({ type: 'answer', sdp: await response.text() });
+    } catch (e) {
+      stop();
+      setError(e instanceof Error ? e.message : 'Connection failed');
+    }
+  };
+  const switchCamera = async () => {
+    const nextFacing = facing === 'user' ? 'environment' : 'user';
+    try {
+      const replacement = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: nextFacing } },
+        audio: false,
+      });
+      const nextTrack = replacement.getVideoTracks()[0];
+      if (!nextTrack || !stream.current) return;
+      const previous = stream.current.getVideoTracks()[0];
+      const sender = peer.current
+        ?.getSenders()
+        .find((candidate) => candidate.track?.kind === 'video');
+      await sender?.replaceTrack(nextTrack);
+      if (previous) {
+        stream.current.removeTrack(previous);
+        previous.stop();
+      }
+      stream.current.addTrack(nextTrack);
+      replacement
+        .getTracks()
+        .filter((track) => track !== nextTrack)
+        .forEach((track) => track.stop());
+      if (video.current) video.current.srcObject = stream.current;
+      setFacing(nextFacing);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Camera unavailable');
+    }
+  };
+  return (
+    <div>
+      <video
+        ref={video}
+        autoPlay
+        muted
+        playsInline
+        style={{ width: '100%', maxHeight: '45vh', background: '#111' }}
+      />
+      {error && <Alert tone="danger">{error}</Alert>}
+      <div className="ds-row">
+        {!busy ? (
+          <Button variant="primary" onClick={() => void start()}>
+            {t('host.browserStart')}
+          </Button>
+        ) : (
+          <Button variant="danger" onClick={stop}>
+            {t('host.browserStop')}
+          </Button>
+        )}
+        {busy && <Button onClick={switchCamera}>{t('host.browserSwitchCamera')}</Button>}
+        {busy && (
+          <Button
+            onClick={() => {
+              const track = stream.current?.getVideoTracks()[0];
+              if (track) track.enabled = !track.enabled;
+            }}
+          >
+            {t('host.browserCamera')}
+          </Button>
+        )}
+        {busy && (
+          <Button
+            onClick={() => {
+              const track = stream.current?.getAudioTracks()[0];
+              if (track) track.enabled = !track.enabled;
+            }}
+          >
+            {t('host.browserMute')}
+          </Button>
+        )}
+      </div>
+    </div>
   );
 }

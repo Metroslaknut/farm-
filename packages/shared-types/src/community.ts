@@ -12,6 +12,10 @@ export type ContentStatus = (typeof CONTENT_STATUSES)[number];
 
 export const POST_MEDIA_KINDS = ['image', 'video'] as const;
 export type PostMediaKind = (typeof POST_MEDIA_KINDS)[number];
+export const POST_KINDS = ['standard', 'live'] as const;
+export type PostKind = (typeof POST_KINDS)[number];
+export const POST_PUBLICATION_STATES = ['published', 'processing', 'failed'] as const;
+export type PostPublicationState = (typeof POST_PUBLICATION_STATES)[number];
 
 export const REACTION_TYPES = ['like'] as const;
 export type ReactionType = (typeof REACTION_TYPES)[number];
@@ -57,6 +61,8 @@ export interface PostMedia {
   id: string;
   kind: PostMediaKind;
   url: string;
+  mediaId?: string | null;
+  processingState?: 'processing' | 'ready' | 'failed' | undefined;
   mimeType?: string | null;
   caption?: string | null;
 }
@@ -76,6 +82,10 @@ export interface PostDTO {
   id: string;
   author: PublicAuthor;
   body: string;
+  kind?: PostKind | undefined;
+  publicationState?: PostPublicationState | undefined;
+  liveSessionId?: string | null | undefined;
+  liveState?: 'live' | 'ended' | 'interrupted' | undefined;
   media: PostMedia[];
   visibility: PostVisibility;
   status: ContentStatus;

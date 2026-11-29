@@ -25,6 +25,15 @@ export default defineMessages({
     'new.captionLabel': 'คำบรรยายที่ {n}',
     'new.removeMedia': 'ลบสื่อที่ {n}',
     'new.addMedia': 'เพิ่มลิงก์รูปภาพหรือวิดีโอ',
+    'new.pickPhotos': 'เลือกรูปภาพ ({count}/{max})',
+    'new.removePhoto': 'ลบรูปภาพที่ {n}',
+    'new.permissionTitle': 'อนุญาตให้เข้าถึงรูปภาพ',
+    'new.permissionBody':
+      'FARM+ ต้องใช้สิทธิ์คลังรูปภาพเพื่อแนบรูปในโพสต์ คุณเลือกเปิดการตั้งค่าได้ทุกเมื่อ',
+    'new.permissionLater': 'ไว้ภายหลัง',
+    'new.openSettings': 'เปิดการตั้งค่า',
+    'new.photoRejectedTitle': 'เลือกไฟล์รูปภาพใหม่',
+    'new.photoRejectedBody': 'รองรับ JPEG, PNG หรือ WebP ขนาดไม่เกิน 3 MB ต่อรูป',
     'new.visibilityLabel': 'ใครเห็นโพสต์นี้ได้บ้าง',
     'new.storageNote':
       'รูปภาพและวิดีโอจะลิงก์ไปยังที่เก็บไฟล์ที่คุณอัปโหลดไว้ FARM+ ไม่ได้จัดเก็บไฟล์เหล่านั้น',
@@ -68,6 +77,8 @@ export default defineMessages({
     'media.playVideo': 'เล่นวิดีโอ',
     'media.playVideoCaption': 'เล่นวิดีโอ: {caption}',
     'media.videoTile': '▶ วิดีโอ',
+    'media.video.processing': 'กำลังประมวลผลวิดีโอ…',
+    'media.video.failed': 'วิดีโอนี้เล่นไม่ได้',
     'media.photo': 'รูปภาพ',
     'media.previous': 'ก่อนหน้า',
     'media.next': 'ถัดไป',
@@ -89,6 +100,7 @@ export default defineMessages({
     'post.deleteTitle': 'ลบโพสต์นี้หรือไม่?',
     'post.deleteMessage': 'โพสต์จะหายไปสำหรับทุกคน',
     'post.reported': 'ขอบคุณ ผู้ดูแลจะตรวจสอบให้',
+    'post.signInToInteract': 'เข้าสู่ระบบเพื่อมีส่วนร่วม',
 
     // Report modal (src/components/community/ReportModal.tsx)
     'report.title.post': 'รายงานโพสต์นี้',
@@ -152,6 +164,15 @@ export default defineMessages({
     'new.captionLabel': 'Caption {n}',
     'new.removeMedia': 'Remove media {n}',
     'new.addMedia': 'Add photo or video link',
+    'new.pickPhotos': 'Choose photos ({count}/{max})',
+    'new.removePhoto': 'Remove photo {n}',
+    'new.permissionTitle': 'Allow photo access',
+    'new.permissionBody':
+      'FARM+ needs photo library access to attach photos to a post. You can change this in Settings.',
+    'new.permissionLater': 'Not now',
+    'new.openSettings': 'Open Settings',
+    'new.photoRejectedTitle': 'Choose another photo',
+    'new.photoRejectedBody': 'Use a JPEG, PNG, or WebP image no larger than 3 MB.',
     'new.visibilityLabel': 'Who can see this',
     'new.storageNote':
       'Photos and videos are linked from the storage you uploaded them to; FARM+ does not store the files.',
@@ -190,6 +211,8 @@ export default defineMessages({
     'media.playVideo': 'Play video',
     'media.playVideoCaption': 'Play video: {caption}',
     'media.videoTile': '▶ Video',
+    'media.video.processing': 'Processing video…',
+    'media.video.failed': 'This video cannot be played',
     'media.photo': 'Photo',
     'media.previous': 'Previous',
     'media.next': 'Next',
@@ -210,6 +233,7 @@ export default defineMessages({
     'post.deleteTitle': 'Delete this post?',
     'post.deleteMessage': 'The post disappears for everyone.',
     'post.reported': 'Thanks — the moderators will take a look.',
+    'post.signInToInteract': 'Sign in to interact',
 
     'report.title.post': 'Report this post',
     'report.title.comment': 'Report this comment',

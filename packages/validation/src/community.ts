@@ -27,7 +27,15 @@ export const postMediaInputSchema = z
   .object({
     kind: z.enum(POST_MEDIA_KINDS),
     /** Location of a file already uploaded to the external object store (https only). */
-    url: z.url({ protocol: /^https$/ }).max(1000),
+    url: z
+      .url({ protocol: /^https$/ })
+      .max(1000)
+      .optional(),
+    mediaId: objectId.optional(),
+    photoKey: z
+      .string()
+      .regex(/^[a-f0-9]{48}$/)
+      .optional(),
     mimeType: z
       .string()
       .trim()
@@ -38,6 +46,22 @@ export const postMediaInputSchema = z
   })
   .strict()
   .superRefine((m, ctx) => {
+    const sources =
+      Number(Boolean(m.url)) + Number(Boolean(m.mediaId)) + Number(Boolean(m.photoKey));
+    if (sources !== 1)
+      ctx.addIssue({ code: 'custom', path: ['url'], message: 'Provide exactly one media source' });
+    if (m.mediaId && m.kind !== 'video')
+      ctx.addIssue({
+        code: 'custom',
+        path: ['mediaId'],
+        message: 'Only videos can reference media',
+      });
+    if (m.photoKey && m.kind !== 'image')
+      ctx.addIssue({
+        code: 'custom',
+        path: ['photoKey'],
+        message: 'Only images can reference photo uploads',
+      });
     if (!m.mimeType) return;
     const prefix = m.kind === 'image' ? 'image/' : 'video/';
     if (!m.mimeType.toLowerCase().startsWith(prefix))
@@ -50,6 +74,16 @@ export const postMediaInputSchema = z
 
 const mediaList = z.array(postMediaInputSchema).max(POST_LIMITS.media);
 
+const validMediaMix = (media: z.infer<typeof mediaList>, ctx: z.RefinementCtx) => {
+  const uploadedVideos = media.filter((m) => m.kind === 'video' && m.mediaId).length;
+  if (uploadedVideos > 0 && (uploadedVideos > 1 || media.length > 1))
+    ctx.addIssue({
+      code: 'custom',
+      path: ['media'],
+      message: 'A video must be the only attachment',
+    });
+};
+
 const hasContent = (v: { body?: string | undefined; media?: unknown[] | undefined }) =>
   (v.body && v.body.length > 0) || (v.media && v.media.length > 0);
 
@@ -60,6 +94,7 @@ export const createPostSchema = z
     visibility: z.enum(POST_VISIBILITIES).default('public'),
   })
   .strict()
+  .superRefine((v, ctx) => validMediaMix(v.media, ctx))
   .refine(hasContent, { message: 'Write something or attach a photo or video', path: ['body'] });
 
 export const updatePostSchema = z
@@ -69,6 +104,9 @@ export const updatePostSchema = z
     visibility: z.enum(POST_VISIBILITIES).optional(),
   })
   .strict()
+  .superRefine((v, ctx) => {
+    if (v.media) validMediaMix(v.media, ctx);
+  })
   .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to change' });
 
 export const createCommentSchema = z

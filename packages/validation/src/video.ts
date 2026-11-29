@@ -68,6 +68,7 @@ export const createLiveSchema = z
     title: plain(VIDEO_LIMITS.liveTitle).min(1, 'Give the live stream a title'),
     description: plain(VIDEO_LIMITS.liveDescription).optional(),
     access: z.enum(LIVE_ACCESS).default('public'),
+    mode: z.enum(['rtmps', 'whip']).default('rtmps'),
   })
   .strict();
 

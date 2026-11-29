@@ -52,3 +52,20 @@ export function authenticate(ctx: AppContext): RequestHandler {
     next();
   };
 }
+
+/** Optional bearer auth for read-only public surfaces; an invalid supplied token still fails closed. */
+export function authenticateOptional(ctx: AppContext): RequestHandler {
+  return async (req, _res, next) => {
+    const header = req.get('authorization') ?? '';
+    const match = /^Bearer\s+(\S+)$/i.exec(header);
+    if (!match?.[1]) {
+      req.actor = undefined;
+      next();
+      return;
+    }
+    const { exp, ...actor } = await authenticateToken(ctx, match[1], req.ip);
+    void exp;
+    req.actor = actor;
+    next();
+  };
+}

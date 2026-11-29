@@ -45,6 +45,14 @@ const disconnected = (input: string) =>
   postWebhook(h.app, { type: 'live.disconnected', providerInputId: input });
 
 describe('host authorization', () => {
+  it('creates a WHIP browser session and returns a browser ingest URL without a stream key', async () => {
+    const res = await send('post', await host(), '/live', { title: 'Browser live', mode: 'whip' });
+    expect(res.status).toBe(201);
+    expect(res.body.live.mode).toBe('whip');
+    expect(res.body.ingest.whipUrl).toContain('/webRTC/publish');
+    expect(res.body.ingest.streamKey).toBeUndefined();
+  });
+
   it('requires authentication', async () => {
     expect((await request(h.app).post(`${API}/live`).send({ title: 'x' })).status).toBe(401);
     expect((await request(h.app).get(`${API}/live`)).status).toBe(401);
