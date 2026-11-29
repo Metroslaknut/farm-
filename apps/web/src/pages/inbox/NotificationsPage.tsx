@@ -218,22 +218,25 @@ export default function NotificationsPage() {
       {prefs && (
         <fieldset>
           <legend>{t('notifications.prefsLegend')}</legend>
-          {NOTIFICATION_CATEGORIES.map((c) => (
-            <p key={c}>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={prefs.categories[c].inApp}
-                  disabled={prefs.categories[c].locked}
-                  onChange={(e) => void setPref(c, e.target.checked)}
-                />{' '}
-                {categoryLabel(c)}
-              </label>
-              {prefs.categories[c].locked && (
-                <span className="inbox-muted">{t('notifications.locked')}</span>
-              )}
-            </p>
-          ))}
+          {NOTIFICATION_CATEGORIES.map((c) => {
+            const preference = prefs.categories[c] ?? { inApp: true, locked: false };
+            return (
+              <p key={c}>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={preference.inApp}
+                    disabled={preference.locked}
+                    onChange={(e) => void setPref(c, e.target.checked)}
+                  />{' '}
+                  {categoryLabel(c)}
+                </label>
+                {preference.locked && (
+                  <span className="inbox-muted">{t('notifications.locked')}</span>
+                )}
+              </p>
+            );
+          })}
         </fieldset>
       )}
     </div>

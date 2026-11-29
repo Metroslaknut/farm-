@@ -2,8 +2,10 @@ import { Router, type RequestHandler } from 'express';
 import {
   commentListQuerySchema,
   createCommentSchema,
+  createLiveCommentSchema,
   createLiveSchema,
   createVideoUploadSchema,
+  liveCommentListQuerySchema,
   liveListQuerySchema,
   reactionSchema,
   reportSchema,
@@ -30,6 +32,12 @@ import {
   livePlayback,
   listPublicLive,
 } from './live.service';
+import {
+  createLiveComment,
+  heartbeatLiveViewer,
+  leaveLiveViewer,
+  listLiveComments,
+} from './live-interactions.service';
 import {
   createUpload,
   deleteVideo,
@@ -190,6 +198,30 @@ export function liveRouter(ctx: AppContext): Router {
   });
   router.post('/:id/end', async (req, res) => {
     res.json({ live: await endLive(requireActor(req), id(req), ctx.video) });
+  });
+  router.get('/:id/comments', async (req, res) => {
+    res.json(
+      await listLiveComments(
+        requireActor(req),
+        id(req),
+        parse(liveCommentListQuerySchema, req.query),
+      ),
+    );
+  });
+  router.post('/:id/comments', limits.comment, async (req, res) => {
+    res.status(201).json({
+      comment: await createLiveComment(
+        requireActor(req),
+        id(req),
+        parse(createLiveCommentSchema, req.body),
+      ),
+    });
+  });
+  router.post('/:id/viewers/heartbeat', limits.view, async (req, res) => {
+    res.json(await heartbeatLiveViewer(requireActor(req), id(req)));
+  });
+  router.delete('/:id/viewers/heartbeat', async (req, res) => {
+    res.json(await leaveLiveViewer(requireActor(req), id(req)));
   });
   // POST (not GET): the response carries the stream key, which must never end up in URLs, caches or logs.
   router.post('/:id/ingest', limits.sensitive, async (req, res) => {

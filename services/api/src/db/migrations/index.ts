@@ -166,6 +166,37 @@ export const MIGRATIONS: Migration[] = [
       log(`updated ${updated} legacy post(s)`);
     },
   },
+  {
+    id: '0005-poll-one-ballot-per-user',
+    description:
+      'Backfills legacy single-option poll votes and adds a unique per-user ballot index without deleting vote records.',
+    async up({ db, log }) {
+      const votes = db.collection('poll_votes');
+      const legacy = await votes.updateMany(
+        { optionIds: { $exists: false }, optionId: { $type: 'string' } },
+        [{ $set: { optionIds: ['$optionId'] } }],
+      );
+      log(`backfilled ${legacy.modifiedCount} legacy poll vote(s)`);
+      const duplicates = await votes
+        .aggregate([
+          {
+            $group: {
+              _id: { postId: '$postId', userId: '$userId' },
+              count: { $sum: 1 },
+            },
+          },
+          { $match: { count: { $gt: 1 } } },
+          { $limit: 1 },
+        ])
+        .toArray();
+      if (duplicates.length)
+        throw new Error(
+          `poll_votes contains multiple ballots for one user/post; review before adding poll_ballot_once: ${JSON.stringify(duplicates[0]?._id)}`,
+        );
+      await votes.createIndex({ postId: 1, userId: 1 }, { unique: true, name: 'poll_ballot_once' });
+      log('created unique poll_ballot_once index');
+    },
+  },
 ];
 
 /**

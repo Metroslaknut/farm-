@@ -14,6 +14,7 @@ export interface AnimalPhotoAttrs {
   animalId?: Types.ObjectId | null;
   /** Set for community composer uploads; those files expire unless attached to a post. */
   communityPostId?: Types.ObjectId | null;
+  communityStoryId?: Types.ObjectId | null;
   communityExpiresAt?: Date | null;
   /** Set when the photo was uploaded for a breeding record (it is then filed under the record's dam). */
   breedingRecordId?: Types.ObjectId | null;
@@ -32,6 +33,7 @@ const schema = new Schema<AnimalPhotoAttrs>(
     farmId: { type: Schema.Types.ObjectId, default: null, index: true },
     animalId: { type: Schema.Types.ObjectId, default: null, index: true },
     communityPostId: { type: Schema.Types.ObjectId, default: null, index: true },
+    communityStoryId: { type: Schema.Types.ObjectId, default: null, index: true },
     communityExpiresAt: { type: Date, default: null },
     breedingRecordId: { type: Schema.Types.ObjectId, default: null },
     uploadedBy: { type: Schema.Types.ObjectId, required: true },

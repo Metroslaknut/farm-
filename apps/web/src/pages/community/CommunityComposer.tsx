@@ -4,6 +4,7 @@ import {
   LIVE_ACCESS,
   POST_LIMITS,
   POST_VISIBILITIES,
+  type CommunityPostVisibility,
   type LiveDTO,
   type LiveIngest,
   type PostVisibility,
@@ -13,6 +14,7 @@ import {
   type VideoUploadTicket,
 } from '@farmplus/shared-types';
 import {
+  createPostSchema,
   createLiveSchema,
   createVideoUploadSchema,
   fieldErrorsFromZod,
@@ -46,8 +48,15 @@ type ComposerMedia = {
 
 export interface CommunityComposerValue {
   body: string;
-  visibility: PostVisibility;
+  visibility: CommunityPostVisibility;
   media: { kind: 'image' | 'video'; url?: string; photoKey?: string; mediaId?: string }[];
+  location?: { name: string };
+  poll?: {
+    question: string;
+    options: string[];
+    allowMultiple: boolean;
+    expiresInHours?: number;
+  };
 }
 
 const VISIBILITY_LABEL = {
@@ -72,7 +81,13 @@ export function CommunityComposer({
   const signedIn = auth?.status === 'authenticated';
   const [open, setOpen] = useState(false);
   const [body, setBody] = useState('');
+  const [location, setLocation] = useState('');
   const [visibility, setVisibility] = useState<PostVisibility>('public');
+  const [pollEnabled, setPollEnabled] = useState(false);
+  const [pollQuestion, setPollQuestion] = useState('');
+  const [pollOptions, setPollOptions] = useState(['', '']);
+  const [pollMultiple, setPollMultiple] = useState(false);
+  const [pollExpiry, setPollExpiry] = useState('24');
   const [items, setItems] = useState<ComposerMedia[]>([]);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -258,34 +273,61 @@ export function CommunityComposer({
     await Promise.all(items.map(discard));
     setItems([]);
     setBody('');
+    setLocation('');
     setVisibility('public');
+    setPollEnabled(false);
+    setPollQuestion('');
+    setPollOptions(['', '']);
+    setPollMultiple(false);
+    setPollExpiry('24');
     setError(undefined);
     setOpen(false);
   };
 
   const submit = async () => {
-    if (!body.trim() && !items.length) return setError(t('composer.contentRequired'));
+    if (!body.trim() && !items.length && !pollEnabled && !location.trim())
+      return setError(t('composer.contentRequired'));
     if (items.some((x) => x.state === 'uploading' || x.state === 'processing'))
       return setError(t('composer.waitForUpload'));
     if (items.some((x) => x.state === 'failed')) return setError(t('composer.removeFailed'));
+    const candidate = {
+      body: body.trim(),
+      visibility,
+      ...(location.trim() ? { location: { name: location.trim() } } : {}),
+      media: items.map((x) => ({
+        kind: x.kind,
+        ...(x.photoKey ? { photoKey: x.photoKey } : {}),
+        ...(x.mediaId ? { mediaId: x.mediaId } : {}),
+      })),
+      ...(pollEnabled
+        ? {
+            poll: {
+              question: pollQuestion,
+              options: pollOptions,
+              allowMultiple: pollMultiple,
+              ...(pollExpiry ? { expiresInHours: Number(pollExpiry) } : {}),
+            },
+          }
+        : {}),
+    };
+    const parsed = createPostSchema.safeParse(candidate);
+    if (!parsed.success) return setError(t('poll.invalid'));
     setBusy(true);
     setError(undefined);
     try {
-      await onSubmit({
-        body: body.trim(),
-        visibility,
-        media: items.map((x) => ({
-          kind: x.kind,
-          ...(x.photoKey ? { photoKey: x.photoKey } : {}),
-          ...(x.mediaId ? { mediaId: x.mediaId } : {}),
-        })),
-      });
+      await onSubmit(parsed.data);
       ownedVideoIds.current.clear();
       for (const preview of previews.current) URL.revokeObjectURL(preview);
       previews.current.clear();
       setItems([]);
       setBody('');
+      setLocation('');
       setVisibility('public');
+      setPollEnabled(false);
+      setPollQuestion('');
+      setPollOptions(['', '']);
+      setPollMultiple(false);
+      setPollExpiry('24');
       setOpen(false);
     } catch (e) {
       setError(errorMessage(e));
@@ -417,6 +459,12 @@ export function CommunityComposer({
             placeholder={t('composer.placeholder')}
             hint={`${body.length}/${POST_LIMITS.body}`}
           />
+          <TextField
+            label={t('composer.location')}
+            value={location}
+            maxLength={120}
+            onChange={(event) => setLocation(event.target.value)}
+          />
           <div className="community-composer__media">
             {items.map((item) => (
               <article key={item.preview} className="community-composer__item">
@@ -471,7 +519,70 @@ export function CommunityComposer({
                 </option>
               ))}
             </Select>
+            <Button onClick={() => setPollEnabled((enabled) => !enabled)}>
+              {pollEnabled ? t('poll.remove') : t('poll.add')}
+            </Button>
           </div>
+          {pollEnabled && (
+            <fieldset className="community-composer__poll">
+              <legend>{t('poll.title')}</legend>
+              <TextField
+                label={t('poll.question')}
+                value={pollQuestion}
+                maxLength={200}
+                onChange={(event) => setPollQuestion(event.target.value)}
+              />
+              {pollOptions.map((option, index) => (
+                <div className="ds-row" key={index}>
+                  <TextField
+                    label={t('poll.option', { index: index + 1 })}
+                    value={option}
+                    maxLength={100}
+                    onChange={(event) =>
+                      setPollOptions((all) =>
+                        all.map((current, optionIndex) =>
+                          optionIndex === index ? event.target.value : current,
+                        ),
+                      )
+                    }
+                  />
+                  {pollOptions.length > 2 && (
+                    <Button
+                      size="sm"
+                      onClick={() =>
+                        setPollOptions((all) =>
+                          all.filter((_, optionIndex) => optionIndex !== index),
+                        )
+                      }
+                    >
+                      {t('common.remove')}
+                    </Button>
+                  )}
+                </div>
+              ))}
+              {pollOptions.length < 6 && (
+                <Button size="sm" onClick={() => setPollOptions((all) => [...all, ''])}>
+                  {t('poll.addOption')}
+                </Button>
+              )}
+              <label>
+                <input
+                  type="checkbox"
+                  checked={pollMultiple}
+                  onChange={(event) => setPollMultiple(event.target.checked)}
+                />
+                {t('poll.multiple')}
+              </label>
+              <TextField
+                type="number"
+                label={t('poll.expiry')}
+                min={1}
+                max={720}
+                value={pollExpiry}
+                onChange={(event) => setPollExpiry(event.target.value)}
+              />
+            </fieldset>
+          )}
         </div>
       </Modal>
       <Modal

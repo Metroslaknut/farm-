@@ -7,6 +7,8 @@ export * from './farms';
 export * from './forms';
 export * from './records';
 export * from './community';
+export * from './stories';
+export * from './groups';
 export * from './video';
 export * from './marketplace';
 export * from './orders';

@@ -87,6 +87,55 @@ export async function claimCommunityPhotos(
   );
 }
 
+/** Claim temporary community uploads for an ephemeral story until the story expires. */
+export async function claimCommunityStoryPhotos(
+  actor: Actor,
+  storyId: Types.ObjectId,
+  keys: string[],
+  expiresAt: Date,
+  photos: PhotoStorage | null,
+): Promise<Map<string, { url: string; mimeType: string }>> {
+  if (!keys.length) return new Map();
+  if (new Set(keys).size !== keys.length)
+    throw new HttpError(400, 'DUPLICATE_MEDIA', 'A photo is attached twice');
+  const rows = await AnimalPhoto.find({
+    key: { $in: keys },
+    uploadedBy: actor.userId,
+    communityExpiresAt: { $gt: new Date() },
+    communityPostId: null,
+    communityStoryId: null,
+  }).select('key mimeType storage');
+  if (rows.length !== keys.length) throw notFound('Uploaded photo not found');
+  const result = await AnimalPhoto.updateMany(
+    {
+      _id: { $in: rows.map((row) => row._id) },
+      communityPostId: null,
+      communityStoryId: null,
+    },
+    { $set: { communityStoryId: storyId, communityExpiresAt: expiresAt } },
+  );
+  if (result.modifiedCount !== rows.length) {
+    await AnimalPhoto.updateMany(
+      { _id: { $in: rows.map((row) => row._id) }, communityStoryId: storyId },
+      { $set: { communityStoryId: null, communityExpiresAt: new Date(Date.now() + TEMP_TTL_MS) } },
+    );
+    throw notFound('Uploaded photo not found');
+  }
+  return new Map(
+    rows.map((row) => [
+      row.key,
+      { url: photos?.urlFor(row.key) ?? `/api/v1/animal-photos/${row.key}`, mimeType: row.mimeType },
+    ]),
+  );
+}
+
+export async function releaseCommunityStoryPhotos(storyId: Types.ObjectId): Promise<void> {
+  await AnimalPhoto.updateMany(
+    { communityStoryId: storyId },
+    { $set: { communityStoryId: null, communityExpiresAt: new Date() } },
+  );
+}
+
 export async function releaseCommunityPhotos(postId: Types.ObjectId): Promise<void> {
   await AnimalPhoto.updateMany(
     { communityPostId: postId },

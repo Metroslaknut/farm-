@@ -25,10 +25,12 @@ export const VIDEO_UPLOAD_MIME_TYPES = [
   'video/x-m4v',
 ] as const;
 
-export const LIVE_STATES = ['created', 'live', 'interrupted', 'ended', 'failed'] as const;
+export const LIVE_STATES = ['created', 'scheduled', 'live', 'interrupted', 'ended', 'failed'] as const;
 export type LiveState = (typeof LIVE_STATES)[number];
 export const LIVE_ACCESS = ['public', 'followers'] as const;
 export type LiveAccess = (typeof LIVE_ACCESS)[number];
+export const LIVE_RECORDING_STATUSES = ['none', 'recording', 'ready', 'unavailable'] as const;
+export type LiveRecordingStatus = (typeof LIVE_RECORDING_STATUSES)[number];
 
 export const VIDEO_LIMITS = {
   title: 120,
@@ -96,15 +98,36 @@ export interface LiveDTO {
   host: PublicAuthor;
   title: string;
   description?: string | null;
+  thumbnailUrl?: string | null;
   access: LiveAccess;
   mode?: 'rtmps' | 'whip' | undefined;
   state: LiveState;
   status: ContentStatus;
+  scheduledFor?: string | null;
   startedAt?: string | null;
   endedAt?: string | null;
+  viewerCount?: number;
+  peakViewerCount?: number;
+  recordingStatus?: LiveRecordingStatus;
+  replayVideoId?: string | null;
   createdAt: string;
   viewer: { isHost: boolean; followsHost: boolean };
   moderationNotice?: string | undefined;
+}
+
+export interface LiveCommentDTO {
+  id: string;
+  liveId: string;
+  author: PublicAuthor;
+  body: string;
+  createdAt: string;
+}
+
+export interface LiveReactionDTO {
+  liveId: string;
+  userId: string;
+  type: import('./community').ReactionType;
+  createdAt: string;
 }
 
 /** Shown to the host only (never in lists or to viewers). */

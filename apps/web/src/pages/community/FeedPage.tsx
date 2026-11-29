@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   FEED_SCOPES,
   FEED_SORTS,
@@ -9,21 +9,26 @@ import {
   type PostDTO,
 } from '@farmplus/shared-types';
 import { api } from '../../api';
-import { Alert, Button, Modal, Select } from '../../components/ui';
+import { Alert, Button, Modal, Select, TextField } from '../../components/ui';
 import { useAuth } from '../../auth/AuthContext';
 import { CommunityComposer } from './CommunityComposer';
 import { useT } from '../../i18n';
 import { PostCard } from './PostCard';
 import { usePagedList } from './usePagedList';
 import { useAsync } from '../../lib/useAsync';
+import { StoryCarousel } from './StoryCarousel';
 
 const SCOPE_LABEL = {
   all: 'feed.scope.all',
   following: 'feed.scope.following',
+  videos: 'feed.scope.videos',
+  saved: 'feed.scope.saved',
 } as const satisfies Record<FeedScope, string>;
 const SORT_LABEL = {
   recent: 'feed.sort.recent',
   trending: 'feed.sort.trending',
+  relevant: 'feed.sort.relevant',
+  recommended: 'feed.sort.recommended',
 } as const satisfies Record<FeedSort, string>;
 
 /** `/community`: composer + paginated feed. */
@@ -31,6 +36,9 @@ export default function FeedPage() {
   const t = useT('community');
   const { status } = useAuth();
   const signedIn = status === 'authenticated';
+  const [searchParams, setSearchParams] = useSearchParams();
+  const queryText = searchParams.get('q') ?? '';
+  const hashtag = searchParams.get('hashtag') ?? '';
   const [loginPrompt, setLoginPrompt] = useState(false);
   const [scope, setScope] = useState<FeedScope>('all');
   const [sort, setSort] = useState<FeedSort>('recent');
@@ -38,6 +46,8 @@ export default function FeedPage() {
     scope,
     sort,
     limit: 10,
+    ...(queryText ? { q: queryText } : {}),
+    ...(hashtag ? { hashtag } : {}),
   });
   const live = useAsync(
     (signal) =>
@@ -50,6 +60,17 @@ export default function FeedPage() {
   const liveItems = live.data?.items.filter((item) => Boolean(item.host?.displayName)) ?? [];
   const sentinel = useRef<HTMLDivElement>(null);
   const { hasMore, loading, loadMore } = feed;
+
+  const search = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    const value = String(formData.get('communitySearch') ?? '').trim();
+    const next = new URLSearchParams();
+    if (value.startsWith('#') && value.length > 1)
+      next.set('hashtag', value.slice(1).toLocaleLowerCase());
+    else if (value) next.set('q', value);
+    setSearchParams(next);
+  };
 
   useEffect(() => {
     const node = sentinel.current;
@@ -66,7 +87,23 @@ export default function FeedPage() {
 
   return (
     <>
-      <h1>{t('feed.title')}</h1>
+      <header className="ds-row" style={{ justifyContent: 'space-between' }}>
+        <h1>{t('feed.title')}</h1>
+        <Link className="ds-button ds-button--secondary" to="/community/groups">
+          {t('groups.title')}
+        </Link>
+      </header>
+      <StoryCarousel />
+      <form className="ds-row community-feed__search" onSubmit={search}>
+        <TextField
+          label={t('feed.search')}
+          key={`${queryText}:${hashtag}`}
+          name="communitySearch"
+          defaultValue={queryText || (hashtag ? `#${hashtag}` : '')}
+          placeholder={t('feed.searchPlaceholder')}
+        />
+        <Button type="submit">{t('feed.searchSubmit')}</Button>
+      </form>
       <div style={{ marginBottom: 'var(--ds-space-4)' }} data-tour="community-composer">
         <CommunityComposer
           onLoginRequired={() => setLoginPrompt(true)}

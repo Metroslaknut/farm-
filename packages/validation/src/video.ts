@@ -69,6 +69,11 @@ export const createLiveSchema = z
     description: plain(VIDEO_LIMITS.liveDescription).optional(),
     access: z.enum(LIVE_ACCESS).default('public'),
     mode: z.enum(['rtmps', 'whip']).default('rtmps'),
+    thumbnailPhotoKey: z
+      .string()
+      .regex(/^[a-f0-9]{48}$/)
+      .optional(),
+    scheduledFor: z.string().datetime({ offset: true }).optional(),
   })
   .strict();
 
@@ -76,10 +81,26 @@ export const liveListQuerySchema = z
   .object({
     cursor,
     limit,
-    state: z.enum(['live', 'created', 'ended']).default('live'),
+    state: z.enum(['live', 'created', 'scheduled', 'ended']).default('live'),
     hostId: objectId.optional(),
+  })
+  .strict();
+
+export const createLiveCommentSchema = z
+  .object({
+    body: plain(300).min(1, 'Write a comment'),
+  })
+  .strict();
+
+export const liveRoomSchema = z.object({ liveId: objectId }).strict();
+export const liveCommentListQuerySchema = z
+  .object({
+    cursor: z.string().min(1).max(300).optional(),
+    limit: z.coerce.number().int().min(1).max(50).default(30),
   })
   .strict();
 
 export type CreateVideoUploadInput = z.infer<typeof createVideoUploadSchema>;
 export type CreateLiveInput = z.infer<typeof createLiveSchema>;
+export type CreateLiveCommentInput = z.infer<typeof createLiveCommentSchema>;
+export type LiveCommentListQuery = z.infer<typeof liveCommentListQuerySchema>;

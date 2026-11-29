@@ -37,6 +37,14 @@ export const PUBLIC_ANONYMOUS: Record<string, string> = {
     'device-uploaded animal photo for <img> tags (no token possible); the 192-bit random key is the capability, images only',
   'GET /api/v1/posts/public':
     'public read-only community feed; published public posts only, optional viewer state, rate limited',
+  'GET /api/v1/stories/public':
+    'public read-only discovery of published, unexpired public stories; optional viewer state, rate limited',
+  'GET /api/v1/groups':
+    'public group discovery returns only active public group details, rate limited',
+  'GET /api/v1/groups/:id':
+    'public group details are readable; private group details remain hidden from non-members',
+  'GET /api/v1/groups/:id/posts':
+    'public group feed returns approved posts only; private group posts remain hidden from non-members',
   'GET /api/v1/live/public':
     'public read-only live discovery; public active streams only, optional viewer state, rate limited',
   'GET /api/v1/videos/public/:id/playback':
@@ -77,6 +85,33 @@ export const SELF_SERVICE: Set<string> = new Set([
   'GET /api/v1/animal-types',
   'GET /api/v1/posts',
   'GET /api/v1/posts/public',
+  'GET /api/v1/posts/hashtags/trending',
+  'POST /api/v1/posts/:id/poll-votes',
+  'POST /api/v1/posts/:id/saved',
+  'DELETE /api/v1/posts/:id/saved',
+  'POST /api/v1/posts/:id/hide',
+  'DELETE /api/v1/posts/:id/hide',
+  'POST /api/v1/posts/:id/share',
+  'GET /api/v1/stories',
+  'GET /api/v1/stories/public',
+  'GET /api/v1/groups',
+  'GET /api/v1/groups/:id',
+  'GET /api/v1/groups/:id/posts',
+  'GET /api/v1/groups/:id/members',
+  'POST /api/v1/groups',
+  'PATCH /api/v1/groups/:id',
+  'POST /api/v1/groups/:id/archive',
+  'POST /api/v1/groups/:id/join',
+  'DELETE /api/v1/groups/:id/membership',
+  'POST /api/v1/groups/:id/posts',
+  'GET /api/v1/stories/:id',
+  'GET /api/v1/stories/:id/viewers',
+  'POST /api/v1/stories',
+  'POST /api/v1/stories/:id/views',
+  'POST /api/v1/stories/:id/reactions',
+  'DELETE /api/v1/stories/:id/reactions',
+  'POST /api/v1/stories/:id/replies',
+  'DELETE /api/v1/stories/:id',
   'GET /api/v1/marketplace/listings',
   'GET /api/v1/marketplace/favorites',
   // Whether the caller may sell: their own roles + one non-sensitive setting, read-only.
@@ -94,6 +129,10 @@ export const SELF_SERVICE: Set<string> = new Set([
   'GET /api/v1/videos',
   'GET /api/v1/videos/public/:id/playback',
   'GET /api/v1/live',
+  'GET /api/v1/live/:id/comments',
+  'POST /api/v1/live/:id/comments',
+  'POST /api/v1/live/:id/viewers/heartbeat',
+  'DELETE /api/v1/live/:id/viewers/heartbeat',
   'GET /api/v1/live/public',
   // Whether the caller may start a live stream: their own roles + one non-sensitive setting, read-only.
   'GET /api/v1/live/eligibility',

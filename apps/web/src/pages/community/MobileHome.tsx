@@ -17,6 +17,7 @@ import { useAsync } from '../../lib/useAsync';
 import { PostCard } from './PostCard';
 import { CommunityComposer, type CommunityComposerValue } from './CommunityComposer';
 import { usePagedList } from './usePagedList';
+import { StoryCarousel } from './StoryCarousel';
 import './mobile-home.css';
 
 export default function MobileHome() {
@@ -161,6 +162,10 @@ export default function MobileHome() {
       <section className="mobile-home__composer">
         <CommunityComposer onSubmit={submitPost} onLoginRequired={() => setLoginPrompt(true)} />
       </section>
+      <Link className="ds-button ds-button--secondary" to="/community/groups">
+        {t('groups.title')}
+      </Link>
+      <StoryCarousel />
       {!!live.data?.items.length && (
         <section className="mobile-home__stories" aria-label={t('home.liveNow')}>
           <h2>{t('home.liveNow')}</h2>

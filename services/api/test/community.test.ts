@@ -2,7 +2,16 @@
 import { Types } from 'mongoose';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AuditLog, Comment, ContentReport, Follow, Post, Reaction, User } from '../src/models';
+import {
+  AuditLog,
+  Comment,
+  ContentReport,
+  Follow,
+  Notification,
+  Post,
+  Reaction,
+  User,
+} from '../src/models';
 import {
   createStaff,
   createUser,
@@ -75,6 +84,25 @@ describe('posts: create / validation', () => {
       viewer: { isAuthor: true, reacted: false },
     });
     expect(JSON.stringify(p)).not.toContain(alice.email); // no e-mail leaks through the author
+  });
+
+  it('stores public check-ins and validates tagged active users', async () => {
+    const p = await post(alice, {
+      body: 'Checking the north pasture',
+      location: { name: 'North pasture' },
+      taggedUserIds: [bob.id],
+    });
+    expect(p).toMatchObject({
+      location: { name: 'North pasture' },
+      taggedUsers: [{ id: bob.id }],
+    });
+    const edited = await send('patch', alice, `/posts/${p.id}`, {
+      location: null,
+      taggedUserIds: [],
+    });
+    expect(edited.body.post.location).toBeUndefined();
+    expect(edited.body.post.taggedUsers).toBeUndefined();
+    await post(alice, { taggedUserIds: ['e'.repeat(24)] }, 400);
   });
 
   it('creates a post with externally hosted image and video', async () => {
@@ -332,6 +360,48 @@ describe('feed: cursor pagination, scope and ranking', () => {
 });
 
 describe('reactions', () => {
+  it('notifies post authors, commenters and new followers', async () => {
+    const p = await post(alice, { body: 'notify me' });
+    await send('post', bob, `/posts/${p.id}/reactions`);
+    expect(
+      await Notification.exists({
+        userId: alice.id,
+        type: 'social.post_reacted',
+        eventKey: `post:${p.id}:reaction:${bob.id}`,
+      }),
+    ).toBeTruthy();
+
+    const comment = (await send('post', bob, `/posts/${p.id}/comments`, { body: 'first' })).body
+      .comment;
+    expect(
+      await Notification.exists({
+        userId: alice.id,
+        type: 'social.post_commented',
+        eventKey: `post:${p.id}:comment:${comment.id}`,
+      }),
+    ).toBeTruthy();
+
+    const reply = await send('post', carol, `/posts/${p.id}/comments`, {
+      body: 'reply',
+      parentId: comment.id,
+    });
+    expect(
+      await Notification.exists({
+        userId: bob.id,
+        type: 'social.comment_replied',
+        eventKey: `comment:${comment.id}:reply:${reply.body.comment.id}`,
+      }),
+    ).toBeTruthy();
+
+    await follow(carol, alice);
+    expect(
+      await Notification.exists({
+        userId: alice.id,
+        type: 'social.follower_new',
+        eventKey: `follow:${carol.id}:${alice.id}`,
+      }),
+    ).toBeTruthy();
+  });
   it('like is idempotent: one record per user and target, counter stays exact', async () => {
     const p = await post(alice, { body: 'like me' });
     const r1 = await send('post', bob, `/posts/${p.id}/reactions`, { type: 'like' });
@@ -381,7 +451,7 @@ describe('reactions', () => {
 
   it('rejects unknown reaction types and mass assignment', async () => {
     const p = await post(alice, { body: 'types' });
-    expect((await send('post', bob, `/posts/${p.id}/reactions`, { type: 'angry' })).status).toBe(
+    expect((await send('post', bob, `/posts/${p.id}/reactions`, { type: 'surprise' })).status).toBe(
       400,
     );
     expect((await send('post', bob, `/posts/${p.id}/reactions`, { userId: carol.id })).status).toBe(
@@ -851,5 +921,136 @@ describe('reporting and moderation', () => {
     expect((await send('post', bob, `/posts/${p.id}/reports`, { reason: 'spam' })).status).toBe(
       404,
     );
+  });
+
+  it('creates polls, counts one vote per user, and returns stable results', async () => {
+    const poll = await post(alice, {
+      body: 'Which forage works best?',
+      poll: {
+        question: 'Choose a forage',
+        options: ['Napier', 'Corn', 'Hay'],
+        allowMultiple: false,
+        expiresInHours: 24,
+      },
+    });
+    expect(poll).toMatchObject({
+      kind: 'poll',
+      poll: {
+        question: 'Choose a forage',
+        totalVotes: 0,
+        allowMultiple: false,
+        viewerVotedOptionIds: [],
+      },
+    });
+    const selected = poll.poll.options[1].id;
+    const vote = await send('post', bob, `/posts/${poll.id}/poll-votes`, {
+      optionIds: [selected],
+    });
+    expect(vote.status).toBe(200);
+    expect(vote.body.post.poll).toMatchObject({
+      totalVotes: 1,
+      viewerVotedOptionIds: [selected],
+      options: expect.arrayContaining([expect.objectContaining({ id: selected, voteCount: 1 })]),
+    });
+    expect(
+      (await send('post', bob, `/posts/${poll.id}/poll-votes`, { optionIds: [selected] })).status,
+    ).toBe(200);
+    const changedVote = await send('post', bob, `/posts/${poll.id}/poll-votes`, {
+      optionIds: [poll.poll.options[0].id],
+    });
+    expect(changedVote.status).toBe(409);
+    expect((await Post.findById(poll.id))?.shareCount).toBe(0);
+  });
+
+  it('supports multi-select ballots and closes polls after their expiry', async () => {
+    const poll = await post(alice, {
+      body: 'Select all suitable feeds',
+      poll: {
+        question: 'Which feeds do you use?',
+        options: ['Napier', 'Corn', 'Hay'],
+        allowMultiple: true,
+      },
+    });
+    const selected = poll.poll.options.slice(0, 2).map((option: { id: string }) => option.id);
+    const vote = await send('post', bob, `/posts/${poll.id}/poll-votes`, { optionIds: selected });
+    expect(vote.status).toBe(200);
+    expect(vote.body.post.poll).toMatchObject({
+      totalVotes: 1,
+      viewerVotedOptionIds: selected,
+    });
+    await Post.updateOne({ _id: poll.id }, { $set: { 'poll.expiresAt': new Date(0) } });
+    expect(
+      (
+        await send('post', carol, `/posts/${poll.id}/poll-votes`, {
+          optionIds: [poll.poll.options[2].id],
+        })
+      ).status,
+    ).toBe(409);
+  });
+
+  it('enforces custom post audiences on direct reads and supports save, hide, and hashtags', async () => {
+    const restricted = await post(alice, {
+      body: 'Private cattle update #Cattle',
+      visibility: 'custom',
+      allowedUserIds: [bob.id],
+    });
+    expect((await get(bob, `/posts/${restricted.id}`)).status).toBe(200);
+    expect((await get(carol, `/posts/${restricted.id}`)).status).toBe(404);
+    expect(restricted.hashtags).toEqual(['cattle']);
+
+    const visible = await post(alice, { body: 'A public cattle update #Cattle' });
+    expect((await send('post', bob, `/posts/${visible.id}/saved`)).status).toBe(200);
+    let saved = await get(bob, '/posts?scope=saved&limit=50');
+    expect(saved.body.items.map((item: { id: string }) => item.id)).toContain(visible.id);
+
+    expect((await send('post', bob, `/posts/${visible.id}/hide`)).status).toBe(204);
+    saved = await get(bob, '/posts?scope=saved&limit=50');
+    expect(saved.body.items.map((item: { id: string }) => item.id)).not.toContain(visible.id);
+    expect((await send('delete', bob, `/posts/${visible.id}/hide`)).status).toBe(204);
+    expect((await send('delete', bob, `/posts/${visible.id}/saved`)).body).toMatchObject({
+      saved: false,
+    });
+
+    const byTag = await get(bob, '/posts?hashtag=cattle&limit=50');
+    expect(byTag.body.items.map((item: { id: string }) => item.id)).toContain(visible.id);
+    const trending = await get(bob, '/posts/hashtags/trending');
+    expect(trending.body.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ tag: 'cattle', postCount: expect.any(Number) }),
+      ]),
+    );
+  });
+
+  it('reshare creates a linked post, increments the source count, and rejects group leakage', async () => {
+    const source = await post(alice, { body: 'Share this farm update' });
+    const shared = await send('post', bob, `/posts/${source.id}/share`, {
+      body: 'Worth reading',
+      visibility: 'public',
+    });
+    expect(shared.status).toBe(201);
+    expect(shared.body.post).toMatchObject({
+      kind: 'share',
+      body: 'Worth reading',
+      sharedPostId: source.id,
+    });
+    expect((await get(alice, `/posts/${source.id}`)).body.post.shareCount).toBe(1);
+    const group = await request(h.app)
+      .post(`${API}/groups`)
+      .set(alice.auth)
+      .send({ name: 'No external share', visibility: 'public' });
+    expect(group.status).toBe(201);
+    const groupPost = await request(h.app)
+      .post(`${API}/groups/${group.body.group.id}/posts`)
+      .set(alice.auth)
+      .send({ body: 'Group discussion' });
+    expect(groupPost.status).toBe(201);
+    expect(
+      (
+        await send('post', bob, `/posts/${groupPost.body.post.id}/share`, {
+          body: '',
+          visibility: 'public',
+        })
+      ).status,
+    ).toBe(400);
   });
 });

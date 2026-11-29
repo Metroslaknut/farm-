@@ -1,6 +1,6 @@
 # Short video & live streaming (Part 10)
 
-API: `services/api/src/modules/media/` (+ community modules reused for likes, comments, reports, moderation) · Collections: `media`, `live_sessions`, `video_metrics`.
+API: `services/api/src/modules/media/` (+ community modules reused for likes, comments, reports, moderation) · Collections: `media`, `live_sessions`, `live_comments`, `live_viewers`, `video_metrics`.
 Web: `apps/web/src/pages/{videos,live}/` (`/videos`, `/live`). Mobile: `app/(tabs)/videos.tsx`, `app/videos/**`, `app/live/**`, `src/components/video/**`.
 Shared pure helpers (feed windowing, watch clock, upload checks): `packages/shared-utils/src/video.ts`.
 
@@ -44,6 +44,7 @@ Visibility is decided in `video-access.ts` (creator sees everything of their own
 - States: `created → live ⇄ interrupted → ended` (`failed` reserved). Driven by authenticated provider webhooks (`live.connected` / `live.disconnected`); the host ends with `POST /live/:id/end`
   (atomic, idempotent; the provider input is deleted so the key stops working). Cleanup closes sessions interrupted > 5 min or never started within 12 h.
 - **Viewer access**: `public` or `followers` (needs a follow). Viewers see only running streams; playback is `GET /live/:id/playback` (409 before it starts / after it ends). Ended streams are 404 for viewers (clients show "ended").
+- **Live chat and viewers**: `GET/POST /live/:id/comments` persists comments, returns a cursor page, and broadcasts new comments to authorized Socket.IO live rooms. `POST/DELETE /live/:id/viewers/heartbeat` tracks signed-in viewers; heartbeats expire from the active count after 60 seconds, and peak counts are persisted. Access is checked for each REST request and each realtime room join; unfollow immediately evicts a follower-only room.
 - Reports/moderation: videos and live streams are report targets; a moderator action on a stream (`hide`/`remove`) also stops it and removes the provider input.
 
 ## Webhooks
@@ -62,7 +63,7 @@ provider errors), moderator-removed ones after 30 days; stale live sessions clos
 
 - **The Cloudflare adapter was written against Cloudflare's documented API but has not been run against a real account** (no credentials were used). Verify with a Stream account before
   production: direct upload, signed tokens for live inputs, and the webhook formats/secret (the `Webhook-Signature` HMAC and the notification `cf-webhook-auth` variant are both supported).
-- Live streams are not recorded (recording is disabled); no live chat, no live viewer counts. Web hosting supports browser WebRTC/WHIP and RTMPS encoders such as OBS. The Expo app uploads and plays videos with `expo-image-picker`/`expo-video`; hosting opens the web `/live/host` route configured by `EXPO_PUBLIC_WEB_BASE_URL` until a compatible native WebRTC build is selected.
+- Live streams are not recorded (recording is disabled), and live reactions / live-start notifications are not implemented. Viewer counts include signed-in viewers only and are heartbeat-based (not provider-side connection analytics). Web hosting supports browser WebRTC/WHIP and RTMPS encoders such as OBS. The Expo app uploads and plays videos with `expo-image-picker`/`expo-video`; hosting opens the web `/live/host` route configured by `EXPO_PUBLIC_WEB_BASE_URL` until a compatible native WebRTC build is selected.
 - Browser WebRTC uses Cloudflare Stream's WHIP/WHEP endpoints. The adapter and signed WHEP token exchange have not been tested with a real Cloudflare account; verify browser ingest, playback, CORS and token behavior before production.
 - Video playback on iOS needs H.264/HEVC MP4/MOV/HLS; WebM uploads are accepted but only play where the platform supports them (the provider transcodes to HLS in production).
 - Short videos have no ranking/recommendations (newest first) and no search; view counts are per-viewer-per-day, not unique-forever.

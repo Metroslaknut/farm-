@@ -64,7 +64,11 @@ export async function runMediaCleanup(
         continue;
       }
     }
-    const deleted = await AnimalPhoto.deleteOne({ _id: photo._id, communityPostId: null });
+    const deleted = await AnimalPhoto.deleteOne({
+      _id: photo._id,
+      communityPostId: null,
+      communityExpiresAt: { $lte: now },
+    });
     report.communityPhotosDeleted += deleted.deletedCount;
   }
 

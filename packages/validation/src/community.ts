@@ -1,11 +1,13 @@
 import { z } from 'zod';
 import {
+  COMMENT_SORTS,
+  COMMUNITY_POST_VISIBILITIES,
   FEED_SCOPES,
   FEED_SORTS,
   MODERATION_ACTIONS,
   POST_LIMITS,
   POST_MEDIA_KINDS,
-  POST_VISIBILITIES,
+  PROFILE_PRIVACIES,
   REACTION_TYPES,
   REPORT_REASONS,
   REPORT_STATUSES,
@@ -84,24 +86,62 @@ const validMediaMix = (media: z.infer<typeof mediaList>, ctx: z.RefinementCtx) =
     });
 };
 
-const hasContent = (v: { body?: string | undefined; media?: unknown[] | undefined }) =>
-  (v.body && v.body.length > 0) || (v.media && v.media.length > 0);
+const hasContent = (v: {
+  body?: string | undefined;
+  media?: unknown[] | undefined;
+  sharedPostId?: string | undefined;
+  poll?: unknown | undefined;
+  location?: unknown | undefined;
+}) =>
+  (v.body && v.body.length > 0) ||
+  (v.media && v.media.length > 0) ||
+  Boolean(v.sharedPostId) ||
+  Boolean(v.poll) ||
+  Boolean(v.location);
+
+const pollInputSchema = z
+  .object({
+    question: plainText(200).min(1, 'Write a poll question'),
+    options: z.array(plainText(100).min(1)).min(2, 'At least 2 options').max(6, 'At most 6 options'),
+    allowMultiple: z.boolean().default(false),
+    expiresInHours: z.coerce.number().int().min(1).max(720).optional(),
+  })
+  .strict();
+
+const locationInputSchema = z.object({ name: plainText(120).min(1) }).strict();
 
 export const createPostSchema = z
   .object({
     body: plainText(POST_LIMITS.body).default(''),
     media: mediaList.default([]),
-    visibility: z.enum(POST_VISIBILITIES).default('public'),
+    visibility: z.enum(COMMUNITY_POST_VISIBILITIES).default('public'),
+    allowedUserIds: z.array(objectId).max(100).optional(),
+    taggedUserIds: z.array(objectId).max(20).optional(),
+    location: locationInputSchema.optional(),
+    sharedPostId: objectId.optional(),
+    poll: pollInputSchema.optional(),
   })
   .strict()
-  .superRefine((v, ctx) => validMediaMix(v.media, ctx))
+  .superRefine((v, ctx) => {
+    validMediaMix(v.media, ctx);
+    if (v.visibility === 'custom' && (!v.allowedUserIds || v.allowedUserIds.length === 0)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['allowedUserIds'],
+        message: 'Choose at least one person for custom privacy',
+      });
+    }
+  })
   .refine(hasContent, { message: 'Write something or attach a photo or video', path: ['body'] });
 
 export const updatePostSchema = z
   .object({
     body: plainText(POST_LIMITS.body).optional(),
     media: mediaList.optional(),
-    visibility: z.enum(POST_VISIBILITIES).optional(),
+    visibility: z.enum(COMMUNITY_POST_VISIBILITIES).optional(),
+    allowedUserIds: z.array(objectId).max(100).optional(),
+    taggedUserIds: z.array(objectId).max(20).optional(),
+    location: locationInputSchema.nullable().optional(),
   })
   .strict()
   .superRefine((v, ctx) => {
@@ -111,17 +151,37 @@ export const updatePostSchema = z
 
 export const createCommentSchema = z
   .object({
-    body: plainText(POST_LIMITS.comment).min(1, 'Write a comment'),
+    body: plainText(POST_LIMITS.comment).default(''),
     /** Reply to a comment. Replies to replies attach to the top-level comment (one level of nesting). */
     parentId: objectId.optional(),
+    photoKey: z
+      .string()
+      .regex(/^[a-f0-9]{48}$/)
+      .optional(),
   })
-  .strict();
+  .strict()
+  .refine((v) => v.body.length > 0 || Boolean(v.photoKey), {
+    message: 'Write a comment',
+    path: ['body'],
+  });
 
 export const updateCommentSchema = z
   .object({ body: plainText(POST_LIMITS.comment).min(1, 'Write a comment') })
   .strict();
 
 export const reactionSchema = z.object({ type: z.enum(REACTION_TYPES).default('like') }).strict();
+
+export const pollVoteSchema = z
+  .object({ optionIds: z.array(z.string().min(1).max(64)).min(1).max(6) })
+  .strict();
+
+export const sharePostSchema = z
+  .object({
+    body: plainText(POST_LIMITS.body).default(''),
+    visibility: z.enum(COMMUNITY_POST_VISIBILITIES).default('public'),
+    allowedUserIds: z.array(objectId).max(100).optional(),
+  })
+  .strict();
 
 export const reportSchema = z
   .object({ reason: z.enum(REPORT_REASONS), details: plainText(500).optional() })
@@ -137,12 +197,44 @@ export const feedQuerySchema = z
     scope: z.enum(FEED_SCOPES).default('all'),
     sort: z.enum(FEED_SORTS).default('recent'),
     authorId: objectId.optional(),
+    hashtag: z
+      .string()
+      .trim()
+      .min(1)
+      .max(60)
+      .regex(/^[a-zA-Z0-9_\u0E00-\u0E7F]+$/)
+      .optional(),
+    q: plainText(80).optional(),
   })
   .strict();
 
 export const commentListQuerySchema = z
-  .object({ cursor, limit, parentId: objectId.optional() })
+  .object({
+    cursor,
+    limit,
+    parentId: objectId.optional(),
+    sort: z.enum(COMMENT_SORTS).default('oldest'),
+  })
   .strict();
+
+export const updateSocialProfileSchema = z
+  .object({
+    displayName: plainText(80).min(1).optional(),
+    bio: plainText(300).nullable().optional(),
+    profilePrivacy: z.enum(PROFILE_PRIVACIES).optional(),
+    avatarPhotoKey: z
+      .string()
+      .regex(/^[a-f0-9]{48}$/)
+      .nullable()
+      .optional(),
+    coverPhotoKey: z
+      .string()
+      .regex(/^[a-f0-9]{48}$/)
+      .nullable()
+      .optional(),
+  })
+  .strict()
+  .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to change' });
 
 export const reportListQuerySchema = z
   .object({ cursor, limit, status: z.enum(REPORT_STATUSES).default('open') })

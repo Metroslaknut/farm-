@@ -9,6 +9,7 @@ export const NOTIFICATION_CATEGORIES = [
   'farm',
   'moderation',
   'messages',
+  'social',
 ] as const;
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
 
@@ -21,6 +22,7 @@ export const NOTIFICATION_CATEGORY_LABEL: Record<NotificationCategory, string> =
   farm: 'Farm activity',
   moderation: 'Moderation & account decisions',
   messages: 'Messages',
+  social: 'Community & social',
 };
 
 export const NOTIFICATION_TYPES = [
@@ -62,6 +64,15 @@ export const NOTIFICATION_TYPES = [
   'moderation.message_report_resolved',
   'moderation.message_warning',
   'message.new',
+  'social.post_reacted',
+  'social.post_commented',
+  'social.comment_replied',
+  'social.post_shared',
+  'social.mentioned',
+  'social.story_reacted',
+  'social.story_replied',
+  'social.live_started',
+  'social.follower_new',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -71,6 +82,7 @@ const PREFIX_CATEGORY: Record<string, NotificationCategory> = {
   farm: 'farm',
   moderation: 'moderation',
   message: 'messages',
+  social: 'social',
 };
 export const categoryOf = (type: NotificationType): NotificationCategory =>
   PREFIX_CATEGORY[type.split('.')[0]!]!;
@@ -177,5 +189,12 @@ export const REALTIME_EVENTS = {
   conversation: 'conversation:update',
   joinConversation: 'conversation:join',
   leaveConversation: 'conversation:leave',
+  joinLive: 'live:join',
+  leaveLive: 'live:leave',
+  liveComment: 'live:comment',
+  liveReaction: 'live:reaction',
+  liveViewers: 'live:viewers',
+  postReaction: 'post:reaction',
+  postComment: 'post:comment',
   authExpired: 'auth:expired',
 } as const;

@@ -6,13 +6,19 @@ Mobile: `apps/mobile/app/community/**`, `src/components/community/**` (entry car
 
 ## Model
 
-| Collection        | Notes                                                                                                                                                                                                     |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `posts`           | author, text (≤ 2000), ≤ 4 images or one provider video (`mediaId`), `kind` (`standard`/`live`), optional `liveSessionId`, publication state, `visibility`, `status`, counters, `edits[]`, `moderation[]` |
-| `comments`        | `postId`, `parentId` (replies are one level deep: a reply to a reply attaches to the top-level comment), status, counters, history                                                                        |
-| `reactions`       | one row per `(targetType, targetId, userId)` — **unique index**; target is a post or a comment                                                                                                            |
-| `follows`         | unique `(followerId, followeeId)`                                                                                                                                                                         |
-| `content_reports` | reporter, target, reason, **snapshot of the reported content**, status, resolution; unique open report per `(reporter, target)`                                                                           |
+| Collection                | Notes                                                                                                                                                                                                                                            |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `posts`                   | author, text (≤ 2000), ≤ 4 images or one provider video (`mediaId`), `kind` (`standard`/`live`), optional `liveSessionId`, optional `groupId` and approval state, publication state, `visibility`, `status`, counters, `edits[]`, `moderation[]` |
+| `comments`                | `postId`, `parentId` (replies are one level deep: a reply to a reply attaches to the top-level comment), status, counters, history                                                                                                               |
+| `reactions`               | one row per `(targetType, targetId, userId)` — **unique index**; target is a post or a comment                                                                                                                                                   |
+| `follows`                 | unique `(followerId, followeeId)`                                                                                                                                                                                                                |
+| `content_reports`         | reporter, target, reason, **snapshot of the reported content**, status, resolution; unique open report per `(reporter, target)`                                                                                                                  |
+| `stories`                 | author, media items, visibility, status and `expiresAt` (24 hours); expiry is enforced by reads, not physical document deletion                                                                                                                  |
+| `story_views`             | unique `(storyId, userId)` so each signed-in viewer is counted once                                                                                                                                                                              |
+| `story_reactions`         | unique `(storyId, userId)` with one reaction type per viewer                                                                                                                                                                                     |
+| `story_replies`           | story, author, body and creation time; a reply creates an in-app notification                                                                                                                                                                    |
+| `community_groups`        | owner, description, rules, visibility, post-approval setting, lifecycle status and member count                                                                                                                                                  |
+| `community_group_members` | unique `(groupId, userId)`, role (`owner`/`moderator`/`member`), state (`active`/`pending`/`rejected`) and join time                                                                                                                             |
 
 Content `status`: `published` (visible), `hidden` / `removed` (set by moderators), `deleted` (set by the author; soft delete). Nothing is ever physically removed, so
 moderators keep the evidence and every status change is appended to `moderation[]` (who, when, why).
@@ -28,6 +34,7 @@ moderators keep the evidence and every status change is appended to `moderation[
 - **Media**: legacy external `https` URLs still use `MEDIA_ALLOWED_HOSTS`. Community photos are magic-byte checked, temporarily stored through existing photo storage, claimed by one author/post, then cleaned up if abandoned. Videos reference an owned `mediaId`, may be attached once, and expose no provider asset identifier; clients request short-lived playback URLs only when needed. A post with a processing video is visible only to its author until ready. FARM+ never stores video bytes.
 - **Reactions are idempotent**: the unique index decides; the counter only moves when a row was really inserted/removed (30 parallel likes → 1 row, count 1).
 - **Follows**: idempotent; not yourself; target must be an active user. `GET /users/:id/profile` shows counts of _public_ posts only.
+- **Notifications**: post reactions, comments, comment replies and new followers create in-app notifications and realtime notification events; actor-triggered self-notifications are excluded.
 - **Reports**: only on content you can see, not your own, one open report per reporter/target (`409 ALREADY_REPORTED`). Moderators resolve with `dismiss` / `hide` / `remove`;
   an action settles every open report on the same content. Self-moderation (own content, own report) is refused.
 - **Moderation permission** `content.moderate` (roles `moderator`, `admin`, `super_admin` by default; MFA-protected like every staff permission → `403 MFA_REQUIRED` without it).
@@ -36,7 +43,13 @@ moderators keep the evidence and every status change is appended to `moderation[
 
 ## Feed & ranking
 
-`GET /api/v1/posts?scope=all|following&sort=recent|trending&authorId&limit&cursor` returns `{ items, nextCursor? }`.
+`GET /api/v1/posts?scope=all|following|videos|saved&sort=recent|trending|relevant|recommended&authorId&hashtag&q&limit&cursor`
+returns `{ items, nextCursor? }`. Hashtags are extracted from post text and normalized; body search escapes user input
+before matching. Trending hashtags include only public, published posts from the last 30 days.
+
+Poll ballots are stored once per `(postId, userId)` with selected option IDs. Existing single-option vote records are
+backfilled by migration `0005-poll-one-ballot-per-user`; review the migration dry run and apply database migrations
+through the documented release process before enabling this deployment.
 
 - Cursor pagination, opaque and validated (a forged cursor is `400`). `recent`: `(createdAt, _id)` descending — stable while new posts arrive.
   `trending`: posts of the last 7 days ordered by `engagement` (= reactions + 2 × comments, maintained with the counters) then `_id`. It is deliberately simple:
@@ -50,9 +63,14 @@ moderators keep the evidence and every status change is appended to `moderation[
 | ---------------- | --------------------------------------------- | ------------------------------------------------- |
 | GET / POST       | `/posts`                                      | member feed / create                              |
 | GET              | `/posts/public`                               | public read-only feed (optional auth)             |
+| GET              | `/posts/hashtags/trending`                    | public-post trends; authenticated                 |
 | POST / DELETE    | `/posts/photos`, `/posts/photos/:key`         | temporary author-owned community photo upload     |
 | GET/PATCH/DELETE | `/posts/:id`                                  | read / edit (author) / soft-delete (author)       |
 | POST / DELETE    | `/posts/:id/reactions`                        | like / unlike                                     |
+| POST             | `/posts/:id/poll-votes`                       | one ballot per user; multi-option polls supported |
+| POST / DELETE    | `/posts/:id/saved`                            | save / unsave a visible post                      |
+| POST / DELETE    | `/posts/:id/hide`                             | hide from / restore to the caller's feed          |
+| POST             | `/posts/:id/share`                            | create a captioned post linking to the original   |
 | GET / POST       | `/posts/:id/comments`                         | list (`?parentId`) / create (`{body, parentId?}`) |
 | PATCH / DELETE   | `/comments/:id`                               | author only                                       |
 | POST / DELETE    | `/comments/:id/reactions`                     |                                                   |
@@ -65,12 +83,65 @@ moderators keep the evidence and every status change is appended to `moderation[
 | POST             | `/moderation/:post\|comment/:id/status`       | `{status: published\|hidden\|removed, reason}`    |
 | GET              | `/moderation/:post\|comment/:id/history`      | who/when/why                                      |
 
+## Stories
+
+Stories are stored separately from feed posts. Their `expiresAt` is set to 24 hours after creation, and all discovery and
+by-id reads filter out expired stories. Story photos use the existing temporary community-photo flow and are cleaned up
+after expiry; videos reference an owned, ready media record and return a short-lived signed playback URL.
+
+| Method       | Path                     | Notes                                                     |
+| ------------ | ------------------------ | --------------------------------------------------------- |
+| GET          | `/stories/public`        | Anonymous, public, published, unexpired stories only      |
+| GET          | `/stories`               | Signed-in stories visible to the caller                   |
+| POST         | `/stories`               | Create with owned photo keys and/or owned ready video IDs |
+| GET / DELETE | `/stories/:id`           | Read if visible / delete own story                        |
+| POST         | `/stories/:id/views`     | Record a viewer (signed-in users)                         |
+| GET          | `/stories/:id/viewers`   | Viewers of the caller's own story only                    |
+| POST/DELETE  | `/stories/:id/reactions` | Set or remove the caller's reaction                       |
+| POST         | `/stories/:id/replies`   | Reply and notify the story owner                          |
+
+The web feed renders `StoryCarousel` with a full-screen-style viewer, timed progress, navigation, pause/resume, reactions,
+replies, and an owner-only viewer list. The composer supports public/followers/private visibility. Custom recipient IDs
+are accepted by the API but the recipient picker is not yet implemented. Replies create in-app notifications; they do
+not start a chat conversation. Music is stored and shown as a title only; no music playback provider is connected.
+Stories are not physically deleted at expiry, and expired-story retention cleanup is not currently scheduled.
+
+## Groups
+
+Groups use the existing `User` identity. A group has an owner, public/private visibility, rules, member count and an
+optional post-approval requirement. Membership requests for private groups remain `pending` until an owner or moderator
+approves them. Only active members can post or interact with group posts. Public group posts can be read without joining,
+but remain excluded from personal and public social feeds; private group posts and pending posts are not returned to
+non-members. An author can see their own pending or rejected post in that group's feed. Moderators can approve/reject
+pending posts; only the owner can change moderator roles, group settings or archive the group. Group archival is soft and
+preserves its content and audit history.
+
+| Method         | Path                                         | Notes                                                        |
+| -------------- | -------------------------------------------- | ------------------------------------------------------------ |
+| GET / POST     | `/groups`                                    | Discover active public groups / create a group               |
+| GET / PATCH    | `/groups/:id`                                | Read visible details / owner updates settings                |
+| POST           | `/groups/:id/archive`                        | Owner archives the group                                     |
+| POST / DELETE  | `/groups/:id/join`, `/groups/:id/membership` | Join public / request private membership; leave active group |
+| GET            | `/groups/:id/members?state=active            | pending`                                                     | Active list / pending requests for owner or moderator |
+| POST           | `/groups/:id/members/:userId/approve         | reject`                                                      | Review private-group join request                     |
+| PATCH / DELETE | `/groups/:id/members/:userId`                | Owner changes member role; moderators may remove members     |
+| GET / POST     | `/groups/:id/posts`                          | Read group feed / create a member post                       |
+| GET            | `/groups/:id/pending-posts`                  | Owner/moderator moderation queue                             |
+| POST           | `/groups/:id/posts/:postId/approve           | reject`                                                      | Review a pending group post                           |
+
+Group IDs are references on existing `posts`; media, reactions, comments and authors are not duplicated. Indexes cover
+group discovery, membership lookups and group-feed approval/pagination. New collections are registered for index
+management and backup/restore. There is no group invite workflow, group event/story/live feature or notification for
+membership requests yet.
+
 Errors: `404` (not found / not visible / not yours), `409 CONTENT_LOCKED`, `ALREADY_REPORTED`, `ALREADY_RESOLVED`, `ALREADY_DELETED`, `CANNOT_REPORT_OWN`,
 `403 SELF_MODERATION`, `400 CANNOT_FOLLOW_SELF`, `400 VALIDATION_ERROR`.
 
 ## Known limitations
 
-- No notifications (new comment/follower), no mentions/hashtags/search, no link previews, no blocking/muting of users.
+- Hashtag search, escaped body search, polling, saving/hiding posts and captioned reshares are available on web. Mention
+  resolution, user discovery search, story-mention notifications, link previews and blocking/muting remain
+  unimplemented.
 - Posts of an author who is later suspended stay in feeds until moderated (their profile and follow button do disappear). Moderators act on content, not on accounts, here;
   suspending the account is an Admin → Users action.
 - Trending is a simple engagement sort (see above); counters are denormalised and could drift after a manual database edit (no reconciliation job yet).

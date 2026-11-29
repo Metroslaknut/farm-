@@ -3,7 +3,14 @@ import type { CursorPage, LiveDTO, LiveIngest, PlaybackInfo } from '@farmplus/sh
 import type { CreateLiveInput } from '@farmplus/validation';
 import type { Actor } from '../../context';
 import { HttpError, forbidden, notFound } from '../../lib/errors';
-import { ACTIVE_LIVE_STATES, Follow, LiveSession, Post, type LiveSessionDoc } from '../../models';
+import {
+  ACTIVE_LIVE_STATES,
+  Follow,
+  LiveSession,
+  LiveViewer,
+  Post,
+  type LiveSessionDoc,
+} from '../../models';
 import { recordAudit } from '../../services/audit.service';
 import {
   MODERATION_NOTICE,
@@ -34,13 +41,29 @@ export async function toLiveDTOs(
   actor: Actor | null,
   sessions: LiveSessionDoc[],
 ): Promise<LiveDTO[]> {
-  const hosts = await authorsById(sessions.map((s) => s.hostId));
-  const followed = actor
-    ? await followedSet(
-        actor.userId,
-        sessions.map((s) => s.hostId),
-      )
-    : new Set<string>();
+  const [hosts, followed, viewerRows] = await Promise.all([
+    authorsById(sessions.map((s) => s.hostId)),
+    actor
+      ? followedSet(
+          actor.userId,
+          sessions.map((s) => s.hostId),
+        )
+      : Promise.resolve(new Set<string>()),
+    LiveViewer.aggregate<{ _id: Types.ObjectId; count: number }>([
+      {
+        $match: {
+          liveSessionId: {
+            $in: sessions
+              .filter((session) => session.state === 'live' && session.status === 'published')
+              .map((session) => session._id),
+          },
+          lastSeenAt: { $gte: new Date(Date.now() - 60_000) },
+        },
+      },
+      { $group: { _id: '$liveSessionId', count: { $sum: 1 } } },
+    ]),
+  ]);
+  const viewerCounts = new Map(viewerRows.map((row) => [String(row._id), row.count]));
   return sessions.map((s) => {
     const isHost = Boolean(actor && String(s.hostId) === actor.userId);
     const notice = isHost ? MODERATION_NOTICE[s.status] : undefined;
@@ -55,6 +78,10 @@ export async function toLiveDTOs(
       status: s.status,
       startedAt: s.startedAt?.toISOString() ?? null,
       endedAt: s.endedAt?.toISOString() ?? null,
+      viewerCount: viewerCounts.get(String(s._id)) ?? 0,
+      peakViewerCount: s.peakViewerCount,
+      recordingStatus: s.recordingStatus,
+      replayVideoId: s.replayVideoId ? String(s.replayVideoId) : null,
       createdAt: s.createdAt.toISOString(),
       viewer: { isHost, followsHost: followed.has(String(s.hostId)) },
       ...(notice ? { moderationNotice: notice } : {}),
@@ -243,7 +270,7 @@ export async function listLive(
   query: {
     cursor?: string | undefined;
     limit: number;
-    state: 'live' | 'created' | 'ended';
+    state: 'live' | 'created' | 'scheduled' | 'ended';
     hostId?: string | undefined;
   },
 ): Promise<CursorPage<LiveDTO>> {
@@ -295,7 +322,10 @@ export async function livePlayback(
   const live = await loadVisibleLive(actor, id);
   if (!ACTIVE_LIVE_STATES.includes(live.state) || live.status !== 'published')
     throw new HttpError(409, 'LIVE_OVER', 'This live stream is not available');
-  if (live.state === 'created' && String(live.hostId) !== actor.userId)
+  if (
+    (live.state === 'created' || live.state === 'scheduled') &&
+    String(live.hostId) !== actor.userId
+  )
     throw new HttpError(409, 'NOT_LIVE_YET', 'This live stream has not started yet');
   try {
     const p =

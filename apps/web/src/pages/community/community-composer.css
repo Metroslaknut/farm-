@@ -65,6 +65,52 @@
 .community-composer__tools {
   flex-wrap: wrap;
 }
+.community-composer__poll {
+  display: grid;
+  gap: var(--ds-space-3);
+  min-width: 0;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-md);
+  padding: var(--ds-space-3);
+}
+.community-poll {
+  display: grid;
+  gap: var(--ds-space-2);
+  margin-block: var(--ds-space-3);
+}
+.community-poll h3 {
+  margin: 0;
+  font-size: var(--ds-text-md);
+}
+.community-poll__option {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: var(--ds-space-2);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-md);
+  padding: var(--ds-space-2);
+}
+.community-poll__result {
+  position: relative;
+  display: flex;
+  min-width: 5rem;
+  flex: 1;
+  justify-content: flex-end;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--ds-surface-2);
+}
+.community-poll__result > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: color-mix(in srgb, var(--ds-primary) 25%, transparent);
+}
+.community-poll__result > b {
+  position: relative;
+  padding-inline: var(--ds-space-2);
+  font-size: var(--ds-text-xs);
+}
 .community-composer__media {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));

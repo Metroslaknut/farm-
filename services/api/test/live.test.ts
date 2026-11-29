@@ -2,7 +2,7 @@
 import { Types } from 'mongoose';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AuditLog, LiveSession } from '../src/models';
+import { AuditLog, LiveComment, LiveSession, LiveViewer } from '../src/models';
 import { runMediaCleanup } from '../src/modules/media/cleanup.service';
 import {
   createFarmer,
@@ -267,6 +267,63 @@ describe('states and provider webhooks', () => {
 });
 
 describe('viewer access', () => {
+  it('persists live chat and tracks active and peak viewers', async () => {
+    const s = await host();
+    const viewer = await createUser(h.app);
+    const viewer2 = await createUser(h.app);
+    const { live } = await goLive(s);
+    const input = await inputOf(live.id);
+    await connected(input);
+
+    expect((await send('post', viewer, `/live/${live.id}/viewers/heartbeat`)).body).toMatchObject({
+      liveId: live.id,
+      viewerCount: 1,
+      peakViewerCount: 1,
+    });
+    expect((await send('post', viewer2, `/live/${live.id}/viewers/heartbeat`)).body).toMatchObject({
+      viewerCount: 2,
+      peakViewerCount: 2,
+    });
+    expect(await LiveViewer.countDocuments({ liveSessionId: live.id })).toBe(2);
+    expect((await get(s, `/live/${live.id}`)).body.live).toMatchObject({
+      viewerCount: 2,
+      peakViewerCount: 2,
+    });
+
+    const created = await send('post', viewer, `/live/${live.id}/comments`, {
+      body: 'Good morning!',
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.comment).toMatchObject({
+      liveId: live.id,
+      author: { id: viewer.id },
+      body: 'Good morning!',
+    });
+    expect(await LiveComment.countDocuments({ liveSessionId: live.id })).toBe(1);
+    expect((await get(s, `/live/${live.id}/comments`)).body.items).toMatchObject([
+      { id: created.body.comment.id, body: 'Good morning!' },
+    ]);
+
+    await send('delete', viewer2, `/live/${live.id}/viewers/heartbeat`);
+    expect((await get(s, `/live/${live.id}`)).body.live).toMatchObject({
+      viewerCount: 1,
+      peakViewerCount: 2,
+    });
+    await send('post', s, `/live/${live.id}/end`);
+    expect(
+      (await send('post', viewer, `/live/${live.id}/comments`, { body: 'too late' })).status,
+    ).toBe(404);
+  });
+
+  it('does not expose follower-only live chat or viewer heartbeats to non-followers', async () => {
+    const s = await host();
+    const stranger = await createUser(h.app);
+    const { live } = await goLive(s, { access: 'followers' });
+    await connected(await inputOf(live.id));
+    expect((await send('post', stranger, `/live/${live.id}/viewers/heartbeat`)).status).toBe(404);
+    expect((await get(stranger, `/live/${live.id}/comments`)).status).toBe(404);
+  });
+
   it('public streams are playable by anyone once live; not before, not after', async () => {
     const s = await host();
     const viewer = await createUser(h.app);

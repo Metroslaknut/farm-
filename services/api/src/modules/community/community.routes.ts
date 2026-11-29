@@ -4,8 +4,10 @@ import {
   createCommentSchema,
   createPostSchema,
   feedQuerySchema,
+  pollVoteSchema,
   reactionSchema,
   reportSchema,
+  sharePostSchema,
   updateCommentSchema,
   updatePostSchema,
 } from '@farmplus/validation';
@@ -23,7 +25,14 @@ import {
   getPost,
   listFeed,
   listPublicFeed,
+  listTrendingHashtags,
+  hidePost,
+  savePost,
+  sharePost,
+  unhidePost,
+  unsavePost,
   updatePost,
+  voteOnPoll,
 } from './posts.service';
 import { removeCommunityPhoto, uploadCommunityPhoto } from './photos.service';
 import { react, unreact } from './reactions.service';
@@ -49,6 +58,9 @@ export function postsRouter(ctx: AppContext): Router {
 
   router.get('/', async (req, res) => {
     res.json(await listFeed(requireActor(req), parse(feedQuerySchema, req.query)));
+  });
+  router.get('/hashtags/trending', async (_req, res) => {
+    res.json({ items: await listTrendingHashtags() });
   });
   router.post(
     '/photos',
@@ -90,6 +102,34 @@ export function postsRouter(ctx: AppContext): Router {
   router.delete('/:id', async (req, res) => {
     await deletePost(requireActor(req), id(req), ctx.photos, ctx.video);
     res.status(204).end();
+  });
+  router.post('/:id/poll-votes', limits.react, async (req, res) => {
+    const { optionIds } = parse(pollVoteSchema, req.body ?? {});
+    res.json({ post: await voteOnPoll(requireActor(req), id(req), optionIds) });
+  });
+  router.post('/:id/saved', async (req, res) => {
+    await savePost(requireActor(req), id(req));
+    res.json({ saved: true });
+  });
+  router.delete('/:id/saved', async (req, res) => {
+    await unsavePost(requireActor(req), id(req));
+    res.json({ saved: false });
+  });
+  router.post('/:id/hide', async (req, res) => {
+    await hidePost(requireActor(req), id(req));
+    res.status(204).end();
+  });
+  router.delete('/:id/hide', async (req, res) => {
+    await unhidePost(requireActor(req), id(req));
+    res.status(204).end();
+  });
+  router.post('/:id/share', limits.post, async (req, res) => {
+    const shared = await sharePost(
+      requireActor(req),
+      id(req),
+      parse(sharePostSchema, req.body ?? {}),
+    );
+    res.status(201).json({ post: shared });
   });
 
   router.post('/:id/reactions', limits.react, async (req, res) => {
