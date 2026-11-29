@@ -13,8 +13,21 @@ const resolved: ApiUrlResult = resolveApiBaseUrl({
   isDev: __DEV__,
 });
 
+const configuredWeb = process.env.EXPO_PUBLIC_WEB_BASE_URL?.trim().replace(/\/+$/, '');
+let webBaseUrl: string | null = null;
+if (configuredWeb) {
+  try {
+    const url = new URL(configuredWeb);
+    if (url.protocol === 'https:' || (__DEV__ && url.protocol === 'http:'))
+      webBaseUrl = url.origin + url.pathname.replace(/\/+$/, '');
+  } catch {
+    // Invalid optional web URL disables the live shortcut; it never blocks app startup.
+  }
+}
+
 export const appConfig = {
   apiBaseUrl: resolved.ok ? resolved.url : null,
+  webBaseUrl,
   /** Set when the app cannot talk to an API at all; the root layout shows a blocking message. */
   configError: resolved.ok ? null : resolved.reason,
 } as const;

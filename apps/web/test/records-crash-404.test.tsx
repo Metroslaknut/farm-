@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { Link, MemoryRouter, Outlet, Route, Routes, useParams } from 'react-router-dom';
@@ -94,14 +94,22 @@ describe('B1: switching record types', () => {
   it('weights → health → expenses shows each list without crashing', async () => {
     const user = userEvent.setup();
     renderFarms('/f1/weights');
-    expect(await screen.findByText('250')).toBeTruthy();
+    expect(
+      await within(await screen.findByRole('table', { name: 'Weights' })).findByText('250'),
+    ).toBeTruthy();
 
     await user.click(screen.getByRole('link', { name: 'go health' }));
-    expect(await screen.findByText('FMD shot')).toBeTruthy();
+    expect(
+      await within(await screen.findByRole('table', { name: 'Health records' })).findByText(
+        'FMD shot',
+      ),
+    ).toBeTruthy();
     expect(screen.queryByText('250')).toBeNull();
 
     await user.click(screen.getByRole('link', { name: 'go expenses' }));
-    expect(await screen.findByText('Hay')).toBeTruthy();
+    expect(
+      await within(await screen.findByRole('table', { name: 'Costs' })).findByText('Hay'),
+    ).toBeTruthy();
     expect(screen.queryByText('FMD shot')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
   });
@@ -188,7 +196,9 @@ describe('record list: second guard and labels', () => {
         </Routes>
       </MemoryRouter>,
     );
-    expect(await screen.findByText('250')).toBeTruthy();
+    expect(
+      await within(await screen.findByRole('table', { name: 'Weights' })).findByText('250'),
+    ).toBeTruthy();
     // Hold the health list back, to look at the page while it loads.
     let release: () => void = () => undefined;
     const held = new Promise<void>((r) => (release = r));
@@ -202,12 +212,25 @@ describe('record list: second guard and labels', () => {
     // The weight row (animal A-1) is not drawn as a health row while health loads.
     expect(screen.queryByText('A-1')).toBeNull();
     release();
-    expect(await screen.findByText('FMD shot')).toBeTruthy();
+    expect(
+      await within(await screen.findByRole('table', { name: 'Health records' })).findByText(
+        'FMD shot',
+      ),
+    ).toBeTruthy();
   });
 
   it('money labels show a dash for a missing amount', () => {
     expect(bahtLabel(undefined)).toBe('—');
     expect(bahtLabel(null)).toBe('—');
     expect(bahtLabel(120)).toContain('120');
+  });
+
+  it('record number and quantity cells show a dash when values are missing', () => {
+    const t = (key: string) => key;
+    const fmt = { date: () => '—' };
+    const weight = KINDS.weights.columns.find((column) => column.header === 'rec.weight.kg')!;
+    const quantity = KINDS.feeding.columns.find((column) => column.header === 'rec.quantity')!;
+    expect(weight.cell({}, t, fmt)).toBe('—');
+    expect(quantity.cell({ quantity: { unit: 'kg' } }, t, fmt)).toBe('—');
   });
 });

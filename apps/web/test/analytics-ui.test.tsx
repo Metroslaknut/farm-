@@ -132,6 +132,9 @@ describe('farm dashboard page', () => {
     expect(within(animals).getAllByText('Animals on the farm').length).toBeGreaterThan(0);
     expect(within(animals).getByText('5')).toBeTruthy();
     expect(within(animals).getByRole('table', { name: 'By type and status' })).toBeTruthy();
+    const cards = animals.querySelector('.an-mobile-cards');
+    expect(cards?.textContent).toContain('Buffalo');
+    expect(cards?.textContent).toContain('4');
     const sales = screen.getByRole('region', { name: 'Sales' });
     expect(within(sales).getByText('฿96,000.00')).toBeTruthy();
     expect(within(sales).getByText('฿4,800.00')).toBeTruthy();

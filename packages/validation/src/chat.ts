@@ -93,3 +93,4 @@ export const resolveMessageReportSchema = z
 
 /** Realtime client → server payloads. */
 export const joinConversationSchema = z.object({ conversationId: objectId }).strict();
+export const joinLiveSchema = z.object({ liveId: objectId }).strict();

@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- response bodies are inspected loosely in tests */
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AuditLog, Media, VideoMetric } from '../src/models';
+import { AuditLog, Media, Post, VideoMetric } from '../src/models';
 import { runMediaCleanup } from '../src/modules/media/cleanup.service';
 import {
   createStaff,
@@ -280,6 +280,36 @@ describe('provider webhooks', () => {
 });
 
 describe('visibility and the vertical feed', () => {
+  it('attaches only the owner’s finished video, publishes a community post, prevents reuse, and signs public playback', async () => {
+    const owner = await createUser(h.app);
+    const stranger = await createUser(h.app);
+    const videoId = await readyVideo(h.app, owner);
+    const create = (session: Session) =>
+      send('post', session, '/posts', {
+        body: 'New video',
+        media: [{ kind: 'video', mediaId: videoId }],
+      });
+    expect((await create(stranger)).status).toBe(404);
+    const response = await create(owner);
+    expect(response.status).toBe(201);
+    expect(response.body.post.publicationState).toBe('published');
+    expect(response.body.post.media[0]).toMatchObject({
+      mediaId: videoId,
+      processingState: 'ready',
+      url: '',
+    });
+    const document = await Post.findById(response.body.post.id);
+    expect(document?.media[0]?.mediaId?.toString()).toBe(videoId);
+    expect(JSON.stringify(response.body)).not.toContain(
+      (await Media.findById(videoId))?.providerAssetId,
+    );
+    expect((await create(owner)).status).toBe(409);
+    const publicPlayback = await request(h.app).get(`${API}/videos/public/${videoId}/playback`);
+    expect(publicPlayback.status).toBe(200);
+    expect(publicPlayback.body.url).toContain('/media/dev/files/');
+    expect(publicPlayback.headers['cache-control']).toBe('no-store');
+  });
+
   it('shows only ready + published videos according to visibility; processing and failed stay private to the creator', async () => {
     const creator = await createUser(h.app);
     const follower = await createUser(h.app);

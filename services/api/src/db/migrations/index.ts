@@ -130,6 +130,73 @@ export const MIGRATIONS: Migration[] = [
       log(`nameTh set on ${filled} built-in categor${filled === 1 ? 'y' : 'ies'}`);
     },
   },
+  {
+    id: '0004-community-post-publication-state',
+    description:
+      'Adds explicit standard post kind and published publication state to legacy posts; additive, idempotent and backward compatible.',
+    async up({ db, log }) {
+      const posts = db.collection('posts');
+      let updated = 0;
+      while (true) {
+        const batch = await posts
+          .find(
+            { $or: [{ kind: { $exists: false } }, { publicationState: { $exists: false } }] },
+            { projection: { _id: 1 }, sort: { _id: 1 }, limit: 500 },
+          )
+          .toArray();
+        if (!batch.length) break;
+        const result = await posts.bulkWrite(
+          batch.map(({ _id }) => ({
+            updateOne: {
+              filter: { _id },
+              update: [
+                {
+                  $set: {
+                    kind: { $ifNull: ['$kind', 'standard'] },
+                    publicationState: { $ifNull: ['$publicationState', 'published'] },
+                  },
+                },
+              ],
+            },
+          })),
+          { ordered: false },
+        );
+        updated += result.modifiedCount;
+      }
+      log(`updated ${updated} legacy post(s)`);
+    },
+  },
+  {
+    id: '0005-poll-one-ballot-per-user',
+    description:
+      'Backfills legacy single-option poll votes and adds a unique per-user ballot index without deleting vote records.',
+    async up({ db, log }) {
+      const votes = db.collection('poll_votes');
+      const legacy = await votes.updateMany(
+        { optionIds: { $exists: false }, optionId: { $type: 'string' } },
+        [{ $set: { optionIds: ['$optionId'] } }],
+      );
+      log(`backfilled ${legacy.modifiedCount} legacy poll vote(s)`);
+      const duplicates = await votes
+        .aggregate([
+          {
+            $group: {
+              _id: { postId: '$postId', userId: '$userId' },
+              count: { $sum: 1 },
+            },
+          },
+          { $match: { count: { $gt: 1 } } },
+          { $limit: 1 },
+        ])
+        .toArray();
+      if (duplicates.length)
+        throw new Error(
+          `poll_votes contains multiple ballots for one user/post; review before adding poll_ballot_once: ${JSON.stringify(duplicates[0]?._id)}`,
+        );
+      await votes.createIndex({ postId: 1, userId: 1 }, { unique: true, name: 'poll_ballot_once' });
+      log('created unique poll_ballot_once index');
+    },
+  },
 ];
 
 /**

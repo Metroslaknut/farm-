@@ -1,10 +1,19 @@
-import { useState } from 'react';
-import type { PostMedia } from '@farmplus/shared-types';
+import { useEffect, useRef, useState } from 'react';
+import type { PlaybackInfo, PostMedia } from '@farmplus/shared-types';
 import { Button, Modal } from '../../components/ui';
 import { useT } from '../../i18n';
+import { api } from '../../api';
 
 /** Renders one external media file. Never sends a referrer; images load lazily. */
-export function MediaItem({ media, full = false }: { media: PostMedia; full?: boolean }) {
+export function MediaItem({
+  media,
+  full = false,
+  publicOnly = false,
+}: {
+  media: PostMedia;
+  full?: boolean;
+  publicOnly?: boolean;
+}) {
   const t = useT('community');
   const label = media.caption ?? (media.kind === 'image' ? t('media.photo') : t('media.video'));
   if (media.kind === 'image')
@@ -23,31 +32,112 @@ export function MediaItem({ media, full = false }: { media: PostMedia; full?: bo
         }}
       />
     );
-  return (
-    <video
-      src={media.url}
-      aria-label={label}
-      controls={full}
-      autoPlay={full}
-      playsInline
-      muted={!full}
-      preload={full ? 'auto' : 'metadata'}
+  return <VideoPostMedia media={media} label={label} full={full} publicOnly={publicOnly} />;
+}
 
-      style={{
-        width: '100%',
-        height: full ? 'auto' : '100%',
-        maxHeight: full ? '70vh' : undefined,
-        objectFit: 'cover',
-        display: 'block',
-      }}
-    />
+function VideoPostMedia({
+  media,
+  label,
+  full,
+  publicOnly,
+}: {
+  media: PostMedia;
+  label: string;
+  full: boolean;
+  publicOnly: boolean;
+}) {
+  const t = useT('community');
+  const [src, setSrc] = useState(media.mediaId ? '' : media.url);
+  const [visible, setVisible] = useState(full || typeof IntersectionObserver === 'undefined');
+  const [error, setError] = useState(false);
+  const video = useRef<HTMLVideoElement>(null);
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  const saveData = Boolean(
+    (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData,
+  );
+  useEffect(() => {
+    const element = video.current;
+    if (!element || full || !media.mediaId || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setVisible(Boolean(entry && entry.intersectionRatio >= 0.5)),
+      { threshold: [0, 0.5, 1] },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [full, media.id, media.mediaId]);
+  useEffect(() => {
+    if (media.processingState !== 'ready' || !media.mediaId || !visible || src) return;
+    let cancelled = false;
+    const route = publicOnly
+      ? `/videos/public/${media.mediaId}/playback`
+      : `/videos/${media.mediaId}/playback`;
+    void api
+      .request<PlaybackInfo>('GET', route)
+      .then((playback) => {
+        if (!cancelled) setSrc(playback.url);
+      })
+      .catch(() => {
+        if (!cancelled) setError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [media.mediaId, media.processingState, publicOnly, src, visible]);
+  useEffect(() => {
+    if (!video.current || !src) return;
+    if (!visible) video.current.pause();
+    else if (!reduced && !saveData)
+      void Promise.resolve(video.current.play()).catch(() => undefined);
+  }, [reduced, saveData, src, visible]);
+  return (
+    <>
+      <video
+        ref={video}
+        src={src || undefined}
+        aria-label={label}
+        controls={full || (visible && !reduced && !saveData)}
+        autoPlay={Boolean(src && visible && !reduced && !saveData)}
+        playsInline
+        muted
+        preload="none"
+        onError={() => setError(true)}
+        style={{
+          width: '100%',
+          height: full ? 'auto' : '100%',
+          maxHeight: full ? '70vh' : undefined,
+          objectFit: 'cover',
+          display: 'block',
+        }}
+      />
+      {!src && media.processingState === 'processing' && (
+        <span role="status" className="community-video-status">
+          {t('post.videoProcessing')}
+        </span>
+      )}
+      {!src && media.processingState === 'failed' && (
+        <span role="status" className="community-video-status">
+          {t('post.videoFailed')}
+        </span>
+      )}
+      {error && (
+        <span role="status" className="community-video-status">
+          {t('post.videoUnavailable')}
+        </span>
+      )}
+    </>
   );
 }
 
 const KIND = { image: 'media.kind.image', video: 'media.kind.video' } as const;
 
 /** Thumbnails of a post's media; activating one opens the viewer on it. */
-export function MediaGrid({ media }: { media: PostMedia[] }) {
+export function MediaGrid({
+  media,
+  publicOnly = false,
+}: {
+  media: PostMedia[];
+  publicOnly?: boolean;
+}) {
   const t = useT('community');
   const [index, setIndex] = useState<number | null>(null);
   if (media.length === 0) return null;
@@ -96,7 +186,7 @@ export function MediaGrid({ media }: { media: PostMedia[] }) {
                 height: '100%',
               }}
             >
-              <MediaItem media={m} />
+              <MediaItem media={m} publicOnly={publicOnly} />
               {m.kind === 'video' && (
                 <span
                   aria-hidden="true"
@@ -149,7 +239,7 @@ export function MediaGrid({ media }: { media: PostMedia[] }) {
           ) : undefined
         }
       >
-        {current && <MediaItem key={current.id} media={current} full />}
+        {current && <MediaItem key={current.id} media={current} full publicOnly={publicOnly} />}
       </Modal>
     </>
   );

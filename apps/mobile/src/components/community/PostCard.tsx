@@ -20,11 +20,13 @@ export function PostCard({
   onChange,
   onRemoved,
   detail = false,
+  readOnly = false,
 }: {
   post: PostDTO;
   onChange: (post: PostDTO) => void;
   onRemoved: (id: string) => void;
   detail?: boolean;
+  readOnly?: boolean;
 }) {
   const router = useRouter();
   const t = useT('community');
@@ -34,6 +36,10 @@ export function PostCard({
   const [error, setError] = useState<string>();
 
   const like = async () => {
+    if (readOnly) {
+      router.push({ pathname: '/sign-in', params: { redirect: '/community' } });
+      return;
+    }
     const was = post.viewer.reacted;
     onChange(optimisticReaction(post));
     setError(undefined);
@@ -121,7 +127,15 @@ export function PostCard({
             onPress={open}
           />
         )}
-        {post.viewer.isAuthor ? (
+        {readOnly ? (
+          <Button
+            title={t('post.signInToInteract')}
+            variant="ghost"
+            onPress={() =>
+              router.push({ pathname: '/sign-in', params: { redirect: '/community' } })
+            }
+          />
+        ) : post.viewer.isAuthor ? (
           <Button title={t('post.delete')} variant="ghost" onPress={() => void remove()} />
         ) : (
           <Button title={t('post.report')} variant="ghost" onPress={() => setReport(true)} />

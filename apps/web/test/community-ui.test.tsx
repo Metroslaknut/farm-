@@ -1,18 +1,21 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PostDTO } from '@farmplus/shared-types';
+import type { GroupDTO, PostDTO } from '@farmplus/shared-types';
 
 const request = vi.hoisted(() => vi.fn());
 vi.mock('../src/api', () => ({ api: { request } }));
 
 import { MediaGrid } from '../src/pages/community/MediaViewer';
+import { CommunityComposer } from '../src/pages/community/CommunityComposer';
 import { PostCard } from '../src/pages/community/PostCard';
 import { PostComposer } from '../src/pages/community/PostComposer';
+import { GroupsPage } from '../src/pages/community/GroupsPage';
 import FeedPage from '../src/pages/community/FeedPage';
 import ModerationPage from '../src/pages/admin/moderation';
 import { setLocale } from '../src/i18n';
+import { renderAs } from './helpers';
 
 const ID = (n: number) => String(n).padStart(24, '0');
 const post = (over: Partial<PostDTO> = {}): PostDTO => ({
@@ -29,10 +32,11 @@ const post = (over: Partial<PostDTO> = {}): PostDTO => ({
   ...over,
 });
 
-const wrap = (ui: React.ReactNode) => render(<MemoryRouter>{ui}</MemoryRouter>);
+const wrap = (ui: ReactElement) => renderAs(ui);
 
 beforeEach(() => {
   request.mockReset();
+  request.mockResolvedValue({ items: [] });
 });
 
 describe('PostCard', () => {
@@ -86,7 +90,42 @@ describe('PostCard', () => {
     expect(request).toHaveBeenCalledWith('DELETE', `/posts/${ID(1)}/reactions`, {});
   });
 
-  it('offers Edit/Delete to the author and only Report to everyone else', async () => {
+  it('saves and hides posts through their API actions', async () => {
+    request.mockResolvedValue({});
+    const onChange = vi.fn();
+    const onRemoved = vi.fn();
+    const user = userEvent.setup();
+    wrap(<PostCard post={post()} onChange={onChange} onRemoved={onRemoved} />);
+    await user.click(screen.getByRole('button', { name: 'Post actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Save post' }));
+    await waitFor(() => expect(request).toHaveBeenCalledWith('POST', `/posts/${ID(1)}/saved`));
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ viewer: expect.objectContaining({ saved: true }) }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Post actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Hide post' }));
+    await waitFor(() => expect(request).toHaveBeenCalledWith('POST', `/posts/${ID(1)}/hide`));
+    expect(onRemoved).toHaveBeenCalledWith(ID(1));
+  });
+
+  it('shares a post with a caption through the API', async () => {
+    request.mockResolvedValue({ post: post({ kind: 'share' }) });
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    wrap(<PostCard post={post({ shareCount: 2 })} onChange={onChange} onRemoved={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: /Share/ }));
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Write a caption'), 'Useful farm advice');
+    await user.click(within(dialog).getByRole('button', { name: 'Share' }));
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith('POST', `/posts/${ID(1)}/share`, {
+        body: { body: 'Useful farm advice', visibility: 'public' },
+      }),
+    );
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ shareCount: 3 }));
+  });
+
+  it('offers Edit/Delete to the author and social actions to other viewers', async () => {
     const user = userEvent.setup();
     const { unmount } = wrap(
       <PostCard
@@ -104,8 +143,59 @@ describe('PostCard', () => {
     wrap(<PostCard post={post()} onChange={vi.fn()} onRemoved={vi.fn()} />);
     await user.click(screen.getByRole('button', { name: 'Post actions' }));
     expect(screen.getByRole('menuitem', { name: 'Report' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'Save post' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'Hide post' })).toBeTruthy();
     expect(screen.queryByRole('menuitem', { name: 'Edit' })).toBeNull();
     expect(screen.queryByRole('menuitem', { name: 'Delete' })).toBeNull();
+  });
+
+  it('votes on a poll and reflects the server response', async () => {
+    const poll = post({
+      kind: 'poll',
+      poll: {
+        question: 'Choose a forage',
+        options: [
+          { id: 'napier', text: 'Napier', voteCount: 0 },
+          { id: 'corn', text: 'Corn', voteCount: 0 },
+        ],
+        totalVotes: 0,
+        allowMultiple: false,
+        expiresAt: null,
+        viewerVotedOptionIds: [],
+      },
+    });
+    request.mockResolvedValue({
+      post: {
+        ...poll,
+        poll: {
+          ...poll.poll!,
+          totalVotes: 1,
+          viewerVotedOptionIds: ['napier'],
+          options: [
+            { id: 'napier', text: 'Napier', voteCount: 1 },
+            { id: 'corn', text: 'Corn', voteCount: 0 },
+          ],
+        },
+      },
+    });
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    wrap(<PostCard post={poll} onChange={onChange} onRemoved={vi.fn()} />);
+    await user.click(screen.getByLabelText('Napier'));
+    await user.click(screen.getByRole('button', { name: 'Vote' }));
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith('POST', `/posts/${poll.id}/poll-votes`, {
+        body: { optionIds: ['napier'] },
+      }),
+    );
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        poll: expect.objectContaining({
+          totalVotes: 1,
+          viewerVotedOptionIds: ['napier'],
+        }),
+      }),
+    );
   });
 
   it('shows the moderation notice to the author and blocks editing and liking', async () => {
@@ -156,6 +246,100 @@ describe('PostCard', () => {
       }),
     );
     expect(await screen.findByText(/moderators will take a look/)).toBeTruthy();
+  });
+});
+
+describe('community composer live setup', () => {
+  it('creates a poll with the post', async () => {
+    setLocale('en');
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    renderAs(<CommunityComposer onSubmit={onSubmit} />);
+    await user.click(screen.getByRole('button', { name: 'Open post composer' }));
+    await user.click(screen.getByRole('button', { name: 'Add poll' }));
+    await user.type(screen.getByLabelText('Question'), 'Choose a forage');
+    await user.type(screen.getByLabelText('Option 1'), 'Napier');
+    await user.type(screen.getByLabelText('Option 2'), 'Corn');
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Post' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0]![0]).toMatchObject({
+      poll: {
+        question: 'Choose a forage',
+        options: ['Napier', 'Corn'],
+        allowMultiple: false,
+        expiresInHours: 24,
+      },
+    });
+  });
+
+  it('asks for the live title and audience in a popup, then creates a browser session', async () => {
+    setLocale('en');
+    request.mockResolvedValue({
+      live: { id: ID(70), mode: 'whip' },
+      ingest: { whipUrl: 'https://mock.invalid/whip' },
+    });
+
+    const user = userEvent.setup();
+    renderAs(<CommunityComposer onSubmit={async () => undefined} />);
+    await user.click(screen.getByRole('button', { name: /Go live/i }));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    await user.type(screen.getByLabelText('Title'), 'Morning at the farm');
+    await user.selectOptions(screen.getByLabelText('Who can watch'), 'followers');
+    await user.click(screen.getByRole('button', { name: 'Create live stream' }));
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith('POST', '/live', {
+        body: { title: 'Morning at the farm', access: 'followers', mode: 'whip' },
+      }),
+    );
+  });
+});
+
+describe('community groups', () => {
+  it('creates a group and displays the persisted group returned by the API', async () => {
+    setLocale('en');
+    const group: GroupDTO = {
+      id: ID(44),
+      name: 'Buffalo keepers',
+      description: 'Share practical advice.',
+      rules: [],
+      visibility: 'public',
+      requirePostApproval: false,
+      memberCount: 1,
+      owner: { id: ID(1), displayName: 'Tester' },
+      createdAt: '2026-03-01T00:00:00Z',
+      updatedAt: '2026-03-01T00:00:00Z',
+      viewer: { member: true, state: 'active', role: 'owner', canModerate: true },
+    };
+    request.mockImplementation(
+      async (method: string, path: string, options?: { query?: Record<string, unknown> }) =>
+        method === 'POST' && path === '/groups'
+          ? { group }
+          : path === '/groups' && options?.query?.['scope'] === 'mine'
+            ? { items: [group] }
+            : { items: [] },
+    );
+    const user = userEvent.setup();
+    wrap(<GroupsPage />);
+    await user.click(screen.getByRole('button', { name: 'Create group' }));
+    await user.type(screen.getByLabelText('Group name'), group.name);
+    await user.type(screen.getByLabelText('Description'), group.description);
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Create group' }),
+    );
+
+    expect(await screen.findByRole('link', { name: group.name })).toBeTruthy();
+    expect(request).toHaveBeenCalledWith(
+      'POST',
+      '/groups',
+      expect.objectContaining({
+        body: {
+          name: group.name,
+          description: group.description,
+          visibility: 'public',
+          requirePostApproval: false,
+        },
+      }),
+    );
   });
 });
 
@@ -244,8 +428,12 @@ describe('feed page', () => {
 
   it('loads more with the cursor, appends without duplicates and hides the button on the last page', async () => {
     request.mockImplementation(
-      async (_m: string, _p: string, opts?: { query?: Record<string, unknown> }) =>
-        opts?.query?.['cursor'] === 'c1' ? page([2, 3]) : page([1, 2], 'c1'),
+      async (_m: string, path: string, opts?: { query?: Record<string, unknown> }) =>
+        path.startsWith('/stories')
+          ? { items: [] }
+          : opts?.query?.['cursor'] === 'c1'
+            ? page([2, 3])
+            : page([1, 2], 'c1'),
     );
     const user = userEvent.setup();
     wrap(<FeedPage />);
@@ -258,8 +446,12 @@ describe('feed page', () => {
 
   it('switching to “People I follow” requests that scope and discards the old list', async () => {
     request.mockImplementation(
-      async (_m: string, _p: string, opts?: { query?: Record<string, unknown> }) =>
-        opts?.query?.['scope'] === 'following' ? page([7]) : page([1]),
+      async (_m: string, path: string, opts?: { query?: Record<string, unknown> }) =>
+        path.startsWith('/stories')
+          ? { items: [] }
+          : opts?.query?.['scope'] === 'following'
+            ? page([7])
+            : page([1]),
     );
     const user = userEvent.setup();
     wrap(<FeedPage />);
@@ -334,14 +526,16 @@ describe('community in Thai', () => {
   beforeEach(() => setLocale('th'));
 
   it('renders the feed in Thai and switches to English without a reload', async () => {
-    request.mockResolvedValue({
-      items: [post({ visibility: 'followers', commentCount: 3 })],
-    });
+    request.mockImplementation(async (_m: string, path: string) =>
+      path.startsWith('/stories')
+        ? { items: [] }
+        : { items: [post({ visibility: 'followers', commentCount: 3 })] },
+    );
     wrap(<FeedPage />);
     expect(await screen.findByText('Calf born today')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'ชุมชน' })).toBeTruthy();
     expect(screen.getByLabelText('แบ่งปันกับชุมชน')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'โพสต์' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'เปิดหน้าต่างสร้างโพสต์' })).toBeTruthy();
     expect(screen.getByRole('option', { name: 'คนที่ฉันติดตาม' })).toBeTruthy();
     expect(screen.getByRole('option', { name: 'มาแรงสัปดาห์นี้' })).toBeTruthy();
     expect(screen.getByText('ผู้ติดตาม', { selector: '.ds-badge, span' })).toBeTruthy();

@@ -27,6 +27,9 @@ export const hub = {
   toConversation(conversationId: string, event: string, payload: unknown): void {
     io?.to(`conv:${conversationId}`).emit(event, payload);
   },
+  toLive(liveId: string, event: string, payload: unknown): void {
+    io?.to(`live:${liveId}`).emit(event, payload);
+  },
   /**
    * Re-check every conversation room this user's sockets are in and drop the ones they may no longer read
    * (removed from a farm, role changed). Called whenever a membership changes.

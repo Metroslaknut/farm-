@@ -9,8 +9,10 @@ import { AuthContext } from './auth/AuthContext';
 import { Icon, type IconName } from './components/layout/Icon';
 import { categoryIcon } from './components/layout/SiteHeader';
 import { useLocale, useT, type Translate } from './i18n';
+import { useMinWidth } from './hooks/useMediaQuery';
 import { useAsync } from './lib/useAsync';
 import './home.css';
+import MobileHome from './pages/community/MobileHome';
 
 // ---------------------------------------------------------------------------
 // Static content
@@ -45,6 +47,13 @@ const FEATURES: { icon: IconName; key: 'price' | 'payment' | 'delivery' | 'chat'
 // Page
 // ---------------------------------------------------------------------------
 export function App() {
+  const isWide = useMinWidth('md');
+  // Test/SSR environments without matchMedia keep the existing desktop home; real browsers use the 768px breakpoint.
+  const desktop = typeof window.matchMedia !== 'function' || isWide;
+  return desktop ? <DesktopHome /> : <MobileHome />;
+}
+
+function DesktopHome() {
   const auth = useContext(AuthContext);
   const signedIn = auth?.status === 'authenticated';
   const t = useT('home');
