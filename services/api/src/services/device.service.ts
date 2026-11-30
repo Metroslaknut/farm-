@@ -247,17 +247,19 @@ export class DeviceService {
     return toDTO(updated, session?.deviceId ? String(session.deviceId) : null);
   }
 
-  /** Remove a device: quick unlock stops working there, and any session running on it ends. */
+  /** Remove a device: quick unlock stops working there, and any other session running on it ends. */
   async remove(actor: Actor, id: Types.ObjectId, meta: RequestMeta): Promise<void> {
     const device = await this.mine(actor, id);
     await UserDevice.updateOne(
       { _id: device._id, revokedAt: null },
       { $set: { revokedAt: new Date(), revokedReason: 'removed_by_user' } },
     );
+    // The phone's other sessions end; the one asking stays (turning quick unlock off on this very phone).
     const sessions = await Session.find({
       userId: actor.userId,
       deviceId: device._id,
       revokedAt: null,
+      _id: { $ne: actor.sessionId },
     }).select('_id');
     for (const s of sessions) await revokeSession(s._id, 'device_removed');
     await recordAudit({

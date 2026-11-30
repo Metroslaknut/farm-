@@ -108,7 +108,7 @@ normal sign-in**. It replaces the password on that phone only; it is not a new c
   session starts with `mfaVerified=false`, so admin permissions stay withheld until TOTP.
 - **Manage** (signed in, own devices only, others are 404): `GET /auth/devices`, `PATCH /auth/devices/:id` (rename;
   a new PIN or turning Face ID on needs `currentPin` or `password`; a wrong `currentPin` counts as a wrong PIN),
-  `DELETE /auth/devices/:id` (also ends the sessions running on that phone, `sessions.deviceId`).
+  `DELETE /auth/devices/:id` (also ends the other sessions running on that phone, `sessions.deviceId`; the one asking stays).
 - **Ends with the sessions:** everything that calls `revokeAllSessions` (password change/reset, sign out everywhere,
   suspension, MFA switched off, admin role changes) also revokes every device.
 - **Audit:** `auth.device_registered`, `auth.device_login` (method, success), `auth.device_locked`,

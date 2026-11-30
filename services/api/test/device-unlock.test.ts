@@ -360,6 +360,17 @@ describe('managing devices', () => {
     expect(off.body.device.biometricEnabled).toBe(false);
   });
 
+  it('turning it off on the phone itself keeps that session signed in', async () => {
+    const p = await setUp();
+    const onPhone = await withPin(p);
+    const phoneAuth = { Authorization: `Bearer ${onPhone.body.tokens.accessToken}` };
+    expect(
+      (await request(h.app).delete(`${API}/devices/${p.deviceId}`).set(phoneAuth)).status,
+    ).toBe(204);
+    expect((await request(h.app).get(`${API}/me`).set(phoneAuth)).status).toBe(200);
+    expect((await withPin(p)).status).toBe(401);
+  });
+
   it('removing a device stops quick unlock there and ends the sessions on it', async () => {
     const p = await setUp();
     const onPhone = await withPin(p);
