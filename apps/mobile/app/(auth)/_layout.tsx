@@ -32,6 +32,7 @@ export default function AuthLayout() {
     >
       <Stack.Screen name="sign-in" options={{ title: t('header.signIn') }} />
       <Stack.Screen name="register" options={{ title: t('header.createAccount') }} />
+      <Stack.Screen name="unlock" options={{ title: t('header.unlock') }} />
     </Stack>
   );
 }
