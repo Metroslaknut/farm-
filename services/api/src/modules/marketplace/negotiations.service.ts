@@ -25,6 +25,7 @@ import {
   assertAnimalSellable,
   assertFarmTrading,
   isModerator,
+  isOnSellingTeam,
   isSellerSide,
   logEvent,
 } from './common';
@@ -322,7 +323,7 @@ export async function startNegotiation(
     (listing.expiresAt && listing.expiresAt < new Date())
   )
     throw notFound('Listing not found');
-  if (await isSellerSide(actor.userId, listing.farmId))
+  if (await isOnSellingTeam(actor.userId, listing.farmId))
     throw conflict('You cannot make an offer on your own farm’s listing', 'OWN_LISTING');
   await assertFarmTrading(listing.farmId);
   assertAmount(listing, input.amountMinor, input.currency);

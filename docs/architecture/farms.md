@@ -177,6 +177,9 @@ Web keeps list state in the URL; Mobile uses infinite scroll with de-duplication
   managed at `/admin/animal-types`. Mobile has no staff/invitation screens.
 - Mobile registers, edits (`/animal/edit/:id`, shared `AnimalForm`), archives/restores animals and records growth (`/animal/growth/:id`); it cannot manage media, and has no pedigree or trades screens (web only).
 - No ownership transfer. Role ceilings are fixed in code; per-member sets can only narrow them.
-- Notification recipients for seller-side events (`sellerSideUserIds`) honour per-member `listings.manage`.
+- The seller side honours per-member `listings.manage` everywhere (`modules/marketplace/seller-side.ts`): notification
+  recipients (`sellerSideUserIds`) and access (`isSellerSide`: farm orders and buyer addresses, offers, shipping and
+  cancelling, unpublished listings/products). Conflict-of-interest guards (no buying, offering on, reviewing,
+  moderating or approving refunds for your own farm) use `isOnSellingTeam`, which ignores narrowing.
 - No file upload, no animal import.
 - Existing databases need `animal_types.manage` granted to the admin role by hand (new installs get it); starter types are seeded on API start.

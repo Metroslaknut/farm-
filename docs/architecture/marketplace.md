@@ -22,7 +22,8 @@ digit-based parsing (no `19.99 * 100` float trap). Only `THB` is supported; the 
 same rule, so the listing and shop product forms can say up front that the account is not an approved seller (and
 disable saving) instead of failing with `SELLER_REQUIRED` after the form is filled in.
 
-Every seller-side lookup includes the farm id (IDOR-safe). A listing that is not public (draft, pending, rejected, paused, …) is `404` for everyone except its seller side and moderators.
+Every seller-side lookup includes the farm id (IDOR-safe) and honours the owner's per-member narrowing of
+`listings.manage` (see farms.md). A listing that is not public (draft, pending, rejected, paused, …) is `404` for everyone except its seller side and moderators.
 
 ## Listing status machine
 

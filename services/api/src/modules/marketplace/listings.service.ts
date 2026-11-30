@@ -1,5 +1,6 @@
 import { Types } from 'mongoose';
 import { sellerSideUserIds } from '../notifications/events';
+import { SELLER_ROLES, maySell } from './seller-side';
 import { notify } from '../notifications/service';
 import {
   OPEN_LISTING_STATUSES,
@@ -76,13 +77,15 @@ export async function toListingDTOs(
     Negotiation.find({ buyerId: actor.userId, listingId: { $in: ids } }).select('listingId'),
     FarmMember.find({
       userId: actor.userId,
-      role: { $in: ['owner', 'manager'] },
+      role: { $in: SELLER_ROLES },
       farmId: { $in: listings.map((l) => l.farmId) },
-    }).select('farmId'),
+    }).select('farmId role permissions'),
   ]);
   const fav = new Set(favs.map((f) => String(f.listingId)));
   const neg = new Map(negs.map((n) => [String(n.listingId), String(n._id)]));
-  const mine = new Set(sellerFarms.map((m) => String(m.farmId)));
+  const mine = new Set(
+    sellerFarms.filter((m) => maySell(m.role, m.permissions)).map((m) => String(m.farmId)),
+  );
   return listings.map((l) => {
     const sellerSide = mine.has(String(l.farmId));
     const showReview = sellerSide || opts.privileged;
