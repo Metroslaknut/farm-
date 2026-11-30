@@ -11,6 +11,8 @@ export const PUBLIC_ANONYMOUS: Record<string, string> = {
   'GET /api/v1/ready': 'readiness probe',
   'POST /api/v1/auth/register': 'sign-up (rate limited, validated, buyer role only)',
   'POST /api/v1/auth/login': 'sign-in (rate limited, lockout)',
+  'POST /api/v1/auth/device-login':
+    'quick unlock on a registered phone: needs the device key plus its PIN or Face ID key (own rate limits, server-side lock)',
   'POST /api/v1/auth/mfa/verify': 'second factor, needs a short-lived mfa token',
   'POST /api/v1/auth/refresh': 'needs a valid refresh token (rotation + reuse detection)',
   'POST /api/v1/auth/password/forgot': 'does not reveal whether the account exists',
@@ -66,6 +68,8 @@ export const SELF_SERVICE: Set<string> = new Set([
   // A new browser tab of the same person gets its own session (tab hand-off): the caller's own account only, same
   // second-factor state, listed and revocable under /auth/sessions, audited, rate limited.
   'POST /api/v1/auth/session/handoff',
+  // The caller's own quick-unlock devices (names, platform, last use; never keys or hashes).
+  'GET /api/v1/auth/devices',
   'GET /api/v1/auth/oauth/providers',
   'GET /api/v1/users/me',
   // The caller's own guided-tour progress (scoped to userId from the token; nothing about other people).
