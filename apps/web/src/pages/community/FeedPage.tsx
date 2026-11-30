@@ -115,12 +115,12 @@ export default function FeedPage() {
       </div>
 
       {!!liveItems.length && (
-        <section className="mobile-home__stories" aria-label={t('home.liveNow')}>
+        <section className="community-live-strip" aria-label={t('home.liveNow')}>
           <h2>{t('home.liveNow')}</h2>
-          <div className="mobile-home__story-list">
+          <div className="community-live-strip__list">
             {liveItems.map((item) => (
-              <Link key={item.id} to={`/live/${item.id}`} className="mobile-home__story">
-                <span className="mobile-home__story-ring">
+              <Link key={item.id} to={`/live/${item.id}`} className="community-live-strip__item">
+                <span className="community-live-strip__ring">
                   <span>{item.host.displayName.slice(0, 1)}</span>
                 </span>
                 <span>{item.host.displayName}</span>

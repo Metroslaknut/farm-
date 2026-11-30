@@ -12,7 +12,6 @@ import { useLocale, useT, type Translate } from './i18n';
 import { useMinWidth } from './hooks/useMediaQuery';
 import { useAsync } from './lib/useAsync';
 import './home.css';
-import MobileHome from './pages/community/MobileHome';
 
 // ---------------------------------------------------------------------------
 // Static content
@@ -46,17 +45,18 @@ const FEATURES: { icon: IconName; key: 'price' | 'payment' | 'delivery' | 'chat'
 // ---------------------------------------------------------------------------
 // Page
 // ---------------------------------------------------------------------------
+/** One home page for every screen size; phones get the same content laid out by home.css, plus a community card. */
 export function App() {
-  const isWide = useMinWidth('md');
-  // Test/SSR environments without matchMedia keep the existing desktop home; real browsers use the 768px breakpoint.
-  const desktop = typeof window.matchMedia !== 'function' || isWide;
-  return desktop ? <DesktopHome /> : <MobileHome />;
+  return <DesktopHome />;
 }
 
 function DesktopHome() {
   const auth = useContext(AuthContext);
   const signedIn = auth?.status === 'authenticated';
   const t = useT('home');
+  const isWide = useMinWidth('md');
+  // Phones only (below 768px). Test/SSR environments without matchMedia keep the desktop page unchanged.
+  const phone = typeof window.matchMedia === 'function' && !isWide;
   return (
     <div className="home">
       <Band>
@@ -84,6 +84,12 @@ function DesktopHome() {
       <Band>
         <Categories signedIn={signedIn} />
       </Band>
+
+      {phone && (
+        <Band tone="soft">
+          <CommunityTeaser signedIn={signedIn} />
+        </Band>
+      )}
 
       <Band>
         <ul className="home-features" aria-label={t('features.label')}>
@@ -452,6 +458,54 @@ function CommunitySection() {
           </div>
         )}
       </Loaded>
+    </section>
+  );
+}
+
+/** Phones: a small "FARM+ community" card with the two latest posts and a way in (the full feed lives at /community). */
+function CommunityTeaser({ signedIn }: { signedIn: boolean }) {
+  const t = useT('home');
+  const [locale] = useLocale();
+  const feed = useAsync(
+    (signal) =>
+      api.request<CursorPage<PostDTO>>('GET', signedIn ? '/posts' : '/posts/public', {
+        signal,
+        query: { limit: 2, sort: 'recent' },
+      }),
+    [signedIn],
+  );
+  return (
+    <section className="home-teaser" aria-labelledby="home-teaser-title">
+      <div className="home-teaser__head">
+        <span className="home-teaser__icon" aria-hidden="true">
+          <Icon name="users" size={22} />
+        </span>
+        <div>
+          <h2 id="home-teaser-title">{t('teaser.title')}</h2>
+          <p>{t('teaser.text')}</p>
+        </div>
+      </div>
+      <Loaded state={feed} empty={t('community.empty')}>
+        {(data) => (
+          <ul className="home-teaser__posts">
+            {data.items.slice(0, 2).map((post) => (
+              <li key={post.id}>
+                <Link to={signedIn ? `/community/posts/${post.id}` : '/community'}>
+                  <span className="home-card__meta">
+                    {post.author.displayName}
+                    <span aria-hidden="true">·</span>
+                    {formatDate(post.createdAt, locale)}
+                  </span>
+                  <span className="home-teaser__excerpt">{post.body}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Loaded>
+      <Link to="/community" className="home-btn home-teaser__go">
+        {t('community.more')} <Icon name="arrowRight" size={16} />
+      </Link>
     </section>
   );
 }

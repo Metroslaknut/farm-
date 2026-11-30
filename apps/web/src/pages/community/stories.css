@@ -253,3 +253,58 @@
     width: 100%;
   }
 }
+
+/* "Live now" strip on the community feed (moved from the removed phone home page). */
+.community-live-strip {
+  padding: 14px;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-surface);
+}
+.community-live-strip h2 {
+  margin: 0 0 10px;
+  font-size: var(--ds-text-lg);
+}
+.community-live-strip__list {
+  display: flex;
+  overflow-x: auto;
+  gap: 12px;
+  padding-bottom: 4px;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+}
+.community-live-strip__item {
+  position: relative;
+  display: grid;
+  min-width: 72px;
+  justify-items: center;
+  gap: 4px;
+  color: var(--ds-text);
+  font-size: var(--ds-text-xs);
+  text-decoration: none;
+}
+.community-live-strip__ring {
+  display: grid;
+  width: 58px;
+  height: 58px;
+  place-items: center;
+  border-radius: 50%;
+  background: conic-gradient(var(--store-sale) 0 75%, var(--store-line) 75% 100%);
+}
+.community-live-strip__ring > span {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border: 2px solid var(--ds-surface);
+  border-radius: 50%;
+  background: var(--ds-surface-2);
+  font-weight: 700;
+}
+.community-live-strip__item b {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--store-sale);
+  color: var(--store-on-sale);
+  font-size: 0.625rem;
+}
