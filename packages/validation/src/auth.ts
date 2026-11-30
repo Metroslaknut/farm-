@@ -171,6 +171,9 @@ export const deviceLoginSchema = z.discriminatedUnion('method', [
   z.object({ method: z.literal('biometric'), deviceId, secret: deviceSecret }).strict(),
 ]);
 
+/** Unlocking the app again after time in the background (signed in already; no new session). */
+export const verifyDevicePinSchema = z.object({ secret: deviceSecret, pin: pinFormat }).strict();
+
 export const updateDeviceSchema = z
   .object({
     name: z.string().trim().min(1).max(60).optional(),

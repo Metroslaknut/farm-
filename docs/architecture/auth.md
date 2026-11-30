@@ -109,6 +109,10 @@ normal sign-in**. It replaces the password on that phone only; it is not a new c
 - **Manage** (signed in, own devices only, others are 404): `GET /auth/devices`, `PATCH /auth/devices/:id` (rename;
   a new PIN or turning Face ID on needs `currentPin` or `password`; a wrong `currentPin` counts as a wrong PIN),
   `DELETE /auth/devices/:id` (also ends the other sessions running on that phone, `sessions.deviceId`; the one asking stays).
+- **App lock** (`POST /auth/devices/:id/verify`, signed in, own device): the app locks itself after time in the
+  background and asks for the PIN again. This checks the device key and PIN with the same wrong-PIN counting and locks
+  as signing in, but starts no session. Face ID / fingerprint for the lock is checked on the phone alone (reading the
+  biometric key), so it also works offline.
 - **Ends with the sessions:** everything that calls `revokeAllSessions` (password change/reset, sign out everywhere,
   suspension, MFA switched off, admin role changes) also revokes every device.
 - **Audit:** `auth.device_registered`, `auth.device_login` (method, success), `auth.device_locked`,

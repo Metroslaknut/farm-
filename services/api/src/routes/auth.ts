@@ -49,5 +49,7 @@ export function authRouter(ctx: AppContext, auth: AuthService): Router {
   router.post('/devices', limit.sensitive, d.register);
   router.patch('/devices/:id', limit.sensitive, d.update);
   router.delete('/devices/:id', d.remove);
+  // The app locked itself after time in the background: check the PIN without a new session.
+  router.post('/devices/:id/verify', limit.deviceLogin, d.verifyPin);
   return router;
 }
