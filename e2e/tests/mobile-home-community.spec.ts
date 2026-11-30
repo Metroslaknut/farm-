@@ -13,7 +13,14 @@ test.describe('phone (375 × 812)', () => {
   test('home is the web home page; the Community tab opens the community', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Browse by category' })).toBeVisible();
+    // Search (header) and the categories, including the livestock market, are on the first screen.
+    await expect(page.getByRole('searchbox')).toBeInViewport();
+    await expect(page.getByRole('heading', { name: 'Browse by category' })).toBeInViewport();
+    await expect(
+      page
+        .getByRole('region', { name: 'Browse by category' })
+        .getByRole('link', { name: /Livestock market/ }),
+    ).toBeInViewport();
     await expect(page.locator('.community-composer')).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'FARM+ community' })).toBeVisible();
     const width = await page.evaluate(() => document.documentElement.scrollWidth);

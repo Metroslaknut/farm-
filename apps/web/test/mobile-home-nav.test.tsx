@@ -55,7 +55,12 @@ describe('home page on a phone', () => {
     );
     // The same storefront content as on a desktop…
     expect(screen.getByRole('heading', { level: 1 })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Browse by category' })).toBeTruthy();
+    const cats = screen.getByRole('heading', { name: 'Browse by category' });
+    // Categories come first on a phone (before the slider), so they are on the first screen.
+    expect(
+      cats.compareDocumentPosition(screen.getByRole('heading', { level: 1 })) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     // …and no community composer or full feed.
     expect(document.querySelector('.community-composer')).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
@@ -79,6 +84,13 @@ describe('home page on a phone', () => {
       { status: 'anonymous', route: '/' },
     );
     expect(screen.queryByRole('region', { name: 'FARM+ community' })).toBeNull();
+    // Desktop order unchanged: the slider first, then the categories.
+    expect(
+      screen
+        .getByRole('heading', { level: 1 })
+        .compareDocumentPosition(screen.getByRole('heading', { name: 'Browse by category' })) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 });
 

@@ -57,8 +57,15 @@ function DesktopHome() {
   const isWide = useMinWidth('md');
   // Phones only (below 768px). Test/SSR environments without matchMedia keep the desktop page unchanged.
   const phone = typeof window.matchMedia === 'function' && !isWide;
+  const categories = (
+    <Band>
+      <Categories signedIn={signedIn} />
+    </Band>
+  );
   return (
     <div className="home">
+      {/* Phones: categories (shop, livestock market, …) first, so they are on the first screen under the search. */}
+      {phone && categories}
       <Band>
         <div className="home-hero" data-tour="home-welcome">
           <HeroSlider />
@@ -81,9 +88,7 @@ function DesktopHome() {
         </div>
       </Band>
 
-      <Band>
-        <Categories signedIn={signedIn} />
-      </Band>
+      {!phone && categories}
 
       {phone && (
         <Band tone="soft">
