@@ -147,3 +147,38 @@
   width: 100%;
   min-height: 8px;
 }
+/* "Go live" popup: camera preview and its controls. */
+.community-live-setup {
+  display: grid;
+  gap: var(--ds-space-4);
+}
+.community-live-setup__preview {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  aspect-ratio: 3 / 4;
+  max-height: 50dvh;
+  place-items: center;
+  border-radius: var(--ds-radius-md);
+  background: #111;
+  color: #fff;
+}
+.community-live-setup__preview video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.community-live-setup__preview video.is-mirrored {
+  transform: scaleX(-1);
+}
+.community-live-setup__preview > p {
+  position: absolute;
+  margin: 0;
+  padding: var(--ds-space-4);
+  text-align: center;
+}
+.community-live-setup__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2);
+}
