@@ -189,3 +189,33 @@ describe('production (and staging) validation', () => {
     expect(productionWarnings(parseEnv(apiEnvSchema, secrets))).toEqual([]);
   });
 });
+
+describe('passkey (WebAuthn) settings', () => {
+  const issues = (extra: Record<string, string>) => {
+    try {
+      parseEnv(apiEnvSchema, { ...prod, ...extra });
+      return [];
+    } catch (e) {
+      return (e as EnvValidationError).issues
+        .filter((i) => i.startsWith('WEBAUTHN'))
+        .map((i) => i.split(':')[0])
+        .filter((path, index, all) => all.indexOf(path) === index);
+    }
+  };
+
+  it('defaults to CORS_ORIGINS; an RP ID must be the origins’ host or a parent domain', () => {
+    expect(issues({})).toEqual([]);
+    expect(issues({ WEBAUTHN_RP_ID: 'example.com' })).toEqual([]);
+    expect(issues({ WEBAUTHN_RP_ID: 'app.example.com' })).toEqual(['WEBAUTHN_RP_ID']); // not admin.example.com's
+    expect(issues({ WEBAUTHN_RP_ID: 'evil.test' })).toEqual(['WEBAUTHN_RP_ID']);
+  });
+
+  it('origins are exact, and https in production', () => {
+    expect(issues({ WEBAUTHN_ORIGINS: 'https://app.example.com' })).toEqual([]);
+    expect(issues({ WEBAUTHN_ORIGINS: 'http://app.example.com' })).toEqual(['WEBAUTHN_ORIGINS']);
+    expect(issues({ WEBAUTHN_ORIGINS: 'https://app.example.com/path' })).toEqual([
+      'WEBAUTHN_ORIGINS',
+    ]);
+    expect(issues({ WEBAUTHN_RP_ID: 'https://example.com' })).toContain('WEBAUTHN_RP_ID');
+  });
+});

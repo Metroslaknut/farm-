@@ -19,6 +19,7 @@ import {
   VerificationToken,
   type SessionOrigin,
   type UserDoc,
+  Passkey,
 } from '../models';
 import { DEFAULT_ROLE_KEY } from '../rbac/definitions';
 import { recordAudit } from './audit.service';
@@ -151,6 +152,15 @@ export class AuthService {
       return { status: 'mfa_required', mfaToken: await this.ctx.signer.signMfa(String(user._id)) };
     }
     return this.finishLogin(user, false, meta, { via: 'device', deviceId });
+  }
+
+  /** Signed in with a passkey (already verified): the same account checks as any sign-in; MFA still applies. */
+  async loginWithPasskey(user: UserDoc, meta: RequestMeta): Promise<LoginResponse> {
+    this.assertCanAuthenticate(user);
+    if (user.mfa.enabled) {
+      return { status: 'mfa_required', mfaToken: await this.ctx.signer.signMfa(String(user._id)) };
+    }
+    return this.finishLogin(user, false, meta, { via: 'passkey' });
   }
 
   async completeMfaLogin(
@@ -403,6 +413,8 @@ export class AuthService {
       },
     );
     await revokeAllSessions(userId, 'password_reset');
+    // Account recovery: a passkey someone else added while they had the account must not survive it.
+    await Passkey.deleteMany({ userId });
     await recordAudit({
       actorId: userId,
       action: 'auth.password_reset',

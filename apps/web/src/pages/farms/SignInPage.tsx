@@ -5,12 +5,13 @@ import { useAuth } from '../../auth/AuthContext';
 import { Alert, Button, Card, PasswordField, TextField } from '../../components/ui';
 import { useT } from '../../i18n';
 import { errorMessage } from '../../lib/format';
+import { passkeyCancelled, passkeysSupported, signInWithPasskey } from '../../lib/passkeys';
 import { errorCode } from './auth/messages';
 import { SocialButtons } from './auth/SocialButtons';
 import './auth/auth.css';
 
 export default function SignInPage() {
-  const { status, login, verifyMfa } = useAuth();
+  const { status, login, verifyMfa, completeSignIn } = useAuth();
   const t = useT('auth');
   const navigate = useNavigate();
   // `mfa`: a social sign-in came back needing the second factor (the challenge is already held by AuthContext).
@@ -26,6 +27,7 @@ export default function SignInPage() {
   const [unverified, setUnverified] = useState(false);
   const [resending, setResending] = useState(false);
   const [notice, setNotice] = useState<string>();
+  const [passkeyBusy, setPasskeyBusy] = useState(false);
 
   if (status === 'authenticated') return <Navigate to={from} replace />;
 
@@ -45,6 +47,22 @@ export default function SignInPage() {
       setUnverified(errorCode(e) === 'ACCOUNT_NOT_VERIFIED');
     } finally {
       setBusy(false);
+    }
+  };
+
+  /** Passkey: the browser shows the passkeys it has for FARM+ (Face ID, fingerprint or the device PIN unlock it). */
+  const passkey = async () => {
+    setPasskeyBusy(true);
+    setError(undefined);
+    setNotice(undefined);
+    try {
+      if ((await completeSignIn(await signInWithPasskey())) === 'mfa_required')
+        return setNeedsCode(true);
+      navigate(from, { replace: true });
+    } catch (e) {
+      if (!passkeyCancelled(e)) setError(errorMessage(e));
+    } finally {
+      setPasskeyBusy(false);
     }
   };
 
@@ -125,6 +143,16 @@ export default function SignInPage() {
       </form>
       {!needsCode && (
         <>
+          {passkeysSupported() && (
+            <Button
+              block
+              loading={passkeyBusy}
+              onClick={() => void passkey()}
+              style={{ marginTop: 'var(--ds-space-3)' }}
+            >
+              <span aria-hidden="true">🔑</span> {t('signIn.passkey')}
+            </Button>
+          )}
           <SocialButtons next={from} />
           <p className="auth-footnote">
             <Link to="/farms/forgot-password">{t('signIn.forgot')}</Link>

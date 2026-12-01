@@ -132,6 +132,32 @@ Threat model:
 A key pair in the Secure Enclave / Android Keystore (challenge–response, nothing secret ever sent) would be stronger,
 but needs a native module Expo Go does not have; it can replace the device keys later without changing the PIN rules.
 
+## Passkeys (web)
+
+Sign in on the web with a passkey (WebAuthn): Face ID, Touch ID, Windows Hello, a phone or a password manager keeps
+the private key and unlocks it; the server keeps only the public key (`webauthn_credentials`). Library:
+`@simplewebauthn/server` and `@simplewebauthn/browser` (v13).
+
+- **Add** (account settings, signed in): `POST /auth/passkeys/register/options` needs a recent real sign-in (password,
+  Google/Facebook, MFA or a passkey, at most 5 minutes old: `isRecentSignIn`) or `{ password }`; then
+  `POST /auth/passkeys` with the browser's answer. Discoverable credentials (`residentKey: required`) and user
+  verification required; attestation `none`; at most 10 per account; the user's other passkeys are excluded.
+- **Sign in** (public, own rate limit): `POST /auth/passkeys/login/options` (no account named: the browser offers its
+  passkeys) then `POST /auth/passkeys/login`. The answer must be signed by a registered passkey over that challenge,
+  with user verification, from an allowed origin, with a counter that never goes backwards, and the user handle must
+  be the passkey's account. The result is the same `LoginResponse` as `/login`: **MFA still applies** (an account
+  with MFA gets `mfa_required`; admin rights stay withheld until TOTP). The session starts with `via: 'passkey'`.
+- **Challenges**: random, stored server-side (`webauthn_challenges`, TTL 5 minutes), taken once
+  (`findOneAndDelete`), bound to their purpose and, for adding, to the signed-in user.
+- **Origins / RP ID**: `WEBAUTHN_ORIGINS` (default `CORS_ORIGINS`) and `WEBAUTHN_RP_ID` (default: the first origin's
+  host), validated at startup. With no origin configured, development and tests accept `http://localhost[:port]`
+  only; anything else gets 403 `PASSKEYS_NOT_AVAILABLE`. No CSP change is needed (WebAuthn is not a fetch), and the
+  `Permissions-Policy` header leaves `publickey-credentials-*` at their default (this origin).
+- **Manage**: `GET /auth/passkeys`, `DELETE /auth/passkeys/:id` (own only, others 404). An ordinary password change keeps
+  passkeys (independent credentials); a password **reset** (account recovery) removes them all, so a passkey added by
+  someone who had the account does not survive it. Suspension blocks them like every sign-in.
+- **Audit**: `auth.passkey_added`, `auth.passkey_login` (success / failure), `auth.passkey_removed`. Never keys.
+
 ## Audit
 
 `audit_logs` records registration, login/failed login/lock, logout, password reset/change, MFA enable/disable,

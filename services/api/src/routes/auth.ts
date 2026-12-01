@@ -2,15 +2,18 @@ import { Router } from 'express';
 import type { AppContext } from '../context';
 import { authController } from '../controllers/auth.controller';
 import { deviceController } from '../controllers/device.controller';
+import { passkeyController } from '../controllers/passkey.controller';
 import { authenticate } from '../middleware/authenticate';
 import { rateLimits } from '../middleware/rate-limit';
 import type { AuthService } from '../services/auth.service';
 import { DeviceService } from '../services/device.service';
+import { PasskeyService } from '../services/passkey.service';
 
 export function authRouter(ctx: AppContext, auth: AuthService): Router {
   const router = Router();
   const c = authController(auth);
   const d = deviceController(new DeviceService(auth));
+  const p = passkeyController(new PasskeyService(ctx.env, auth));
   const limit = rateLimits(ctx.env);
   const requireAuth = authenticate(ctx);
 
@@ -32,6 +35,9 @@ export function authRouter(ctx: AppContext, auth: AuthService): Router {
   router.post('/verify/phone', limit.mfa, c.verifyPhone);
   // Quick unlock on a registered phone (PIN or Face ID / fingerprint): public, like /login.
   router.post('/device-login', limit.deviceLogin, limit.deviceLoginDevice, d.login);
+  // Passkey sign-in (public, like /login; own limits).
+  router.post('/passkeys/login/options', limit.passkeyLogin, p.loginOptions);
+  router.post('/passkeys/login', limit.passkeyLogin, p.login);
 
   router.use(requireAuth);
   router.get('/me', c.me);
@@ -49,5 +55,9 @@ export function authRouter(ctx: AppContext, auth: AuthService): Router {
   router.post('/devices', limit.sensitive, d.register);
   router.patch('/devices/:id', limit.sensitive, d.update);
   router.delete('/devices/:id', d.remove);
+  router.get('/passkeys', p.list);
+  router.post('/passkeys/register/options', limit.sensitive, p.registerOptions);
+  router.post('/passkeys', limit.sensitive, p.register);
+  router.delete('/passkeys/:id', p.remove);
   return router;
 }

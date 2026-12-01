@@ -1,6 +1,7 @@
 import type { Types } from 'mongoose';
 import type { SessionInfo } from '@farmplus/shared-types';
-import { RefreshToken, Session, UserDevice } from '../models';
+import { DEVICE_UNLOCK } from '@farmplus/shared-types';
+import { RefreshToken, Session, UserDevice, type SessionAttrs } from '../models';
 
 export async function revokeSession(
   sessionId: Types.ObjectId | string,
@@ -59,4 +60,18 @@ export async function listSessions(
     createdAt: s.createdAt.toISOString(),
     lastUsedAt: s.lastUsedAt.toISOString(),
   }));
+}
+
+/**
+ * A real sign-in (password, Google/Facebook, MFA, or a passkey with user verification) at most a few minutes ago.
+ * A tab hand-off or a device quick unlock does not count. Used before adding a sign-in method (device, passkey).
+ */
+export function isRecentSignIn(
+  session: Pick<SessionAttrs, 'via' | 'createdAt'>,
+  now = Date.now(),
+): boolean {
+  return (
+    (session.via === 'login' || session.via === 'passkey') &&
+    session.createdAt.getTime() > now - DEVICE_UNLOCK.recentSignInMinutes * 60_000
+  );
 }

@@ -16,8 +16,9 @@ export type {
   Page,
   DevicePlatform,
   DeviceDTO,
+  PasskeyDTO,
 } from './auth';
-export { DEVICE_UNLOCK } from './auth';
+export { DEVICE_UNLOCK, PASSKEY_LIMIT } from './auth';
 export { ROLE_KEYS, ADMIN_ROLE_KEYS, PERMISSION_KEYS, USER_STATUSES } from './rbac';
 export type { RoleKey, PermissionKey, UserStatus } from './rbac';
 export {
