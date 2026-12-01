@@ -64,7 +64,7 @@ describe('static hosting security headers', () => {
       'X-Frame-Options: DENY',
       'Referrer-Policy: no-referrer',
       'Cross-Origin-Opener-Policy: same-origin',
-      'Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+      'Permissions-Policy: camera=(self), microphone=(self), geolocation=(), payment=(), usb=()',
     ])
       expect(out.headers).toContain(line);
     expect(out.headers).toMatch(

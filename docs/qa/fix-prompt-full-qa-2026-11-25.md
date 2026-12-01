@@ -15,6 +15,7 @@
 React จึงใช้ instance เดิมซ้ำ ผลของ `useAsync` (RecordListPage.tsx บรรทัด 29/84/93) จากชนิดเดิมยังค้างอยู่ แล้วถูก render ด้วยคอลัมน์ของชนิดใหม่
 
 **ต้องทำ:**
+
 1. ใส่ `key={c.kind}` (หรือ `c.path`) ให้ element ของ route ทั้ง 4 แบบ (list/new/detail/edit) ใน FarmsApp
 2. ใน RecordListPage ล้างข้อมูลเมื่อ `config.kind` เปลี่ยน กันไว้อีกชั้น (เช่นใส่ kind เป็น dependency ของ useAsync)
 3. formatter ที่ cell เรียก (เงิน/วันที่/ตัวเลข) ต้องรับ `undefined`/`null` ได้ ให้แสดง "—" แทนการ throw
@@ -24,12 +25,14 @@ React จึงใช้ instance เดิมซ้ำ ผลของ `useAsyn
 ## งาน 2 — [High] B2: path ใต้ฟาร์มที่ไม่มีอยู่แสดงหน้าว่าง
 
 `/farms/:id/settings`, `/farms/:id/xyz` → body ว่างทั้งหน้า
+
 - เพิ่ม `<Route path="*" element={<NotFoundPage />} />` ใน FarmsApp (main.tsx, AdminApp, HelpApp มีแล้ว)
 - Test: render `/farms/abc/xyz` → ต้องเห็นข้อความ "ไม่พบหน้านี้" / "Page not found"
 
 ## งาน 3 — [Medium] i18n: ภาษาอังกฤษและค่าดิบในโหมดไทย
 
 แปลผ่าน catalog (`apps/web/src/i18n/messages/*.ts`; ส่วนแอดมินใช้ `components/admin/i18n.tsx`) และ map enum → label ไทย ห้าม hard-code
+
 - **หน้าแรก:** ชื่อหมวดร้านค้า ("Animal feed", "Feed supplements & minerals", "Farm equipment") ให้ใช้ `nameTh` (มี helper ใน shared-utils) ถ้าข้อมูลยังไม่มี nameTh ให้เพิ่มผ่าน migration แบบ idempotent
 - **Dashboard ฟาร์ม:** หัวข้อ "Animals on the farm", "All animals recorded", "By Type And Status", "Weighings recorded", "Animals weighed", "Animals with a gain estimate", "Average daily gain" / คอลัมน์สถานะ active, for_sale, sold, deceased, transferred, lost, Total / ชื่อชนิดสัตว์ Buffalo, Cattle
 - **ประวัติสัตว์:** "Weighed … kg", "Tape estimate", "Checkup:"
@@ -49,6 +52,7 @@ React จึงใช้ instance เดิมซ้ำ ผลของ `useAsyn
 ## งาน 4 — [UX] ฟอร์มบันทึกฟาร์มแบบ popup
 
 ใช้ `components/ui/Modal.tsx` ที่มีอยู่ ห้ามสร้าง modal ใหม่
+
 - จากหน้ารายการ weights/health/feeding/expenses (และ breeding ถ้าฟอร์มสั้น) ให้ปุ่ม "เพิ่มบันทึก" และ "แก้ไข" เปิด RecordForm ใน Modal เมื่อบันทึกสำเร็จให้ปิด modal, refresh รายการ และคงตำแหน่ง scroll ไว้
 - **ต้องเก็บ route `/new` และ `/:id/edit` ไว้** (เปิดตรงจากลิงก์หรือบนมือถือได้) เพื่อ backward compatibility
 - ปุ่มปฏิเสธใน `/admin/products` ให้เปิด ConfirmActionDialog พร้อมช่องเหตุผล (บังคับกรอก และ validate ด้วย Zod)
@@ -58,6 +62,7 @@ React จึงใช้ instance เดิมซ้ำ ผลของ `useAsyn
 
 ตอนนี้มี 9 บทความเรื่องบัญชีเท่านั้น ค้น "น้ำหนัก", "ขายสัตว์", "ฟาร์ม" แล้วไม่พบ
 เพิ่มบทความโดยใช้โครงสร้างเดิม (ขั้นตอน + รูปขนาด 375 พร้อม alt ไทย/อังกฤษ):
+
 1. สร้างฟาร์มและเพิ่มสัตว์
 2. บันทึกน้ำหนัก/สุขภาพ/อาหาร/ค่าใช้จ่าย
 3. ผสมพันธุ์และสายเลือด
