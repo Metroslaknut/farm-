@@ -110,7 +110,7 @@ function VideoFeed() {
   );
 }
 
-export default function VideosTab() {
+export default function VideosScreen() {
   return (
     <RequireAuth>
       <VideoFeed />

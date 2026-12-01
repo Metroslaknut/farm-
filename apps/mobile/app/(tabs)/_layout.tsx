@@ -6,25 +6,26 @@ import { theme } from '@/theme';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
-type TabKey = 'tab.home' | 'tab.videos' | 'tab.market' | 'tab.myFarm' | 'tab.profile';
+type TabKey = 'tab.home' | 'tab.market' | 'tab.community' | 'tab.myFarm' | 'tab.profile';
 
 /** `title` is the English name (also in the tabs catalog); the shown title comes from `label` in the current language. */
 const TABS: { name: string; title: string; label: TabKey; icon: IconName; iconActive: IconName }[] =
   [
     { name: 'index', title: 'Home', label: 'tab.home', icon: 'home-outline', iconActive: 'home' },
     {
-      name: 'videos',
-      title: 'Videos',
-      label: 'tab.videos',
-      icon: 'play-circle-outline',
-      iconActive: 'play-circle',
-    },
-    {
       name: 'market',
       title: 'Market',
       label: 'tab.market',
       icon: 'storefront-outline',
       iconActive: 'storefront',
+    },
+    // The main tab, in the middle (as on the web): feed, videos and live live here.
+    {
+      name: 'community',
+      title: 'Community',
+      label: 'tab.community',
+      icon: 'people-outline',
+      iconActive: 'people',
     },
     {
       name: 'my-farm',
@@ -69,6 +70,8 @@ export default function TabsLayout() {
           name={tab.name}
           options={{
             title: t(tab.label),
+            // The community draws its own bar (title · search · messages).
+            headerShown: tab.name !== 'community',
             tabBarAccessibilityLabel: t('tab.a11y', { title: t(tab.label) }),
             tabBarIcon: ({ color, size, focused }) => (
               <Ionicons name={focused ? tab.iconActive : tab.icon} size={size} color={color} />
