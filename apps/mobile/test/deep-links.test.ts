@@ -19,6 +19,7 @@ describe('deep links → routes', () => {
     ['farmplus://notifications', '/notifications'],
     ['farmplus://market', '/market'],
     ['farmplus://my-farm', '/my-farm'],
+    ['farmplus://community', '/community'],
     ['https://app.example.com/farm/42', '/farm/42'],
     ['https://app.example.com/farm/42?utm=x#frag', '/farm/42'],
     ['exp://192.168.1.172:8081/--/farm/42', '/farm/42'],

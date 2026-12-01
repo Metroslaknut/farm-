@@ -4,8 +4,8 @@ import { defineMessages } from '@farmplus/i18n';
 export default defineMessages({
   th: {
     'tab.home': 'หน้าหลัก',
-    'tab.videos': 'วิดีโอ',
     'tab.market': 'ตลาด',
+    'tab.community': 'ชุมชน',
     'tab.myFarm': 'ฟาร์มของฉัน',
     'tab.profile': 'โปรไฟล์',
     'tab.a11y': 'แท็บ{title}',
@@ -21,6 +21,7 @@ export default defineMessages({
     'header.profile': 'โปรไฟล์',
     'header.uploadVideo': 'อัปโหลดวิดีโอ',
     'header.myVideos': 'วิดีโอของฉัน',
+    'header.videos': 'วิดีโอ',
     'header.video': 'วิดีโอ',
     'header.liveNow': 'กำลังไลฟ์',
     'header.live': 'ไลฟ์',
@@ -41,8 +42,8 @@ export default defineMessages({
   },
   en: {
     'tab.home': 'Home',
-    'tab.videos': 'Videos',
     'tab.market': 'Market',
+    'tab.community': 'Community',
     'tab.myFarm': 'My Farm',
     'tab.profile': 'Profile',
     'tab.a11y': '{title} tab',
@@ -58,6 +59,7 @@ export default defineMessages({
     'header.profile': 'Profile',
     'header.uploadVideo': 'Upload video',
     'header.myVideos': 'My videos',
+    'header.videos': 'Videos',
     'header.video': 'Video',
     'header.liveNow': 'Live now',
     'header.live': 'Live',

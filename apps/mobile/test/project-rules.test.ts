@@ -21,8 +21,9 @@ describe('required navigation structure', () => {
     'app/(auth)/sign-in.tsx',
     'app/(tabs)/_layout.tsx',
     'app/(tabs)/index.tsx',
-    'app/(tabs)/videos.tsx',
     'app/(tabs)/market.tsx',
+    'app/(tabs)/community.tsx',
+    'app/videos/index.tsx',
     'app/(tabs)/my-farm.tsx',
     'app/(tabs)/profile.tsx',
     'app/farm/new.tsx',
@@ -47,9 +48,10 @@ describe('required navigation structure', () => {
   it('has exactly the five main tabs, in order', () => {
     const layout = read(join(root, 'app/(tabs)/_layout.tsx'));
     const titles = [...layout.matchAll(/title: '([^']+)'/g)].map((m) => m[1]);
-    expect(titles).toEqual(['Home', 'Videos', 'Market', 'My Farm', 'Profile']);
+    // As on the web: Community is the main tab in the middle; videos and live are inside it.
+    expect(titles).toEqual(['Home', 'Market', 'Community', 'My Farm', 'Profile']);
     const names = [...layout.matchAll(/name: '([^']+)'/g)].map((m) => m[1]);
-    expect(names).toEqual(['index', 'videos', 'market', 'my-farm', 'profile']);
+    expect(names).toEqual(['index', 'market', 'community', 'my-farm', 'profile']);
     for (const n of names) expect(existsSync(join(root, `app/(tabs)/${n}.tsx`)), n).toBe(true);
   });
 
@@ -68,7 +70,7 @@ describe('required navigation structure', () => {
       'app/chat/[id].tsx',
       'app/notifications/index.tsx',
       // Part 10: every video/live endpoint requires an account
-      'app/(tabs)/videos.tsx',
+      'app/videos/index.tsx',
       'app/videos/upload.tsx',
       'app/videos/mine.tsx',
       'app/videos/[id].tsx',

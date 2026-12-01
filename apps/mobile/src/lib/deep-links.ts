@@ -11,7 +11,7 @@ export const DEEP_LINK_PATTERNS: RegExp[] = [
   /^\/(videos|live|marketplace|product|farm|animal)\/[A-Za-z0-9_-]{1,64}$/,
   /^\/farm\/[A-Za-z0-9_-]{1,64}\/animals$/,
   /^\/chat(\/[A-Za-z0-9_-]{1,64})?$/,
-  /^\/(wallet|notifications|market|videos|my-farm|profile)$/,
+  /^\/(wallet|notifications|market|community|videos|my-farm|profile)$/,
   /^\/$/,
 ];
 

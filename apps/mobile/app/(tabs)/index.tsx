@@ -1,206 +1,323 @@
-import type { CursorPage, LiveDTO, PostDTO } from '@farmplus/shared-types';
-import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import type { CursorPage, ListingDTO, PostDTO } from '@farmplus/shared-types';
+import { formatBaht } from '@farmplus/shared-utils';
+import { useRouter, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { useMemo } from 'react';
-import {
-  Alert,
-  FlatList,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { api } from '@/api/client';
-import { appConfig } from '@/config/env';
-import { useAuth } from '@/auth/AuthProvider';
-import { PostCard } from '@/components/community/PostCard';
-import { Button, Card, PressableCard, StateView, StatusBadge, Text } from '@/components/ui';
 import { publicApi } from '@/api/public';
-import { useCursorList } from '@/hooks/useCursorList';
+import { useAuth } from '@/auth/AuthProvider';
+import { Button, Card, StateView, Text } from '@/components/ui';
+import { appConfig } from '@/config/env';
 import { useAsync } from '@/hooks/useAsync';
 import { useT } from '@/i18n';
+import { HOME_AREAS, HOME_FEATURES, webLink, type HomeArea } from '@/lib/home';
 import { theme } from '@/theme';
 
-function HomeActions() {
-  const router = useRouter();
-  const t = useT('home');
-  const startLive = () => {
-    if (!appConfig.webBaseUrl) {
-      Alert.alert(t('home.live.webMissingTitle'), t('home.live.webMissingBody'));
-      return;
-    }
-    void WebBrowser.openBrowserAsync(`${appConfig.webBaseUrl}/live/host`);
-  };
-  return (
-    <Card style={styles.composer}>
-      <Text variant="heading">{t('home.community.title')}</Text>
-      <PressableCard
-        accessibilityLabel={t('home.post.open')}
-        onPress={() => router.push('/community/new')}
-      >
-        <Text muted>{t('home.post.prompt')}</Text>
-      </PressableCard>
-      <View style={styles.actions}>
-        <Button
-          title={t('home.action.photo')}
-          variant="secondary"
-          onPress={() => router.push('/community/new')}
-        />
-        <Button
-          title={t('home.action.video')}
-          variant="secondary"
-          onPress={() => router.push('/videos/upload')}
-        />
-        <Button title={t('home.action.live')} variant="ghost" onPress={startLive} />
-      </View>
-    </Card>
-  );
-}
-
-function LiveStrip() {
-  const router = useRouter();
-  const t = useT('home');
-  const { status } = useAuth();
-  const live = useAsync(
-    (signal) => publicApi.request<CursorPage<LiveDTO>>('GET', '/live/public', { signal }),
-    [],
-  );
-  if (live.loading && !live.data)
-    return <StateView kind="loading" label={t('home.live.loading')} />;
-  if (live.error && !live.data)
-    return <StateView kind="error" error={live.error} onRetry={live.reload} />;
-  if (!live.data?.items.length) return null;
-  return (
-    <View style={styles.liveSection}>
-      <Text variant="heading">{t('home.live.title')}</Text>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.liveRow}
-      >
-        {live.data.items.map((item) => (
-          <Pressable
-            key={item.id}
-            accessibilityRole="button"
-            accessibilityLabel={t('home.live.open', { title: item.title })}
-            onPress={() =>
-              router.push(
-                status === 'authenticated'
-                  ? `/live/${item.id}`
-                  : { pathname: '/sign-in', params: { redirect: `/live/${item.id}` } },
-              )
-            }
-            style={({ pressed }) => [styles.liveCard, pressed && styles.pressed]}
-          >
-            <StatusBadge tone="error" label={t('home.live.badge')} />
-            <Text variant="label" numberOfLines={2}>
-              {item.host.displayName}
-            </Text>
-            <Text variant="caption" muted numberOfLines={2}>
-              {item.title}
-            </Text>
-          </Pressable>
-        ))}
-      </ScrollView>
-    </View>
-  );
-}
-
+/**
+ * Home: the same page as the web home (areas, offers, latest animals, the community card, why FARM+). The community
+ * feed itself has its own tab. Pages the app does not have yet (shop, selling) open on the FARM+ website.
+ */
 export default function HomeScreen() {
   const router = useRouter();
   const t = useT('home');
   const { status } = useAuth();
-  const fetchPage = useMemo(
-    () => (cursor: string | undefined, signal: AbortSignal) => {
-      const client = status === 'authenticated' ? api : publicApi;
-      return client.request<CursorPage<PostDTO>>(
+  const signedIn = status === 'authenticated';
+  const openWeb = (path: string) => {
+    const url = webLink(appConfig.webBaseUrl, path);
+    if (url) void WebBrowser.openBrowserAsync(url);
+  };
+  const posts = useAsync(
+    (signal) =>
+      (signedIn ? api : publicApi).request<CursorPage<PostDTO>>(
         'GET',
-        status === 'authenticated' ? '/posts' : '/posts/public',
-        {
-          query: { sort: 'recent', limit: 10, ...(cursor ? { cursor } : {}) },
-          signal,
-        },
-      );
-    },
-    [status],
+        signedIn ? '/posts' : '/posts/public',
+        { query: { sort: 'recent', limit: 2 }, signal },
+      ),
+    [signedIn],
   );
-  const list = useCursorList<PostDTO>(fetchPage, [status]);
-  const header = (
-    <View style={styles.header}>
+  const listings = useAsync(
+    (signal) =>
+      signedIn
+        ? api.request<CursorPage<ListingDTO>>('GET', '/marketplace/listings', {
+            query: { sort: 'newest', limit: 6 },
+            signal,
+          })
+        : Promise.resolve(null),
+    [signedIn],
+  );
+  // Entries that need the website are hidden when this build has no website address.
+  const areas = HOME_AREAS.filter((a) => 'app' in a.to || webLink(appConfig.webBaseUrl, a.to.web));
+  const go = (area: HomeArea) =>
+    'app' in area.to ? router.push(area.to.app as Href) : openWeb(area.to.web);
+  const hasWeb = Boolean(webLink(appConfig.webBaseUrl, '/'));
+
+  return (
+    <ScrollView
+      style={styles.page}
+      contentContainerStyle={styles.content}
+      refreshControl={
+        <RefreshControl
+          refreshing={false}
+          onRefresh={() => {
+            posts.reload();
+            listings.reload();
+          }}
+        />
+      }
+    >
       <View>
         <Text variant="title">FARM+</Text>
         <Text muted>{t('tagline')}</Text>
       </View>
-      <HomeActions />
-      <LiveStrip />
-      <Text variant="heading">{t('home.feed.title')}</Text>
-    </View>
-  );
-  if (list.error && list.items.length === 0)
-    return (
-      <View style={styles.fill}>
-        {header}
-        <StateView kind="error" error={list.error} onRetry={list.reload} />
+
+      <View style={styles.section}>
+        <Text variant="heading">{t('areas.title')}</Text>
+        <View style={styles.grid}>
+          {areas.map((area) => {
+            const name = t(`areas.${area.key}`);
+            return (
+              <Pressable
+                key={area.key}
+                accessibilityRole="button"
+                accessibilityLabel={'web' in area.to ? t('areas.openWeb', { name }) : name}
+                onPress={() => go(area)}
+                style={({ pressed }) => [styles.area, pressed && styles.pressed]}
+              >
+                <Ionicons
+                  name={area.icon as React.ComponentProps<typeof Ionicons>['name']}
+                  size={28}
+                  color={theme.colors.primary}
+                />
+                <Text variant="label">{name}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
-    );
-  return (
-    <FlatList
-      style={styles.fill}
-      contentContainerStyle={styles.content}
-      data={list.items}
-      keyExtractor={(post) => post.id}
-      ListHeaderComponent={header}
-      ListEmptyComponent={
-        list.loading ? (
-          <StateView kind="loading" label={t('home.feed.loading')} />
-        ) : (
-          <View style={styles.empty}>
-            <StateView
-              kind="empty"
-              title={t('home.feed.emptyTitle')}
-              message={t('home.feed.emptyMessage')}
-            />
-            {status !== 'authenticated' ? (
-              <Button title={t('home.signIn')} onPress={() => router.push('/sign-in')} />
-            ) : null}
+
+      {hasWeb ? (
+        <View style={styles.promos}>
+          <Promo
+            eyebrow={t('promo.sell.eyebrow')}
+            title={t('promo.sell.title')}
+            link={t('promo.sell.link')}
+            onPress={() => openWeb('/market/sell')}
+          />
+          <Promo
+            eyebrow={t('promo.sale.eyebrow')}
+            title={t('promo.sale.title')}
+            link={t('promo.sale.link')}
+            onPress={() => openWeb('/shop?onSale=true')}
+            strong
+          />
+        </View>
+      ) : null}
+
+      <Card style={styles.teaser}>
+        <View style={styles.teaserHead}>
+          <View style={styles.teaserIcon}>
+            <Ionicons name="people" size={22} color={theme.colors.textOnPrimary} />
           </View>
-        )
-      }
-      ListFooterComponent={list.loadingMore ? <StateView kind="loading" /> : null}
-      refreshControl={<RefreshControl refreshing={list.loading} onRefresh={list.reload} />}
-      onEndReached={list.loadMore}
-      onEndReachedThreshold={0.4}
-      renderItem={({ item }) => (
-        <PostCard
-          post={item}
-          readOnly={status !== 'authenticated'}
-          onChange={list.replaceItem}
-          onRemoved={list.removeItem}
-        />
+          <View style={styles.flex}>
+            <Text variant="heading">{t('teaser.title')}</Text>
+            <Text muted>{t('teaser.text')}</Text>
+          </View>
+        </View>
+        {posts.error && !posts.data ? (
+          <StateView kind="error" error={posts.error} onRetry={posts.reload} />
+        ) : !posts.data ? (
+          <StateView kind="loading" />
+        ) : posts.data.items.length === 0 ? (
+          <Text muted>{t('teaser.empty')}</Text>
+        ) : (
+          posts.data.items.slice(0, 2).map((post) => (
+            <Pressable
+              key={post.id}
+              accessibilityRole="link"
+              onPress={() => router.push(signedIn ? `/community/${post.id}` : '/community')}
+              style={({ pressed }) => [styles.teaserPost, pressed && styles.pressed]}
+            >
+              <Text variant="label">{post.author.displayName}</Text>
+              <Text numberOfLines={2}>{post.body}</Text>
+            </Pressable>
+          ))
+        )}
+        <Button title={t('teaser.go')} onPress={() => router.push('/community')} />
+      </Card>
+
+      {signedIn ? (
+        <View style={styles.section}>
+          <View style={styles.sectionHead}>
+            <Text variant="heading">{t('listings.title')}</Text>
+            <Pressable accessibilityRole="link" onPress={() => router.push('/market')} hitSlop={8}>
+              <Text color={theme.colors.primary} variant="label">
+                {t('listings.all')}
+              </Text>
+            </Pressable>
+          </View>
+          {listings.error && !listings.data ? (
+            <StateView kind="error" error={listings.error} onRetry={listings.reload} />
+          ) : !listings.data ? (
+            <StateView kind="loading" />
+          ) : listings.data.items.length === 0 ? (
+            <Text muted>{t('listings.empty')}</Text>
+          ) : (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.row}
+            >
+              {listings.data.items.map((l) => (
+                <Pressable
+                  key={l.id}
+                  accessibilityRole="link"
+                  onPress={() => router.push(`/marketplace/${l.id}`)}
+                  style={({ pressed }) => [styles.listing, pressed && styles.pressed]}
+                >
+                  <Text variant="label" numberOfLines={2}>
+                    {l.title}
+                  </Text>
+                  <Text color={theme.colors.primary} variant="label">
+                    {formatBaht(l.askingPriceMinor)}
+                  </Text>
+                  <Text variant="caption" muted numberOfLines={1}>
+                    {l.farmName}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          )}
+        </View>
+      ) : (
+        <Card style={styles.cta}>
+          <Text variant="heading" color={theme.colors.textOnPrimary}>
+            {t('signInCta.title')}
+          </Text>
+          <Text color={theme.colors.textOnPrimary}>{t('signInCta.text')}</Text>
+          <Button
+            title={t('signInCta.button')}
+            variant="secondary"
+            onPress={() => router.push('/sign-in')}
+          />
+        </Card>
       )}
-    />
+
+      <View style={styles.section} accessibilityLabel={t('features.label')}>
+        <Text variant="heading">{t('features.label')}</Text>
+        {HOME_FEATURES.map((key) => (
+          <View key={key} style={styles.feature}>
+            <Text variant="label">{t(`features.${key}.title`)}</Text>
+            <Text muted>{t(`features.${key}.text`)}</Text>
+          </View>
+        ))}
+      </View>
+    </ScrollView>
+  );
+}
+
+function Promo({
+  eyebrow,
+  title,
+  link,
+  onPress,
+  strong = false,
+}: {
+  eyebrow: string;
+  title: string;
+  link: string;
+  onPress: () => void;
+  strong?: boolean;
+}) {
+  const fg = strong ? theme.colors.textOnPrimary : theme.colors.text;
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={`${title}. ${link}`}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.promo,
+        strong && styles.promoStrong,
+        pressed && styles.pressedPromo,
+      ]}
+    >
+      <Text variant="caption" color={fg}>
+        {eyebrow}
+      </Text>
+      <Text variant="heading" color={fg}>
+        {title}
+      </Text>
+      <Text variant="label" color={strong ? theme.colors.textOnPrimary : theme.colors.primary}>
+        {link} →
+      </Text>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: theme.colors.background },
-  content: { padding: theme.spacing.lg, gap: theme.spacing.lg },
-  header: { gap: theme.spacing.lg },
-  composer: { gap: theme.spacing.md },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
-  liveSection: { gap: theme.spacing.md },
-  liveRow: { gap: theme.spacing.md, paddingRight: theme.spacing.lg },
-  liveCard: {
-    width: 150,
-    minHeight: 120,
-    padding: theme.spacing.md,
-    justifyContent: 'space-between',
+  page: { flex: 1, backgroundColor: theme.colors.background },
+  content: { padding: theme.spacing.lg, gap: theme.spacing.xl },
+  flex: { flex: 1 },
+  section: { gap: theme.spacing.md },
+  sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.md },
+  area: {
+    width: '30%',
+    flexGrow: 1,
+    minHeight: 88,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: theme.spacing.xs,
+    padding: theme.spacing.sm,
     borderRadius: theme.radius.md,
     borderWidth: 1,
     borderColor: theme.colors.border,
     backgroundColor: theme.colors.surface,
   },
   pressed: { backgroundColor: theme.colors.surfaceAlt },
-  empty: { gap: theme.spacing.md },
+  promos: { gap: theme.spacing.md },
+  promo: {
+    gap: theme.spacing.xs,
+    padding: theme.spacing.lg,
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.primarySoft,
+  },
+  promoStrong: { backgroundColor: theme.colors.primary },
+  pressedPromo: { opacity: 0.85 },
+  teaser: { gap: theme.spacing.md },
+  teaserHead: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md },
+  teaserIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: theme.radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: theme.colors.primary,
+  },
+  teaserPost: {
+    gap: theme.spacing.xs,
+    minHeight: theme.minTouch,
+    padding: theme.spacing.md,
+    borderRadius: theme.radius.sm,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  row: { gap: theme.spacing.md, paddingRight: theme.spacing.lg },
+  listing: {
+    width: 160,
+    minHeight: 110,
+    gap: theme.spacing.xs,
+    padding: theme.spacing.md,
+    borderRadius: theme.radius.md,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.surface,
+  },
+  cta: { gap: theme.spacing.md, backgroundColor: theme.colors.primary },
+  feature: {
+    gap: theme.spacing.xs,
+    padding: theme.spacing.md,
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.surface,
+  },
 });
