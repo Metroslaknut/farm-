@@ -105,7 +105,15 @@ function QuickUnlockCard() {
   const t = useT('profile');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  if (!quickUnlock.available) return null;
+  const manage = (
+    <Button
+      title={t('quickUnlock.manage')}
+      variant="ghost"
+      onPress={() => router.push('/security')}
+    />
+  );
+  // Without quick unlock here, Security still lists the devices and signs out everywhere.
+  if (!quickUnlock.available) return <Card>{manage}</Card>;
   const on = Boolean(quickUnlock.device);
   return (
     <Card>
@@ -140,6 +148,7 @@ function QuickUnlockCard() {
       ) : (
         <Button title={t('quickUnlock.setup')} onPress={() => router.push('/pin-setup')} />
       )}
+      {manage}
     </Card>
   );
 }

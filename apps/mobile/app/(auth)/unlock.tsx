@@ -1,9 +1,9 @@
 import { formatDateTime } from '@farmplus/i18n';
 import { DEVICE_UNLOCK } from '@farmplus/shared-types';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Vibration } from 'react-native';
-import { useAuth } from '@/auth/AuthProvider';
+import { useAuth, type PinOutcome } from '@/auth/AuthProvider';
 import { PinPad } from '@/components/auth/PinPad';
 import { Button, Screen, Text } from '@/components/ui';
 import { useLocale, useT } from '@/i18n';
@@ -13,7 +13,7 @@ import { theme } from '@/theme';
 
 /** Sign in on this phone with its 6-digit PIN. Offered instead of the password screen once a PIN is set up here. */
 export default function UnlockScreen() {
-  const { quickUnlock, unlockWithPin, forgetQuickUnlock } = useAuth();
+  const { quickUnlock, unlockWithPin, unlockWithBiometric, forgetQuickUnlock } = useAuth();
   const router = useRouter();
   const t = useT('auth');
   const [locale] = useLocale();
@@ -30,11 +30,15 @@ export default function UnlockScreen() {
       params: { password: '1', ...(redirect ? { redirect } : {}) },
     });
 
-  const submit = async (value: string) => {
+  const bioKind = t(`bio.kind.${quickUnlock.biometric.kind}`);
+  const canUseBiometric = Boolean(quickUnlock.device?.biometric) && quickUnlock.biometric.available;
+
+  /** Both ways in end here. `quiet`: the automatic Face ID attempt says nothing when it is cancelled. */
+  const attempt = async (run: () => Promise<PinOutcome>, quiet = false) => {
     setBusy(true);
     setMessage(undefined);
     try {
-      const result = await unlockWithPin(value);
+      const result = await run();
       switch (result.kind) {
         case 'authenticated':
           return router.replace(safeRedirect(redirect) as '/');
@@ -63,6 +67,9 @@ export default function UnlockScreen() {
           break;
         case 'not_enrolled':
           return toPassword();
+        case 'cancelled':
+          if (!quiet) setMessage(t('bio.failed', { kind: bioKind }));
+          break;
       }
     } catch (e) {
       setMessage(errorText(e));
@@ -74,8 +81,17 @@ export default function UnlockScreen() {
 
   const change = (next: string) => {
     setPin(next);
-    if (next.length === DEVICE_UNLOCK.pinLength) void submit(next);
+    if (next.length === DEVICE_UNLOCK.pinLength) void attempt(() => unlockWithPin(next));
   };
+
+  // Face ID / fingerprint is on: ask for it straight away (once); cancelling leaves the PIN pad.
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!canUseBiometric || asked.current) return;
+    asked.current = true;
+    void attempt(unlockWithBiometric, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as soon as Face ID is known to be on
+  }, [canUseBiometric]);
 
   return (
     <Screen style={{ alignItems: 'center', gap: theme.spacing.lg }}>
@@ -88,6 +104,13 @@ export default function UnlockScreen() {
         <Text color={theme.colors.error.fg} accessibilityLiveRegion="assertive">
           {message}
         </Text>
+      ) : null}
+      {canUseBiometric ? (
+        <Button
+          title={t('bio.use', { kind: bioKind })}
+          disabled={busy || blocked}
+          onPress={() => void attempt(unlockWithBiometric)}
+        />
       ) : null}
       <Button title={t('pin.usePassword')} variant="secondary" onPress={toPassword} />
       <Button

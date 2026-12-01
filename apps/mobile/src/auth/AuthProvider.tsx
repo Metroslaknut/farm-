@@ -23,13 +23,26 @@ import {
 } from './oauth';
 import { nativeOAuthDeps, oauthRedirectUri, pendingVerifier } from './oauth-native';
 import {
+  changePin,
+  disableBiometric,
   disableQuickUnlock,
+  enableBiometric,
   enrollPin,
+  unlockWithBiometric,
   unlockWithPin,
+  type BiometricKind,
+  type DeviceProblem,
   type EnrolledDevice,
   type UnlockResult,
 } from './quick-unlock';
-import { deviceName, devicePlatform, quickUnlockStore, randomBytes } from './quick-unlock-native';
+import {
+  biometricSupport,
+  deviceName,
+  devicePlatform,
+  quickUnlockStore,
+  randomBytes,
+  type BiometricSupport,
+} from './quick-unlock-native';
 import { session } from './session';
 
 export interface AuthState {
@@ -49,14 +62,35 @@ export interface QuickUnlockState {
   available: boolean;
   /** Set up on this phone: the PIN screen replaces the password screen. */
   device: EnrolledDevice | null;
+  /** Face ID / fingerprint on this phone (from the OS). */
+  biometric: BiometricSupport;
 }
+
+/** The OS prompt text for Face ID / fingerprint, in the user's language. */
+export const biometricPrompt = (kind: BiometricKind): string =>
+  t('auth', 'bio.prompt', { kind: t('auth', `bio.kind.${kind}`) });
 
 export interface AuthContextValue extends AuthState {
   quickUnlock: QuickUnlockState;
   /** Sign in on this phone with its 6-digit PIN (MFA accounts continue with `verifyMfa`). */
   unlockWithPin(pin: string): Promise<PinOutcome>;
+  /** Sign in with Face ID / fingerprint (`cancelled` → show the PIN pad). */
+  unlockWithBiometric(): Promise<PinOutcome>;
   /** Signed in: register this phone with a new PIN. `password` when the API asks for it (sign-in too old). */
-  enrollPin(pin: string, password?: string): Promise<void>;
+  enrollPin(pin: string, options?: { password?: string; biometric?: boolean }): Promise<void>;
+  /** Signed in: turn Face ID / fingerprint on (needs the current PIN). */
+  enableBiometric(
+    currentPin: string,
+  ): Promise<{ kind: 'ok' } | DeviceProblem | { kind: 'not_enrolled' } | { kind: 'cancelled' }>;
+  disableBiometric(): Promise<void>;
+  changePin(
+    currentPin: string,
+    newPin: string,
+  ): Promise<{ kind: 'ok' } | DeviceProblem | { kind: 'not_enrolled' }>;
+  /** Sign out on every device: all sessions and all quick-unlock devices end (the API revokes them). */
+  signOutEverywhere(): Promise<void>;
+  /** Re-read what is stored on this phone (after a reset reported by the lock screen, …). */
+  reloadQuickUnlock(): Promise<void>;
   /** Signed in: switch quick unlock off on this phone (and on the server). */
   turnOffQuickUnlock(): Promise<void>;
   /** "Forgot PIN": forget the device key on this phone; the user signs in with the password again. */
@@ -82,11 +116,12 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 /** Whether this phone can use quick unlock, and the device set up here (if any). */
 async function readQuickUnlock(): Promise<QuickUnlockState> {
-  const store = await quickUnlockStore;
+  const [store, biometric] = await Promise.all([quickUnlockStore, biometricSupport()]);
   const available = store.available && devicePlatform() !== null;
   const local = available ? await store.load() : null;
-  return { available, device: local?.device ?? null };
+  return { available, device: local?.device ?? null, biometric };
 }
+const NO_BIOMETRIC: BiometricSupport = { available: false, kind: 'biometric' };
 const ANONYMOUS: AuthState = { status: 'anonymous', user: null, permissions: [] };
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -95,6 +130,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [quickUnlock, setQuickUnlock] = useState<QuickUnlockState>({
     available: false,
     device: null,
+    biometric: NO_BIOMETRIC,
   });
   // Read right after a sign-in, before the new state has rendered: refs, not the render's closure.
   const userRef = useRef<PublicUser | null>(null);
@@ -172,7 +208,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         return { kind: await completeLogin(result.response) };
       },
-      async enrollPin(pin, password) {
+      async unlockWithBiometric() {
+        const result = await unlockWithBiometric(
+          { publicApi, store: await quickUnlockStore },
+          biometricPrompt(quickUnlockRef.current.biometric.kind),
+        );
+        if (result.kind !== 'signed_in') {
+          if (result.kind === 'reset' || result.kind === 'not_enrolled') await reloadQuickUnlock();
+          return result;
+        }
+        return { kind: await completeLogin(result.response) };
+      },
+      async enableBiometric(currentPin) {
+        const result = await enableBiometric(
+          { api, store: await quickUnlockStore, randomBytes },
+          { currentPin, prompt: biometricPrompt(quickUnlockRef.current.biometric.kind) },
+        );
+        await reloadQuickUnlock();
+        return result;
+      },
+      async disableBiometric() {
+        await disableBiometric({ api, store: await quickUnlockStore });
+        await reloadQuickUnlock();
+      },
+      async changePin(currentPin, newPin) {
+        const result = await changePin(
+          { api, store: await quickUnlockStore },
+          { currentPin, newPin },
+        );
+        if (result.kind !== 'ok') await reloadQuickUnlock();
+        return result;
+      },
+      async signOutEverywhere() {
+        await api.request('POST', '/auth/logout-all');
+        await session.clear();
+        await (await quickUnlockStore).clear(); // the API revoked every device too
+        userRef.current = null;
+        setState(ANONYMOUS);
+        await reloadQuickUnlock();
+      },
+      reloadQuickUnlock,
+      async enrollPin(pin, options) {
         const platform = devicePlatform();
         const user = userRef.current;
         if (!user || !platform) throw new AppError(t('auth', 'pin.unavailable'));
@@ -185,7 +261,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             platform,
             deviceName: deviceName(),
           },
-          password ? { pin, password } : { pin },
+          {
+            pin,
+            ...(options?.password ? { password: options.password } : {}),
+            ...(options?.biometric && quickUnlockRef.current.biometric.available
+              ? { biometric: { prompt: biometricPrompt(quickUnlockRef.current.biometric.kind) } }
+              : {}),
+          },
         );
         await reloadQuickUnlock();
       },
