@@ -696,6 +696,26 @@
   .site-mobile-tabs > button[aria-expanded='true'] {
     color: var(--store-green);
   }
+  /* "Community" sits in the middle as the main tab: its icon on a green disc. */
+  .site-mobile-tabs__main-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    background: var(--store-green);
+    color: var(--store-on-green);
+  }
+  .site-mobile-tabs > .site-mobile-tabs__main {
+    color: var(--store-green);
+    font-weight: 600;
+  }
+  .site-mobile-tabs > .site-mobile-tabs__main[aria-current='page'] .site-mobile-tabs__main-icon {
+    box-shadow:
+      0 0 0 3px var(--store-paper),
+      0 0 0 5px var(--store-green);
+  }
   .site-mobile-tabs__badge {
     position: absolute;
     top: 0;
@@ -735,5 +755,32 @@
   .site-profile-menu__trigger {
     min-height: var(--ds-touch-target);
     min-width: var(--ds-touch-target);
+  }
+}
+
+/* Phones: community section tabs (feed / videos / live / groups) above community, video and live pages. */
+.site-community-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0 0 16px;
+  border-bottom: 1px solid var(--store-line);
+}
+.site-community-tabs > a {
+  display: flex;
+  min-height: var(--ds-touch-target);
+  align-items: center;
+  justify-content: center;
+  border-bottom: 3px solid transparent;
+  color: var(--store-body);
+  font-weight: 600;
+  text-decoration: none;
+}
+.site-community-tabs > a[aria-current='page'] {
+  border-bottom-color: var(--store-green);
+  color: var(--store-green);
+}
+@media (min-width: 768px) {
+  .site-community-tabs {
+    display: none;
   }
 }

@@ -10,7 +10,7 @@ import VideoWatchPage from './VideoWatchPage';
 export default function VideosApp() {
   return (
     <Routes>
-      <Route element={<PublicLayout />}>
+      <Route element={<PublicLayout communityTabs />}>
         <Route element={<RequireSignIn />}>
           <Route index element={<VideoFeedPage />} />
           <Route path="upload" element={<UploadPage />} />
