@@ -7,11 +7,13 @@ const plainText = (max: number) =>
     .trim()
     .min(1)
     .max(max)
+    // eslint-disable-next-line no-control-regex -- reject control characters in user-authored text
     .refine((value) => !/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(value));
 const description = z
   .string()
   .trim()
   .max(500)
+  // eslint-disable-next-line no-control-regex -- reject control characters in user-authored text
   .refine((value) => !/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(value));
 
 export const createGroupSchema = z

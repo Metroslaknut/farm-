@@ -102,7 +102,10 @@ const hasContent = (v: {
 const pollInputSchema = z
   .object({
     question: plainText(200).min(1, 'Write a poll question'),
-    options: z.array(plainText(100).min(1)).min(2, 'At least 2 options').max(6, 'At most 6 options'),
+    options: z
+      .array(plainText(100).min(1))
+      .min(2, 'At least 2 options')
+      .max(6, 'At most 6 options'),
     allowMultiple: z.boolean().default(false),
     expiresInHours: z.coerce.number().int().min(1).max(720).optional(),
   })

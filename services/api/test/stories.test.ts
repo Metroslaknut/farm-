@@ -1,12 +1,8 @@
 import request from 'supertest';
+import { Types } from 'mongoose';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Notification, Story } from '../src/models';
-import {
-  createUser,
-  startHarness,
-  type Session,
-  type TestHarness,
-} from './helpers';
+import { Media, Notification, Story } from '../src/models';
+import { createUser, startHarness, type Session, type TestHarness } from './helpers';
 
 const API = '/api/v1';
 const IMAGE = 'https://cdn.example.test/stories/one.jpg';
@@ -30,7 +26,12 @@ const createStory = async (session: Session, visibility = 'public') => {
     .set(session.auth)
     .send({ visibility, items: [{ kind: 'image', url: IMAGE }] });
   expect(res.status, JSON.stringify(res.body)).toBe(201);
-  return res.body.story as { id: string; expiresAt: string; [key: string]: any };
+  return res.body.story as {
+    id: string;
+    expiresAt: string;
+    items: unknown[];
+    viewer: Record<string, unknown>;
+  };
 };
 
 describe('stories', () => {
@@ -48,17 +49,17 @@ describe('stories', () => {
 
     const privateStory = await createStory(alice, 'private');
     const guestFeed = await request(h.app).get(`${API}/stories/public`);
-    expect(guestFeed.body.items.map((item: { id: string }) => item.id)).not.toContain(privateStory.id);
-    expect((await request(h.app).get(`${API}/stories/${privateStory.id}`).set(bob.auth)).status).toBe(
-      404,
+    expect(guestFeed.body.items.map((item: { id: string }) => item.id)).not.toContain(
+      privateStory.id,
     );
+    expect(
+      (await request(h.app).get(`${API}/stories/${privateStory.id}`).set(bob.auth)).status,
+    ).toBe(404);
   });
 
   it('records one view per person, changes reactions without inflating counts, and limits viewer lists to the author', async () => {
     const story = await createStory(alice);
-    const firstView = await request(h.app)
-      .post(`${API}/stories/${story.id}/views`)
-      .set(bob.auth);
+    const firstView = await request(h.app).post(`${API}/stories/${story.id}/views`).set(bob.auth);
     const repeatedView = await request(h.app)
       .post(`${API}/stories/${story.id}/views`)
       .set(bob.auth);
@@ -79,9 +80,7 @@ describe('stories', () => {
     expect(
       (await request(h.app).get(`${API}/stories/${story.id}/viewers`).set(bob.auth)).status,
     ).toBe(404);
-    const viewers = await request(h.app)
-      .get(`${API}/stories/${story.id}/viewers`)
-      .set(alice.auth);
+    const viewers = await request(h.app).get(`${API}/stories/${story.id}/viewers`).set(alice.auth);
     expect(viewers.body.items[0]).toMatchObject({ id: bob.id, name: expect.any(String) });
   });
 
@@ -93,11 +92,55 @@ describe('stories', () => {
       .send({ body: 'Beautiful photo!' });
     expect(reply.status).toBe(201);
     expect(reply.body.reply).toMatchObject({ body: 'Beautiful photo!' });
-    expect(await Notification.exists({ userId: alice.id, type: 'social.story_replied' })).toBeTruthy();
+    expect(
+      await Notification.exists({ userId: alice.id, type: 'social.story_replied' }),
+    ).toBeTruthy();
 
     await Story.updateOne({ _id: story.id }, { $set: { expiresAt: new Date(Date.now() - 1) } });
     const remaining = await request(h.app).get(`${API}/stories/public`);
     expect(remaining.body.items.map((item: { id: string }) => item.id)).not.toContain(story.id);
     expect((await request(h.app).get(`${API}/stories/${story.id}`).set(bob.auth)).status).toBe(404);
+  });
+
+  it('omits stories whose video is missing or unavailable without failing either feed', async () => {
+    const missingMediaId = new Types.ObjectId();
+    const hiddenMediaId = new Types.ObjectId();
+    await Media.create({
+      _id: hiddenMediaId,
+      ownerId: alice.id,
+      title: 'Hidden story video',
+      status: 'hidden',
+      processing: { state: 'ready', updatedAt: new Date() },
+      provider: 'mock',
+      providerAssetId: `hidden-story-${hiddenMediaId}`,
+      declared: { filename: 'hidden.mp4', mimeType: 'video/mp4', sizeBytes: 1024 },
+      uploadExpiresAt: new Date(Date.now() + 60_000),
+    });
+    const brokenStories = await Promise.all(
+      [missingMediaId, hiddenMediaId].map(async (mediaId) => {
+        const story = await Story.create({
+          authorId: alice.id,
+          items: [{ kind: 'video', mediaId, durationSeconds: 5 }],
+          visibility: 'public',
+          expiresAt: new Date(Date.now() + 60 * 60_000),
+        });
+        return String(story._id);
+      }),
+    );
+    const validStory = await createStory(alice);
+
+    for (const path of ['/stories/public', '/stories']) {
+      const feed = await request(h.app).get(`${API}${path}`).set(alice.auth);
+      expect(feed.status).toBe(200);
+      const ids = feed.body.items.map((item: { id: string }) => item.id);
+      expect(ids).toContain(validStory.id);
+      for (const brokenId of brokenStories) expect(ids).not.toContain(brokenId);
+    }
+
+    for (const brokenId of brokenStories) {
+      expect((await request(h.app).get(`${API}/stories/${brokenId}`).set(alice.auth)).status).toBe(
+        404,
+      );
+    }
   });
 });

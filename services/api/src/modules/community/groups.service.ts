@@ -1,4 +1,4 @@
-import { Types } from 'mongoose';
+import type { Types } from 'mongoose';
 import type {
   CursorPage,
   GroupDTO,
@@ -15,7 +15,7 @@ import type {
 } from '@farmplus/validation';
 import type { Actor } from '../../context';
 import { conflict, forbidden, notFound } from '../../lib/errors';
-import { Group, GroupMember, Post, User } from '../../models';
+import { Group, GroupMember, Post } from '../../models';
 import { recordAudit } from '../../services/audit.service';
 import { activeGroup, canViewGroup, groupMember, requireGroupModerator } from './group-access';
 import { authorsById, decodeCursor, encodeCursor, isDuplicateKey } from './shared';

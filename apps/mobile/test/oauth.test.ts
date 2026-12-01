@@ -151,7 +151,9 @@ describe('signInWithProvider', () => {
       type: 'success',
       url: `${REDIRECT_URL}?ticket=${TICKET}`,
     });
-    await expect(signInWithProvider('google', REDIRECT_URL, deps)).resolves.toEqual({ status: 'authenticated' });
+    await expect(signInWithProvider('google', REDIRECT_URL, deps)).resolves.toEqual({
+      status: 'authenticated',
+    });
     expect(deps.api.oauthStartUrl).toHaveBeenCalledWith('google', REDIRECT_URL, challenge);
     expect(deps.openAuthSession).toHaveBeenCalledWith(
       expect.stringContaining(`challenge=${challenge}`),
@@ -164,7 +166,9 @@ describe('signInWithProvider', () => {
 
   it.each(['cancel', 'dismiss'])('%s: nothing is exchanged, no message', async (type) => {
     const { deps } = setup({ type });
-    await expect(signInWithProvider('facebook', REDIRECT_URL, deps)).resolves.toEqual({ status: 'cancelled' });
+    await expect(signInWithProvider('facebook', REDIRECT_URL, deps)).resolves.toEqual({
+      status: 'cancelled',
+    });
     expect(deps.api.oauthExchange).not.toHaveBeenCalled();
     expect(deps.completeLogin).not.toHaveBeenCalled();
   });
@@ -175,7 +179,10 @@ describe('signInWithProvider', () => {
     ['provider_error', oauthErrorMessage('provider_error')],
   ])('error=%s on the return URL → readable message, no exchange', async (code, message) => {
     const { deps } = setup({ type: 'success', url: `${REDIRECT_URL}?error=${code}` });
-    await expect(signInWithProvider('google', REDIRECT_URL, deps)).resolves.toEqual({ status: 'error', message });
+    await expect(signInWithProvider('google', REDIRECT_URL, deps)).resolves.toEqual({
+      status: 'error',
+      message,
+    });
     expect(deps.api.oauthExchange).not.toHaveBeenCalled();
   });
 
@@ -184,7 +191,9 @@ describe('signInWithProvider', () => {
       { type: 'success', url: `${REDIRECT_URL}?ticket=${TICKET}` },
       async () => ({ status: 'mfa_required', mfaToken: 'm'.repeat(40) }),
     );
-    await expect(signInWithProvider('google', REDIRECT_URL, deps)).resolves.toEqual({ status: 'mfa_required' });
+    await expect(signInWithProvider('google', REDIRECT_URL, deps)).resolves.toEqual({
+      status: 'mfa_required',
+    });
     expect(deps.completeLogin).toHaveBeenCalledWith({
       status: 'mfa_required',
       mfaToken: 'm'.repeat(40),
@@ -233,7 +242,9 @@ describe('signInWithProvider', () => {
       await deps.pending.take(); // the Android deep-link fallback won the race
       return { type: 'success', url: `${REDIRECT_URL}?ticket=${TICKET}` };
     });
-    await expect(signInWithProvider('google', REDIRECT_URL, deps)).resolves.toEqual({ status: 'cancelled' });
+    await expect(signInWithProvider('google', REDIRECT_URL, deps)).resolves.toEqual({
+      status: 'cancelled',
+    });
     expect(deps.api.oauthExchange).not.toHaveBeenCalled();
   });
 });

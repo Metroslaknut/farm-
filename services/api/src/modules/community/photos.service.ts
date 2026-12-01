@@ -124,7 +124,10 @@ export async function claimCommunityStoryPhotos(
   return new Map(
     rows.map((row) => [
       row.key,
-      { url: photos?.urlFor(row.key) ?? `/api/v1/animal-photos/${row.key}`, mimeType: row.mimeType },
+      {
+        url: photos?.urlFor(row.key) ?? `/api/v1/animal-photos/${row.key}`,
+        mimeType: row.mimeType,
+      },
     ]),
   );
 }
