@@ -1,6 +1,6 @@
 import type { Types } from 'mongoose';
 import type { SessionInfo } from '@farmplus/shared-types';
-import { RefreshToken, Session } from '../models';
+import { RefreshToken, Session, UserDevice } from '../models';
 
 export async function revokeSession(
   sessionId: Types.ObjectId | string,
@@ -18,6 +18,12 @@ export async function revokeAllSessions(
   reason: string,
   exceptSessionId?: Types.ObjectId | string,
 ): Promise<void> {
+  // Whatever ends every session also ends quick unlock on every device (password change or reset, sign out
+  // everywhere, suspension, MFA switched off, admin role changes): the user signs in again and sets it up anew.
+  await UserDevice.updateMany(
+    { userId, revokedAt: null },
+    { $set: { revokedAt: new Date(), revokedReason: reason.slice(0, 60) } },
+  );
   const filter = {
     userId,
     revokedAt: null,

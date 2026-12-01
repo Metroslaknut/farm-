@@ -27,6 +27,14 @@ export function limiter(
 
 const MINUTE = 60_000;
 
+/** The registered device being unlocked (falls back to the client address for malformed bodies). */
+const byDevice = (req: Request): string => {
+  const deviceId = (req.body as { deviceId?: unknown } | undefined)?.deviceId;
+  return typeof deviceId === 'string' && /^[0-9a-f]{24}$/.test(deviceId)
+    ? `device|${deviceId}`
+    : `device-ip|${ipKeyGenerator(req.ip ?? '')}`;
+};
+
 /** Client address + the account being signed in to: one person's mistakes do not lock others on the same network. */
 const ipAndAccount = (req: Request): string => {
   const identifier = (req.body as { identifier?: unknown } | undefined)?.identifier;
@@ -47,6 +55,10 @@ export const rateLimits = (env: ApiEnv) => ({
    */
   oauth: limiter(env, { windowMs: 15 * MINUTE, limit: 60 }),
   mfa: limiter(env, { windowMs: 15 * MINUTE, limit: 10 }),
+  // Device quick unlock has its own limits (never shared with the password login, QA #13): per address, and per
+  // device so one phone's PIN cannot be tried from many addresses (the server also locks the device itself).
+  deviceLogin: limiter(env, { windowMs: 15 * MINUTE, limit: 30 }),
+  deviceLoginDevice: limiter(env, { windowMs: 15 * MINUTE, limit: 10, key: byDevice }),
   refresh: limiter(env, { windowMs: 15 * MINUTE, limit: 60 }),
   sensitive: limiter(env, { windowMs: 60 * MINUTE, limit: 10 }),
   /** Adding farm members by e-mail reveals whether an account exists, so it is throttled. */

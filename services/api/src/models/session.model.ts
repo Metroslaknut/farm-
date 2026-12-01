@@ -1,9 +1,15 @@
 import { Schema, model, type Types } from 'mongoose';
 
+export type SessionOrigin = 'login' | 'handoff' | 'device';
+
 export interface SessionAttrs {
   _id: Types.ObjectId;
   userId: Types.ObjectId;
   mfaVerified: boolean;
+  /** How it started: a real sign-in, a tab hand-off or a device quick unlock (old sessions: unset). */
+  via?: SessionOrigin;
+  /** The quick-unlock device this session runs on, when known (removing the device ends it). */
+  deviceId?: Types.ObjectId | null;
   userAgent?: string;
   ip?: string;
   createdAt: Date;
@@ -17,6 +23,8 @@ const sessionSchema = new Schema<SessionAttrs>(
   {
     userId: { type: Schema.Types.ObjectId, required: true, index: true },
     mfaVerified: { type: Boolean, default: false },
+    via: { type: String, enum: ['login', 'handoff', 'device'] },
+    deviceId: { type: Schema.Types.ObjectId, default: null },
     userAgent: { type: String, maxlength: 300 },
     ip: { type: String },
     createdAt: { type: Date, default: Date.now },

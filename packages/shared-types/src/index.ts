@@ -14,7 +14,10 @@ export type {
   PermissionSummary,
   AuditLogEntry,
   Page,
+  DevicePlatform,
+  DeviceDTO,
 } from './auth';
+export { DEVICE_UNLOCK } from './auth';
 export { ROLE_KEYS, ADMIN_ROLE_KEYS, PERMISSION_KEYS, USER_STATUSES } from './rbac';
 export type { RoleKey, PermissionKey, UserStatus } from './rbac';
 export {

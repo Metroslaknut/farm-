@@ -1,4 +1,5 @@
 DELETE /api/v1/admin/chat/restrictions/:userId
+DELETE /api/v1/auth/devices/:id
 DELETE /api/v1/auth/sessions/:id
 DELETE /api/v1/comments/:id
 DELETE /api/v1/comments/:id/reactions
@@ -56,6 +57,7 @@ GET /api/v1/animal-types
 GET /api/v1/animals/:animalId
 GET /api/v1/assistant/suggestions
 GET /api/v1/audit-logs
+GET /api/v1/auth/devices
 GET /api/v1/auth/me
 GET /api/v1/auth/oauth/:provider/callback
 GET /api/v1/auth/oauth/:provider/start
@@ -176,6 +178,7 @@ PATCH /api/v1/animal-types/:id
 PATCH /api/v1/animal-types/:id/breed-groups/:key
 PATCH /api/v1/animal-types/:id/breeds/:breedKey
 PATCH /api/v1/animal-types/:id/rearing-types/:key
+PATCH /api/v1/auth/devices/:id
 PATCH /api/v1/comments/:id
 PATCH /api/v1/farms/:farmId
 PATCH /api/v1/farms/:farmId/animals/:animalId
@@ -213,6 +216,8 @@ POST /api/v1/animal-types/:id/breed-groups
 POST /api/v1/animal-types/:id/breeds
 POST /api/v1/animal-types/:id/rearing-types
 POST /api/v1/assistant/ask
+POST /api/v1/auth/device-login
+POST /api/v1/auth/devices
 POST /api/v1/auth/login
 POST /api/v1/auth/logout
 POST /api/v1/auth/logout-all

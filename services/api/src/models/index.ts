@@ -1,6 +1,7 @@
 export { User, type UserAttrs, type UserDoc } from './user.model';
 export { Role, Permission, UserRole, RolePermission } from './rbac.model';
-export { Session, RefreshToken } from './session.model';
+export { Session, RefreshToken, type SessionOrigin } from './session.model';
+export { UserDevice, type UserDeviceAttrs, type UserDeviceDoc } from './user-device.model';
 export { VerificationToken, type VerificationPurpose } from './verification-token.model';
 export { AuditLog } from './audit-log.model';
 export { Registration, type RegistrationAttrs } from './registration.model';
