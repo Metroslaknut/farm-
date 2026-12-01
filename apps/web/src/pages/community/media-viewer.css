@@ -1,0 +1,10 @@
+/* Video state shown over a post's video (processing, failed, unavailable). */
+.community-video-status {
+  position: absolute;
+  inset: auto 8px 8px;
+  padding: 6px 8px;
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-surface);
+  color: var(--ds-text);
+  font-size: var(--ds-text-xs);
+}

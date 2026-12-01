@@ -3,6 +3,7 @@ import type { PlaybackInfo, PostMedia } from '@farmplus/shared-types';
 import { Button, Modal } from '../../components/ui';
 import { useT } from '../../i18n';
 import { api } from '../../api';
+import './media-viewer.css';
 
 /** Renders one external media file. Never sends a referrer; images load lazily. */
 export function MediaItem({
