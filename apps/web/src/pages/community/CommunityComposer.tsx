@@ -69,9 +69,12 @@ const VISIBILITY_LABEL = {
 export function CommunityComposer({
   onSubmit,
   onLoginRequired,
+  openRef,
 }: {
   onSubmit: (value: CommunityComposerValue) => Promise<void>;
   onLoginRequired?: () => void;
+  /** Lets the page open the composer (e.g. "Write the first post" on an empty feed). */
+  openRef?: { current: (() => void) | null };
 }) {
   const t = useT('community');
   const tv = useT('videos');
@@ -344,6 +347,13 @@ export function CommunityComposer({
     setOpen(true);
     return true;
   };
+  useEffect(() => {
+    if (!openRef) return;
+    openRef.current = () => void openComposer();
+    return () => {
+      openRef.current = null;
+    };
+  });
   const openLiveSetup = () => {
     if (!signedIn) return onLoginRequired?.();
     setLiveError('');
@@ -390,26 +400,28 @@ export function CommunityComposer({
           </button>
         </div>
         <div className="community-composer-launcher__actions">
-          <Button
+          <button
+            type="button"
             onClick={() => {
               if (openComposer()) imageInput.current?.click();
             }}
           >
-            {t('composer.quickImage')}
-          </Button>
-          <Button
+            <span aria-hidden="true">🖼</span> {t('composer.quickImage')}
+          </button>
+          <button
+            type="button"
             onClick={() => {
               if (openComposer()) videoInput.current?.click();
             }}
           >
-            {t('composer.quickVideo')}
-          </Button>
+            <span aria-hidden="true">🎬</span> {t('composer.quickVideo')}
+          </button>
           <button
             type="button"
             onClick={openLiveSetup}
             className="community-composer-launcher__live"
           >
-            🔴 {t('composer.quickLive')}
+            <span aria-hidden="true">🔴</span> {t('composer.quickLive')}
           </button>
         </div>
       </section>
@@ -435,13 +447,12 @@ export function CommunityComposer({
         onClose={() => void close()}
         title={t('composer.title')}
         className="community-composer-modal"
-        footer={
-          <>
-            <Button onClick={() => void close()}>{t('common.cancel')}</Button>
-            <Button variant="primary" loading={busy} onClick={() => void submit()}>
-              {t('feed.post')}
-            </Button>
-          </>
+        fullscreenOnPhone
+        footer={<Button onClick={() => void close()}>{t('common.cancel')}</Button>}
+        primaryAction={
+          <Button variant="primary" loading={busy} onClick={() => void submit()}>
+            {t('feed.post')}
+          </Button>
         }
       >
         <div className="community-composer">
@@ -457,7 +468,6 @@ export function CommunityComposer({
             value={body}
             onChange={(e) => setBody(e.target.value)}
             placeholder={t('composer.placeholder')}
-            hint={`${body.length}/${POST_LIMITS.body}`}
           />
           <TextField
             label={t('composer.location')}
@@ -590,13 +600,12 @@ export function CommunityComposer({
         onClose={() => setLiveSetupOpen(false)}
         title={tl('host.create')}
         className="community-live-setup-modal"
-        footer={
-          <>
-            <Button onClick={() => setLiveSetupOpen(false)}>{t('common.cancel')}</Button>
-            <Button variant="primary" loading={liveBusy} onClick={() => void startLive()}>
-              {tl('host.create')}
-            </Button>
-          </>
+        fullscreenOnPhone
+        footer={<Button onClick={() => setLiveSetupOpen(false)}>{t('common.cancel')}</Button>}
+        primaryAction={
+          <Button variant="primary" loading={liveBusy} onClick={() => void startLive()}>
+            {tl('host.create')}
+          </Button>
         }
       >
         <p>{t('composer.liveSetupIntro')}</p>
