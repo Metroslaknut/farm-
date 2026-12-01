@@ -56,7 +56,11 @@ type Scope = 'shop' | 'market';
  * section navigation. Works with or without an AuthProvider above it: signed-out visitors get sign-in links and no
  * cart count. Below 768px the navigation collapses behind a menu button.
  */
-export function SiteHeader() {
+/**
+ * `community`: on phones the community, video and live pages show their own bar instead of the site's top bars
+ * (the bottom tab bar stays, and "Menu" still opens the full menu).
+ */
+export function SiteHeader({ community = false }: { community?: boolean } = {}) {
   const auth = useContext(AuthContext);
   const signedIn = auth?.status === 'authenticated';
   const { pathname } = useLocation();
@@ -139,7 +143,9 @@ export function SiteHeader() {
   const items = nav(t);
 
   return (
-    <header className="site-header">
+    <header
+      className={community && !menuOpen ? 'site-header site-header--community' : 'site-header'}
+    >
       <div className="site-topbar">
         <div className="site-container site-topbar__row">
           <p className="site-topbar__note">

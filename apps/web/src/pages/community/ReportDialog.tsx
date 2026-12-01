@@ -73,13 +73,12 @@ export function ReportDialog({
       open={target !== null}
       onClose={close}
       title={t(`report.title.${target?.type ?? 'content'}`)}
-      footer={
-        <>
-          <Button onClick={close}>{t('common.cancel')}</Button>
-          <Button variant="danger" loading={busy} onClick={() => void submit()}>
-            {t('report.send')}
-          </Button>
-        </>
+      fullscreenOnPhone
+      footer={<Button onClick={close}>{t('common.cancel')}</Button>}
+      primaryAction={
+        <Button variant="danger" loading={busy} onClick={() => void submit()}>
+          {t('report.send')}
+        </Button>
       }
     >
       <p>{t('report.intro')}</p>

@@ -18,6 +18,7 @@ import { ReportDialog } from '../community/ReportDialog';
 import { Player } from '../videos/Player';
 import { WebRtcPlayer } from './WebRtcPlayer';
 import '../videos/videos.css';
+import './live-viewer.css';
 
 const BANNER = {
   created: 'viewer.banner.created',
@@ -179,51 +180,53 @@ export default function LiveViewerPage() {
   const state = gone ? 'ended' : live.state;
   const watching = state === 'live' || state === 'interrupted';
   return (
-    <>
-      <p>
-        <Link to="/live">{t('common.backToLive')}</Link>
-      </p>
-      <div className="ds-row" style={{ justifyContent: 'space-between' }}>
-        <h1>{live.title}</h1>
-        <Badge tone={state === 'live' ? 'danger' : 'warning'}>
-          {state === 'live' ? t('common.live') : t(`viewer.state.${state}`)}
-        </Badge>
+    <div className={watching ? 'live-viewer live-viewer--watching' : 'live-viewer'}>
+      {/* Phones, while watching: laid over the top of the full-screen video. */}
+      <div className="live-viewer__head">
+        <p>
+          <Link to="/live">{t('common.backToLive')}</Link>
+        </p>
+        <div className="ds-row" style={{ justifyContent: 'space-between' }}>
+          <h1>{live.title}</h1>
+          <Badge tone={state === 'live' ? 'danger' : 'warning'}>
+            {state === 'live' ? t('common.live') : t(`viewer.state.${state}`)}
+          </Badge>
+        </div>
+        <p>
+          {t('common.hostedBy')}{' '}
+          <Link to={`/community/users/${live.host.id}`}>{live.host.displayName}</Link>
+          {' · '}
+          {t('viewer.viewers', { count: live.viewerCount ?? 0 })}
+        </p>
       </div>
-      <p>
-        {t('common.hostedBy')}{' '}
-        <Link to={`/community/users/${live.host.id}`}>{live.host.displayName}</Link>
-        {' · '}
-        {t('viewer.viewers', { count: live.viewerCount ?? 0 })}
-      </p>
       {live.description && <p>{live.description}</p>}
       {live.moderationNotice && <Alert tone="warning">{live.moderationNotice}</Alert>}
       {BANNER[state] && <Alert tone="info">{t(BANNER[state])}</Alert>}
       {reported && <Alert tone="info">{t('common.reported')}</Alert>}
       {error && <Alert tone="warning">{error}</Alert>}
       {watching && (
-        <div
-          className="vf-feed"
-          style={{ height: '60vh', scrollSnapType: 'none', overflow: 'hidden' }}
-        >
-          {live.mode === 'whip' ? (
-            <WebRtcPlayer
-              key={`${live.id}-${state === 'live'}`}
-              label={live.title}
-              active={state === 'live'}
-              muted={muted}
-              fetchPlayback={() => api.request<PlaybackInfo>('GET', `/live/${live.id}/playback`)}
-            />
-          ) : (
-            <Player
-              key={`${live.id}-${state === 'live'}`}
-              live
-              label={live.title}
-              active={state === 'live'}
-              muted={muted}
-              onToggleMute={() => setMuted((m) => !m)}
-              fetchPlayback={() => api.request<PlaybackInfo>('GET', `/live/${live.id}/playback`)}
-            />
-          )}
+        <>
+          <div className="vf-feed live-viewer__stage">
+            {live.mode === 'whip' ? (
+              <WebRtcPlayer
+                key={`${live.id}-${state === 'live'}`}
+                label={live.title}
+                active={state === 'live'}
+                muted={muted}
+                fetchPlayback={() => api.request<PlaybackInfo>('GET', `/live/${live.id}/playback`)}
+              />
+            ) : (
+              <Player
+                key={`${live.id}-${state === 'live'}`}
+                live
+                label={live.title}
+                active={state === 'live'}
+                muted={muted}
+                onToggleMute={() => setMuted((m) => !m)}
+                fetchPlayback={() => api.request<PlaybackInfo>('GET', `/live/${live.id}/playback`)}
+              />
+            )}
+          </div>
           <section
             aria-label={t('viewer.chatTitle')}
             style={{
@@ -260,7 +263,7 @@ export default function LiveViewerPage() {
             )}
             {chatError && <p role="alert">{chatError}</p>}
           </section>
-        </div>
+        </>
       )}
       {!live.viewer.isHost && state !== 'ended' && (
         <p>
@@ -274,6 +277,6 @@ export default function LiveViewerPage() {
         onClose={() => setReport(false)}
         onReported={() => setReported(true)}
       />
-    </>
+    </div>
   );
 }

@@ -33,26 +33,33 @@
   color: var(--ds-on-primary);
   font-weight: 700;
 }
+/* Photo · Video · Live: three equal buttons across the card. */
 .community-composer-launcher__actions {
-  justify-content: space-around;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ds-space-1);
   margin-top: var(--ds-space-3);
-  padding-top: var(--ds-space-3);
+  padding-top: var(--ds-space-2);
   border-top: 1px solid var(--ds-border);
 }
-.community-composer-launcher__live {
+.community-composer-launcher__actions > button {
   display: inline-flex;
   min-height: 44px;
   align-items: center;
+  justify-content: center;
+  gap: var(--ds-space-2);
   border: 0;
-  padding-inline: var(--ds-space-3);
+  border-radius: var(--ds-radius-md);
+  padding-inline: var(--ds-space-2);
   background: transparent;
-  color: var(--ds-text);
+  color: var(--ds-text-muted);
   font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
-  text-decoration: none;
 }
-.community-live-setup-modal {
-  width: min(100% - 2rem, 34rem);
+.community-composer-launcher__actions > button:hover {
+  background: var(--ds-surface-2);
 }
 .community-composer {
   display: grid;
@@ -139,24 +146,4 @@
 .community-composer__item progress {
   width: 100%;
   min-height: 8px;
-}
-@media (max-width: 767px) {
-  .community-composer-modal {
-    width: 100vw;
-    max-width: 100vw;
-    height: 100dvh;
-    max-height: 100dvh;
-    margin: 0;
-    border: 0;
-    border-radius: 0;
-  }
-  .community-live-setup-modal {
-    width: 100vw;
-    max-width: 100vw;
-    height: 100dvh;
-    max-height: 100dvh;
-    margin: 0;
-    border: 0;
-    border-radius: 0;
-  }
 }

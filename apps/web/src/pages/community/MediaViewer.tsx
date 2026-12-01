@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { PlaybackInfo, PostMedia } from '@farmplus/shared-types';
-import { Button, Modal } from '../../components/ui';
+import { Button } from '../../components/ui';
 import { useT } from '../../i18n';
 import { api } from '../../api';
 import './media-viewer.css';
@@ -148,10 +148,10 @@ export function MediaGrid({
     <>
       <ul
         aria-label={t('media.attached')}
+        className="community-media"
         style={{
           listStyle: 'none',
           padding: 0,
-          margin: 'var(--ds-space-3) 0',
           display: 'grid',
           gap: 'var(--ds-space-2)',
           gridTemplateColumns: `repeat(${cols}, 1fr)`,
@@ -205,10 +205,11 @@ export function MediaGrid({
                 </span>
               )}
             </button>
+            {m.kind === 'video' && <SoundToggle />}
           </li>
         ))}
       </ul>
-      <Modal
+      <FullscreenViewer
         open={current !== undefined}
         onClose={() => setIndex(null)}
         title={
@@ -221,27 +222,159 @@ export function MediaGrid({
               })
             : '')
         }
-        footer={
-          media.length > 1 ? (
-            <>
-              <Button
-                disabled={(index ?? 0) === 0}
-                onClick={() => setIndex((i) => Math.max(0, (i ?? 0) - 1))}
-              >
-                {t('media.previous')}
-              </Button>
-              <Button
-                disabled={(index ?? 0) >= media.length - 1}
-                onClick={() => setIndex((i) => Math.min(media.length - 1, (i ?? 0) + 1))}
-              >
-                {t('media.next')}
-              </Button>
-            </>
-          ) : undefined
+        previous={
+          media.length > 1
+            ? {
+                disabled: (index ?? 0) === 0,
+                go: () => setIndex((i) => Math.max(0, (i ?? 0) - 1)),
+              }
+            : undefined
         }
+        next={
+          media.length > 1
+            ? {
+                disabled: (index ?? 0) >= media.length - 1,
+                go: () => setIndex((i) => Math.min(media.length - 1, (i ?? 0) + 1)),
+              }
+            : undefined
+        }
+        isVideo={current?.kind === 'video'}
       >
         {current && <MediaItem key={current.id} media={current} full publicOnly={publicOnly} />}
-      </Modal>
+      </FullscreenViewer>
     </>
+  );
+}
+
+/** Feed videos play muted (autoplay rules): this turns the sound on or off for the video next to it. */
+function SoundToggle() {
+  const t = useT('community');
+  const [muted, setMuted] = useState(true);
+  return (
+    <button
+      type="button"
+      className="community-video-sound"
+      aria-pressed={!muted}
+      aria-label={muted ? t('video.unmute') : t('video.mute')}
+      onClick={(event) => {
+        const el = event.currentTarget.parentElement?.querySelector('video');
+        if (!el) return;
+        el.muted = !muted;
+        if (muted) void Promise.resolve(el.play()).catch(() => undefined);
+        setMuted(!muted);
+      }}
+    >
+      <span aria-hidden="true">{muted ? '🔇' : '🔊'}</span>
+    </button>
+  );
+}
+
+/**
+ * Photos and videos on a black, full-screen layer: ✕ to close, Esc, or swipe down; previous / next; videos can go
+ * into the browser's own full screen. A native <dialog> keeps the focus trap and returns focus to the thumbnail.
+ */
+function FullscreenViewer({
+  open,
+  onClose,
+  title,
+  previous,
+  next,
+  isVideo,
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  previous?: { disabled: boolean; go: () => void } | undefined;
+  next?: { disabled: boolean; go: () => void } | undefined;
+  isVideo: boolean;
+  children: ReactNode;
+}) {
+  const t = useT('community');
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const [drag, setDrag] = useState(0);
+  const start = useRef<number | null>(null);
+
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (open && !dialog.open) {
+      if (typeof dialog.showModal === 'function') dialog.showModal();
+      else dialog.setAttribute('open', '');
+    } else if (!open && dialog.open) {
+      if (typeof dialog.close === 'function') dialog.close();
+      else dialog.removeAttribute('open');
+    }
+  }, [open]);
+
+  const fullscreen = () => {
+    const video = ref.current?.querySelector('video') as
+      (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null;
+    if (!video) return;
+    if (video.requestFullscreen) void video.requestFullscreen().catch(() => undefined);
+    else video.webkitEnterFullscreen?.(); // iPhone Safari
+  };
+
+  return (
+    <dialog
+      ref={ref}
+      className="community-viewer"
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      <div className="community-viewer__bar">
+        <h2 id={titleId}>{title}</h2>
+        {isVideo && (
+          <button type="button" onClick={fullscreen}>
+            {t('video.fullscreen')}
+          </button>
+        )}
+        <button type="button" aria-label={t('viewer.close')} onClick={onClose}>
+          <span aria-hidden="true">✕</span>
+        </button>
+      </div>
+      <div
+        className="community-viewer__stage"
+        style={drag ? { transform: `translateY(${drag}px)`, opacity: 1 - drag / 400 } : undefined}
+        onPointerDown={(event) => {
+          if (event.pointerType === 'mouse') return;
+          start.current = event.clientY;
+        }}
+        onPointerMove={(event) => {
+          if (start.current === null) return;
+          setDrag(Math.max(0, event.clientY - start.current));
+        }}
+        onPointerUp={() => {
+          if (start.current !== null && drag > 120) onClose();
+          start.current = null;
+          setDrag(0);
+        }}
+        onPointerCancel={() => {
+          start.current = null;
+          setDrag(0);
+        }}
+      >
+        {children}
+      </div>
+      {(previous || next) && (
+        <div className="community-viewer__nav">
+          {previous && (
+            <Button disabled={previous.disabled} onClick={previous.go}>
+              {t('media.previous')}
+            </Button>
+          )}
+          {next && (
+            <Button disabled={next.disabled} onClick={next.go}>
+              {t('media.next')}
+            </Button>
+          )}
+        </div>
+      )}
+      <p className="community-viewer__hint">{t('viewer.swipeHint')}</p>
+    </dialog>
   );
 }
