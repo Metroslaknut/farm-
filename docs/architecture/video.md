@@ -33,7 +33,7 @@ Swapping providers (Mux, …) means writing one adapter.
    min(3 s, half the duration) of real watch time (client-measured with a watch clock that ignores seeks/loops, validated server-side), never for the creator's own plays. 50 parallel reports → 1 view.
 7. Likes (`reactions`, targetType `video`), comments (`/videos/:id/comments`, same reply/edit/delete rules as posts), creator profile (`/users/:id/profile` now has `videoCount`; feeds filter by creator).
 
-Visibility is decided in `video-access.ts` (creator sees everything of their own; others need published + ready + public/follower rule), exactly like posts.
+Visibility is decided in `video-access.ts` (creator sees everything of their own; others need published + ready + public/follower rule). A video attached to a community post additionally follows that post's access rules: it is excluded from another user's video feed and playback unless that user can view the post. Public playback also requires the attached post to be published, approved, public, and outside a group.
 
 ## Live streaming
 
