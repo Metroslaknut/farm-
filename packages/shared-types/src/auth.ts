@@ -131,3 +131,15 @@ export interface DeviceDTO {
   /** The device making this request. */
   current: boolean;
 }
+
+/** Passkeys (WebAuthn) on the web: at most this many per account. */
+export const PASSKEY_LIMIT = 10;
+
+export interface PasskeyDTO {
+  id: string;
+  name: string;
+  /** Synced through a password manager (iCloud Keychain, Google…) rather than tied to one security key. */
+  synced: boolean;
+  createdAt: string;
+  lastUsedAt: string | null;
+}

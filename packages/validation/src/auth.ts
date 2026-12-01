@@ -192,3 +192,74 @@ export const updateDeviceSchema = z
 export type RegisterDeviceInput = z.infer<typeof registerDeviceSchema>;
 export type DeviceLoginInput = z.infer<typeof deviceLoginSchema>;
 export type UpdateDeviceInput = z.infer<typeof updateDeviceSchema>;
+
+// --- Passkeys (WebAuthn, web) ------------------------------------------------------------------------------------
+
+const b64url = (max: number) =>
+  z
+    .string()
+    .regex(/^[A-Za-z0-9_-]*$/, 'Invalid passkey data')
+    .min(1)
+    .max(max);
+const challengeId = z.string().regex(/^[0-9a-f]{24}$/, 'Invalid id');
+const passkeyTransports = z.array(z.string().regex(/^[a-z-]{1,20}$/)).max(10);
+
+/** The browser's `startRegistration` result (SimpleWebAuthn RegistrationResponseJSON). */
+export const passkeyRegisterSchema = z
+  .object({
+    challengeId,
+    name: z.string().trim().min(1).max(60).optional(),
+    password: z.string().min(1).max(128).optional(),
+    credential: z
+      .object({
+        id: b64url(1024),
+        rawId: b64url(1024),
+        type: z.literal('public-key'),
+        authenticatorAttachment: z.enum(['platform', 'cross-platform']).optional(),
+        clientExtensionResults: z.record(z.string(), z.unknown()),
+        response: z
+          .object({
+            clientDataJSON: b64url(4096),
+            attestationObject: b64url(16384),
+            authenticatorData: b64url(4096).optional(),
+            transports: passkeyTransports.optional(),
+            publicKeyAlgorithm: z.number().int().optional(),
+            publicKey: b64url(4096).optional(),
+          })
+          .strict(),
+      })
+      .strict(),
+  })
+  .strict();
+
+/** Asking to add a passkey: the password again when the sign-in is not recent. */
+export const passkeyRegisterOptionsSchema = z
+  .object({ password: z.string().min(1).max(128).optional() })
+  .strict();
+
+/** The browser's `startAuthentication` result (SimpleWebAuthn AuthenticationResponseJSON). */
+export const passkeyLoginSchema = z
+  .object({
+    challengeId,
+    credential: z
+      .object({
+        id: b64url(1024),
+        rawId: b64url(1024),
+        type: z.literal('public-key'),
+        authenticatorAttachment: z.enum(['platform', 'cross-platform']).optional(),
+        clientExtensionResults: z.record(z.string(), z.unknown()),
+        response: z
+          .object({
+            clientDataJSON: b64url(4096),
+            authenticatorData: b64url(4096),
+            signature: b64url(1024),
+            userHandle: b64url(512).optional(),
+          })
+          .strict(),
+      })
+      .strict(),
+  })
+  .strict();
+
+export type PasskeyRegisterInput = z.infer<typeof passkeyRegisterSchema>;
+export type PasskeyLoginInput = z.infer<typeof passkeyLoginSchema>;

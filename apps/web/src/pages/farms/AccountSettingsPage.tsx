@@ -4,6 +4,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { api } from '../../api';
 import { errorMessage } from '../../lib/format';
 import { useT } from '../../i18n';
+import { PasskeysCard } from './PasskeysCard';
 
 export default function AccountSettingsPage() {
   const { user, reload } = useAuth();
@@ -30,26 +31,29 @@ export default function AccountSettingsPage() {
   };
 
   return (
-    <Card title={t('accountSettings.title')} headingLevel={1} style={{ maxWidth: '36rem' }}>
-      <form onSubmit={submit} noValidate>
-        <TextField
-          label={t('accountSettings.displayName')}
-          value={displayName}
-          onChange={(event) => setDisplayName(event.target.value)}
-          required
-          maxLength={80}
-        />
-        {error && <Alert tone="danger">{error}</Alert>}
-        {saved && <Alert tone="success">{t('accountSettings.saved')}</Alert>}
-        <Button
-          type="submit"
-          variant="primary"
-          loading={busy}
-          style={{ marginTop: 'var(--ds-space-3)' }}
-        >
-          {t('accountSettings.save')}
-        </Button>
-      </form>
-    </Card>
+    <>
+      <Card title={t('accountSettings.title')} headingLevel={1} style={{ maxWidth: '36rem' }}>
+        <form onSubmit={submit} noValidate>
+          <TextField
+            label={t('accountSettings.displayName')}
+            value={displayName}
+            onChange={(event) => setDisplayName(event.target.value)}
+            required
+            maxLength={80}
+          />
+          {error && <Alert tone="danger">{error}</Alert>}
+          {saved && <Alert tone="success">{t('accountSettings.saved')}</Alert>}
+          <Button
+            type="submit"
+            variant="primary"
+            loading={busy}
+            style={{ marginTop: 'var(--ds-space-3)' }}
+          >
+            {t('accountSettings.save')}
+          </Button>
+        </form>
+      </Card>
+      <PasskeysCard />
+    </>
   );
 }
