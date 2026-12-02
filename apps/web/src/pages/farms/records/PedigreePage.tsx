@@ -135,7 +135,8 @@ export default function PedigreePage() {
         query: { generations: params['generations'] },
         signal,
       }),
-    [farmId, animalId, params],
+    [farmId, animalId],
+    { keepDataOn: [params] },
   );
   if (error)
     return (

@@ -31,11 +31,13 @@ export default function ProductPage() {
   const [version, setVersion] = useState(0);
   const product = useAsync(
     (signal) => api.request<{ product: ProductDTO }>('GET', `/shop/products/${id}`, { signal }),
-    [id, version],
+    [id],
+    { keepDataOn: [version] },
   );
   const reviews = useAsync(
     (signal) => api.request<ReviewPage>('GET', `/shop/products/${id}/reviews`, { signal }),
-    [id, version],
+    [id],
+    { keepDataOn: [version] },
   );
   const [qty, setQty] = useState('1');
   const [msg, setMsg] = useState<{ tone: 'danger' | 'success'; text: string }>();

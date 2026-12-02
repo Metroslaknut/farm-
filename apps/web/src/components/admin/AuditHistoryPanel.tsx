@@ -48,7 +48,8 @@ function Loader({ targetType, targetId, refreshKey }: Props) {
         query: { targetType, targetId, pageSize: 50 },
         signal,
       }),
-    [targetType, targetId, refreshKey],
+    [targetType, targetId],
+    { keepDataOn: [refreshKey] },
   );
   if (error)
     return (

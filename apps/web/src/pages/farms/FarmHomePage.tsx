@@ -58,7 +58,8 @@ function useDashboard(
       shared(`/farms/${farmId}/dashboard?${new URLSearchParams(q)}`, () =>
         api.request<FarmDashboardDTO>('GET', `/farms/${farmId}/dashboard`, { query: q }),
       ),
-    [farmId, JSON.stringify(q)],
+    [farmId],
+    { keepDataOn: [JSON.stringify(q)] },
   );
 }
 

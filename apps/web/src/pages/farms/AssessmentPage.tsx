@@ -55,7 +55,8 @@ export default function AssessmentPage() {
         `/farms/${farmId}/animals/${animalId}/assessments`,
         { signal, query: { pageSize: 20 } },
       ),
-    [farmId, animalId, version],
+    [farmId, animalId],
+    { keepDataOn: [version] },
   );
   const currentId = selected ?? list.data?.items[0]?.id;
   const current = useAsync(
@@ -69,7 +70,8 @@ export default function AssessmentPage() {
             )
           ).assessment
         : null,
-    [farmId, currentId, version],
+    [farmId, currentId],
+    { keepDataOn: [version] },
   );
 
   const run = async () => {

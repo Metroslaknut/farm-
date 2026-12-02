@@ -59,7 +59,8 @@ export default function CartPage() {
         signal,
         ...(method === 'delivery' && quotedProvince ? { query: { province: quotedProvince } } : {}),
       }),
-    [version, method, quotedProvince],
+    [],
+    { keepDataOn: [version, method, quotedProvince] },
   );
   const [error, setError] = useState<string>();
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});

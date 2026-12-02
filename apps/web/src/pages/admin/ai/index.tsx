@@ -30,7 +30,8 @@ function Usage() {
   const usage = useAsync(
     (signal) =>
       api.request<{ usage: AiUsageSummary }>('GET', '/admin/ai/usage', { signal, query: { days } }),
-    [days],
+    [],
+    { keepDataOn: [days] },
   );
   const u = usage.data?.usage;
   return (
@@ -121,7 +122,8 @@ function Criteria() {
   const [version, setVersion] = useState(0);
   const list = useAsync(
     (signal) => api.request<{ criteria: CriteriaDTO[] }>('GET', '/admin/ai/criteria', { signal }),
-    [version],
+    [],
+    { keepDataOn: [version] },
   );
   const [f, setF] = useState({
     animalTypeKey: '',
@@ -268,7 +270,8 @@ function Market() {
         signal,
         query: { pageSize: 20 },
       }),
-    [version],
+    [],
+    { keepDataOn: [version] },
   );
   const [f, setF] = useState({
     animalTypeKey: '',

@@ -33,7 +33,8 @@ export default function AnalyticsPage() {
       for (const k of FILTER_KEYS) if (search.get(k)) q[k] = search.get(k)!;
       return api.request<AdminDashboardDTO>('GET', '/admin/analytics', { signal, query: q });
     },
-    [query],
+    [],
+    { keepDataOn: [query] },
   );
   const params = new URLSearchParams(query);
   const exportable = EXPORTS.filter((e) => data?.sections[e.needs]?.available).map((e) => ({

@@ -117,7 +117,8 @@ export function SellProductsPage() {
         signal,
         query: { pageSize: 50, ...(status ? { status } : {}) },
       }),
-    [farmId, status],
+    [farmId],
+    { keepDataOn: [status] },
   );
   return (
     <>
@@ -265,7 +266,8 @@ export function ProductFormPage() {
             { signal },
           )
         : null,
-    [farmId, id, version],
+    [farmId, id],
+    { keepDataOn: [version] },
   );
   const cats = useAsync(
     (signal) =>
@@ -783,7 +785,8 @@ function StockPanel({
         `/farms/${farmId}/products/${product.id}/movements`,
         { signal, query: { limit: 10 } },
       ),
-    [product.id, product.inventory?.stock, product.inventory?.reserved],
+    [product.id],
+    { keepDataOn: [product.inventory?.stock, product.inventory?.reserved] },
   );
   const inv = product.inventory;
 

@@ -26,7 +26,8 @@ export default function LineagePage() {
         query: { ...params, pageSize: 25, sortBy: 'animalCode', order: 'asc' },
         signal,
       }),
-    [farmId, params],
+    [farmId],
+    { keepDataOn: [params] },
   );
   return (
     <>

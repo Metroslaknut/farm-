@@ -27,7 +27,8 @@ export default function ListingDetailPage() {
   const { data, error, loading } = useAsync(
     (signal) =>
       api.request<{ listing: ListingDTO }>('GET', `/marketplace/listings/${id}`, { signal }),
-    [id, version],
+    [id],
+    { keepDataOn: [version] },
   );
   const [amount, setAmount] = useState('');
   const [message, setMessage] = useState('');
