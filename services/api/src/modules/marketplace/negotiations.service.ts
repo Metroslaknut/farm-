@@ -29,6 +29,7 @@ import {
   isSellerSide,
   logEvent,
 } from './common';
+import { assertMaySell, sellerSideFarmIds } from './seller-side';
 
 const HOUR = 3_600_000;
 const CLOSED: NegotiationStatus[] = ['rejected', 'withdrawn', 'expired', 'cancelled'];
@@ -170,8 +171,18 @@ async function loadFor(
   return { neg, listing, role };
 }
 
-async function sellerActing(actor: Actor, neg: NegotiationDoc): Promise<void> {
+/**
+ * The seller side acting on a negotiation. Countering or accepting is selling, so it also needs an approved seller
+ * account (marketplace.md; code review L-03). Rejecting and cancelling a reservation stay open to the seller side, so
+ * an account that lost the seller role can still wind its offers down.
+ */
+async function sellerActing(
+  actor: Actor,
+  neg: NegotiationDoc,
+  opts: { selling?: boolean } = {},
+): Promise<void> {
   if (!(await isSellerSide(actor.userId, neg.farmId))) throw notFound('Negotiation not found');
+  if (opts.selling) await assertMaySell(actor);
 }
 
 // ---------------------------------------------------------------------------
@@ -193,6 +204,13 @@ export async function toNegotiationDTOs(
     ...negs.map((n) => n.sellerId),
     ...negs.flatMap((n) => n.history.map((h) => h.actorId)),
   ]);
+  // One membership query for the whole page instead of one per row (L-04).
+  const sellerFarms = role
+    ? new Set<string>()
+    : await sellerSideFarmIds(
+        actor.userId,
+        negs.filter((n) => String(n.buyerId) !== actor.userId).map((n) => n.farmId),
+      );
   const out: NegotiationDTO[] = [];
   for (const n of negs) {
     const l = listings.get(String(n.listingId));
@@ -201,7 +219,7 @@ export async function toNegotiationDTOs(
       role ??
       (String(n.buyerId) === actor.userId
         ? 'buyer'
-        : (await isSellerSide(actor.userId, n.farmId))
+        : sellerFarms.has(String(n.farmId))
           ? 'seller'
           : 'moderator');
     const live = n.status === 'open' && (!n.offerExpiresAt || n.offerExpiresAt > new Date());
@@ -445,7 +463,7 @@ export async function counter(
 ): Promise<NegotiationDTO> {
   const { neg, listing, role } = await loadFor(actor, id);
   assertCanAct(neg, role, input.expectedSeq);
-  if (role === 'seller') await sellerActing(actor, neg);
+  if (role === 'seller') await sellerActing(actor, neg, { selling: true });
   if (listing.status !== 'ACTIVE') throw unavailable();
   await assertFarmTrading(listing.farmId);
   if (!listing.negotiable)
@@ -507,7 +525,7 @@ export async function accept(
 ): Promise<NegotiationDTO> {
   const { neg, listing, role } = await loadFor(actor, id);
   assertCanAct(neg, role, input.expectedSeq);
-  if (role === 'seller') await sellerActing(actor, neg);
+  if (role === 'seller') await sellerActing(actor, neg, { selling: true });
   if (listing.status !== 'ACTIVE') throw unavailable();
   await assertFarmTrading(listing.farmId);
   await assertAnimalSellable(listing.animalId);

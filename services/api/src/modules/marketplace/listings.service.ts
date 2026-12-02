@@ -1,6 +1,8 @@
 import { Types } from 'mongoose';
 import { sellerSideUserIds } from '../notifications/events';
-import { SELLER_ROLES, maySell } from './seller-side';
+import { SELLER_ROLES, assertMaySell, maySell } from './seller-side';
+
+export { sellEligibility } from './seller-side';
 import { notify } from '../notifications/service';
 import {
   OPEN_LISTING_STATUSES,
@@ -10,7 +12,6 @@ import {
   type ListingDTO,
   type ListingEventDTO,
   type ListingStatus,
-  type SellEligibilityDTO,
 } from '@farmplus/shared-types';
 import type { CreateListingInput, UpdateListingInput } from '@farmplus/validation';
 import type { Actor } from '../../context';
@@ -256,22 +257,6 @@ const stateError = (status: ListingStatus, action: string) =>
 // ---------------------------------------------------------------------------
 // Seller side (farm-scoped; every lookup includes the farm id)
 // ---------------------------------------------------------------------------
-/** `GET /marketplace/sell-eligibility`: the rule `assertMaySell` enforces, for the caller only. */
-export async function sellEligibility(actor: Actor): Promise<SellEligibilityDTO> {
-  if (!(await getBooleanSetting('marketplace.requireSellerRole'))) return { canSell: true };
-  return actor.access.roleKeys.includes('seller')
-    ? { canSell: true }
-    : { canSell: false, reason: 'SELLER_REQUIRED' };
-}
-
-async function assertMaySell(actor: Actor): Promise<void> {
-  if (!(await sellEligibility(actor)).canSell)
-    throw forbidden(
-      'Only approved sellers can list animals. Submit a seller registration first.',
-      'SELLER_REQUIRED',
-    );
-}
-
 function checkPhotos(photos: { url: string }[], policy: MediaPolicy): void {
   const seen = new Set<string>();
   photos.forEach((p, i) => {

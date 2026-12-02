@@ -865,6 +865,54 @@ describe('negotiation: who can see and act', () => {
     });
     expect(res.body.negotiation.history[1].actor.id).toBe(s.manager.id);
   });
+
+  it('a manager without the seller role can see and reject offers but not counter or accept (L-03)', async () => {
+    const s = await shop();
+    const l = await activate(s);
+    const b = await createUser(h.app);
+    const n = await neg(b, l.id, 4_000_000);
+    const plainManager = await createUser(h.app);
+    await addFarmMember(h.app, s.seller, s.farmId, plainManager, 'manager');
+    const seen = await get(plainManager, `/marketplace/negotiations/${n.id}`);
+    expect(seen.status).toBe(200);
+    expect(seen.body.negotiation.viewer.party).toBe('seller');
+    for (const [path, payload] of [
+      ['counter', { amountMinor: 4_500_000, expectedSeq: 1 }],
+      ['accept', { expectedSeq: 1 }],
+    ] as const) {
+      const r = await call(
+        'post',
+        plainManager,
+        `/marketplace/negotiations/${n.id}/${path}`,
+        payload,
+      );
+      expect(r.status, path).toBe(403);
+      expect(r.body.error.code, path).toBe('SELLER_REQUIRED');
+    }
+    expect((await Negotiation.findById(n.id))?.status).toBe('open');
+    const rejected = await call('post', plainManager, `/marketplace/negotiations/${n.id}/reject`, {
+      expectedSeq: 1,
+    });
+    expect(rejected.status).toBe(200);
+    expect(rejected.body.negotiation.status).toBe('rejected');
+  });
+
+  it('a buyer inbox and a farm inbox label each row with the right party (L-04 batching)', async () => {
+    const s = await shop();
+    const l = await activate(s);
+    const other = await shop();
+    const ol = await activate(other);
+    const b = await createUser(h.app);
+    await neg(b, l.id, 4_000_000);
+    // the seller of shop s buys from another farm: that row is theirs as buyer, the farm rows as seller
+    const mine = await neg(s.seller, ol.id, 4_000_000);
+    const asBuyer = await get(s.seller, '/marketplace/negotiations');
+    expect(asBuyer.body.items.map((i: any) => [i.id, i.viewer.party])).toEqual([
+      [mine.id, 'buyer'],
+    ]);
+    const farm = await get(s.seller, `/farms/${s.farmId}/negotiations`);
+    expect(farm.body.items.map((i: any) => i.viewer.party)).toEqual(['seller']);
+  });
 });
 
 describe('acceptance, reservation and the order hand-off', () => {
