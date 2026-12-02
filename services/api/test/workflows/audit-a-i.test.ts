@@ -77,6 +77,16 @@ const setStatus = (actor: Session, userId: string, status: string, reason = 'QA 
   api().patch(`${API}/admin/users/${userId}/status`).set(actor.auth).send({ status, reason });
 const secretFor = (hh: TestHarness, to: string, template: string) =>
   [...hh.notifier.sent].reverse().find((n) => n.to === to && n.template === template)?.secret;
+/** Password-reset messages are sent in the background (L-10): wait for a new one to arrive. */
+const awaitSecret = async (hh: TestHarness, to: string, template: string, previous?: string) => {
+  await expect
+    .poll(() => {
+      const secret = secretFor(hh, to, template);
+      return Boolean(secret) && secret !== previous;
+    })
+    .toBe(true);
+  return secretFor(hh, to, template)!;
+};
 
 // ===========================================================================
 describe('A1 registration validation and normalisation', () => {
@@ -228,7 +238,7 @@ describe('A3 verification and password reset', () => {
     const userId = res.body.user.id;
     const verifySecret = secretFor(hv, email, 'verify_email')!;
     await api(hv.app).post(`${API}/auth/password/forgot`).send({ identifier: email }).expect(202);
-    const resetSecret = secretFor(hv, email, 'password_reset')!;
+    const resetSecret = await awaitSecret(hv, email, 'password_reset');
     const hashBefore = (await User.findById(userId))!.passwordHash;
 
     const wrong1 = await api(hv.app).post(`${API}/auth/verify/email`).send({ token: resetSecret });
@@ -257,10 +267,10 @@ describe('A3 verification and password reset', () => {
     const s = await createUser(h.app);
     const s2 = await login(h.app, s.email);
     await api().post(`${API}/auth/password/forgot`).send({ identifier: s.email }).expect(202);
-    const first = secretFor(h, s.email, 'password_reset')!;
+    const first = await awaitSecret(h, s.email, 'password_reset');
     // a newer request supersedes the older link
     await api().post(`${API}/auth/password/forgot`).send({ identifier: s.email }).expect(202);
-    const secret = secretFor(h, s.email, 'password_reset')!;
+    const secret = await awaitSecret(h, s.email, 'password_reset', first);
     expect(secret).not.toBe(first);
     expect(
       (
@@ -297,7 +307,7 @@ describe('A3 verification and password reset', () => {
 
     // expiry
     await api().post(`${API}/auth/password/forgot`).send({ identifier: s.email }).expect(202);
-    const late = secretFor(h, s.email, 'password_reset')!;
+    const late = await awaitSecret(h, s.email, 'password_reset', secret);
     await VerificationToken.updateMany(
       { userId: s.id, purpose: 'password_reset', usedAt: null },
       { $set: { expiresAt: new Date(Date.now() - 1000) } },

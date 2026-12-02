@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { RefreshToken, Role, Session, User, UserRole, VerificationToken } from '../src/models';
+import { FORGOT_PASSWORD_RESPONSE_MS } from '../src/services/auth.service';
 import {
   PASSWORD,
   createUser,
@@ -271,6 +272,8 @@ describe('password reset & change', () => {
   it('resets via a single-use emailed token and revokes existing sessions', async () => {
     const s = await createUser(h.app);
     await api().post('/api/v1/auth/password/forgot').send({ identifier: s.email }).expect(202);
+    // Sent in the background (L-10): wait for it.
+    await expect.poll(() => h.notifier.last('password_reset')?.to).toBe(s.email);
     const mail = h.notifier.last('password_reset')!;
     expect(mail.to).toBe(s.email);
     // Only a hash is stored.
@@ -304,6 +307,22 @@ describe('password reset & change', () => {
       .send({ identifier: 'ghost@example.test' });
     expect(res.status).toBe(202);
     expect(h.notifier.sent.length).toBe(before);
+  });
+
+  it('answers in the same constant minimum time whether or not the account exists', async () => {
+    const s = await createUser(h.app);
+    const timed = async (identifier: string) => {
+      const started = performance.now();
+      const res = await api().post('/api/v1/auth/password/forgot').send({ identifier });
+      expect(res.status).toBe(202);
+      return performance.now() - started;
+    };
+    // Timers can fire up to ~1 ms early; the floor is what matters, not the exact value.
+    expect(await timed(s.email)).toBeGreaterThanOrEqual(FORGOT_PASSWORD_RESPONSE_MS - 5);
+    expect(await timed('nobody-here@example.test')).toBeGreaterThanOrEqual(
+      FORGOT_PASSWORD_RESPONSE_MS - 5,
+    );
+    await expect.poll(() => h.notifier.last('password_reset')?.to).toBe(s.email);
   });
 
   it('change-password needs the current password and keeps only the current session', async () => {

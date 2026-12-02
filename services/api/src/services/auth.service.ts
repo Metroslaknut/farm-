@@ -8,6 +8,7 @@ import type {
 import type { LoginInput, RegisterInput } from '@farmplus/validation';
 import type { Actor, AppContext, RequestMeta } from '../context';
 import { randomToken, sha256Hex } from '../lib/crypto';
+import { reportError } from '../lib/error-reporter';
 import { conflict, forbidden, unauthorized } from '../lib/errors';
 import { hashPassword, verifyAgainstDummy, verifyPassword } from '../lib/password';
 import {
@@ -29,6 +30,11 @@ import { VerificationService } from './verification.service';
 const MAX_FAILED_LOGINS = 10;
 const LOCK_MS = 15 * 60 * 1000;
 const INVALID_CREDENTIALS = () => unauthorized('Invalid credentials', 'INVALID_CREDENTIALS');
+/**
+ * `forgot-password` always takes at least this long, and the reset message is sent in the background: the response
+ * time must not tell whether the account exists (token write + delivery happen only when it does).
+ */
+export const FORGOT_PASSWORD_RESPONSE_MS = 300;
 
 function isDuplicateKey(error: unknown): boolean {
   return (
@@ -346,10 +352,17 @@ export class AuthService {
   }
 
   async forgotPassword(identifier: string): Promise<void> {
+    const started = Date.now();
     const id = identifier.trim();
     const user = await User.findOne(id.includes('@') ? { email: id.toLowerCase() } : { phone: id });
-    // Same response and similar work whether or not the account exists (no enumeration).
-    if (user && user.status !== 'deactivated') await this.verification.sendPasswordReset(user);
+    // Same response in the same time whether or not the account exists (no enumeration): the message is sent in the
+    // background and the answer is padded to a constant floor.
+    if (user && user.status !== 'deactivated')
+      void this.verification
+        .sendPasswordReset(user)
+        .catch((error: unknown) => reportError(error, { source: 'job' }));
+    const wait = FORGOT_PASSWORD_RESPONSE_MS - (Date.now() - started);
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
   }
 
   /** Always silent: never reveals whether the account exists or is already verified. */
