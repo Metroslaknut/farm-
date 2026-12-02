@@ -10,7 +10,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * the new URL) and L-20 (the area loading text was hard-coded English).
  */
 const request = vi.hoisted(() => vi.fn());
-vi.mock('../src/api', () => ({ api: { request } }));
+vi.mock('../src/api', () => ({ api: { request }, refreshSession: vi.fn() }));
+// M-08: counts how often the realtime client module is loaded (it must not be while signed out).
+const realtime = vi.hoisted(() => ({
+  loaded: 0,
+  client: {
+    state: 'connecting',
+    on: () => () => undefined,
+    onState: () => () => undefined,
+    onResync: () => () => undefined,
+    reconnect: () => undefined,
+    close: () => undefined,
+  },
+}));
+vi.mock('@farmplus/api-client/realtime', () => {
+  realtime.loaded += 1;
+  return { createRealtimeClient: () => realtime.client };
+});
 vi.mock('../src/auth/AuthContext', async () => ({
   AuthContext: (await import('react')).createContext(null),
   useAuth: () => ({ status: 'authenticated', user: { displayName: 'Somchai', roles: [] } }),
@@ -21,6 +37,8 @@ vi.mock('../src/pages/farms/shell/FarmShell', () => ({ FarmShell: () => <Outlet 
 vi.mock('../src/pages/farms/RequireFarmSetup', () => ({ default: () => <Outlet /> }));
 
 import { AppErrorBoundary, isChunkLoadError, LazyArea } from '../src/app/AppErrorBoundary';
+import { AuthContext } from '../src/auth/AuthContext';
+import { InboxProvider, useInbox } from '../src/lib/inbox';
 import { setLocale } from '../src/i18n';
 import { useAsync } from '../src/lib/useAsync';
 import FarmsApp from '../src/pages/farms/FarmsApp';
@@ -31,6 +49,35 @@ import VideosApp from '../src/pages/videos/VideosApp';
 
 beforeEach(() => {
   request.mockReset();
+});
+
+describe('M-08: the realtime client loads only after sign-in', () => {
+  function State() {
+    return <p>{useInbox().client ? 'live' : 'no client'}</p>;
+  }
+
+  it('signed out: the socket.io chunk is never requested; signed in: it is', async () => {
+    request.mockResolvedValue({ notifications: 0, messages: 0, byCategory: {} });
+    const view = render(
+      <InboxProvider>
+        <State />
+      </InboxProvider>,
+    );
+    await act(async () => undefined);
+    expect(realtime.loaded).toBe(0);
+    expect(screen.getByText('no client')).toBeTruthy();
+    view.unmount();
+
+    render(
+      <AuthContext.Provider value={{ status: 'authenticated' } as never}>
+        <InboxProvider>
+          <State />
+        </InboxProvider>
+      </AuthContext.Provider>,
+    );
+    expect(await screen.findByText('live')).toBeTruthy();
+    expect(realtime.loaded).toBe(1);
+  });
 });
 
 describe('M-05: unknown paths in each area show "not found"', () => {
