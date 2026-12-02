@@ -6,7 +6,7 @@ import { Order, Product, ProductReview, type ProductReviewDoc } from '../../mode
 import { recordAudit } from '../../services/audit.service';
 import { authorOf, authorsById, isDuplicateKey } from '../community/shared';
 import { beforeCursor, createdKey, pageOf } from '../finance/shared';
-import { isSellerSide } from '../marketplace/common';
+import { isOnSellingTeam } from '../marketplace/common';
 
 const err = (status: number, code: string, message: string) => new HttpError(status, code, message);
 
@@ -61,7 +61,7 @@ export async function createReview(
 ): Promise<ProductReviewDTO> {
   const product = await Product.findById(productId);
   if (!product) throw notFound('Product not found');
-  if (await isSellerSide(actor.userId, product.farmId))
+  if (await isOnSellingTeam(actor.userId, product.farmId))
     throw err(403, 'OWN_PRODUCT', 'You cannot review your own farm’s product');
   const order = await Order.findOne({
     buyerId: actor.userId,

@@ -9,7 +9,7 @@ import {
 import type { Actor } from '../../context';
 import { notFound } from '../../lib/errors';
 import { Order, Payment, Refund, type RefundDoc } from '../../models';
-import { isSellerSide } from '../marketplace/common';
+import { isOnSellingTeam } from '../marketplace/common';
 import { markOrderRefunded } from '../orders/orders.service';
 import { PROVIDER, SYSTEM, recordFinancial, userActor } from './audit';
 import { postRefund } from './ledger';
@@ -92,7 +92,8 @@ export async function approveRefund(
   if (
     actor.userId === String(refund.buyerId) ||
     (order &&
-      (actor.userId === String(order.sellerId) || (await isSellerSide(actor.userId, order.farmId))))
+      (actor.userId === String(order.sellerId) ||
+        (await isOnSellingTeam(actor.userId, order.farmId))))
   )
     throw err(403, 'SELF_APPROVAL', 'You cannot approve a refund on your own order');
   const approved = await moveRefund(refund, 'approved', {

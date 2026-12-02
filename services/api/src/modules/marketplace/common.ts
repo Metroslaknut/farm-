@@ -2,15 +2,13 @@ import type { Types } from 'mongoose';
 import type { ListingEventDTO, ListingStatus } from '@farmplus/shared-types';
 import type { Actor } from '../../context';
 import { conflict } from '../../lib/errors';
-import { Animal, Farm, FarmMember, ListingEvent, type ListingDoc } from '../../models';
+import { Animal, Farm, ListingEvent, type ListingDoc } from '../../models';
 import { authorOf, authorsById } from '../community/shared';
 
 export const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** The seller side of a listing = owners and managers of its farm (not platform staff, not workers/viewers). */
-export async function isSellerSide(userId: string, farmId: Types.ObjectId): Promise<boolean> {
-  return Boolean(await FarmMember.exists({ farmId, userId, role: { $in: ['owner', 'manager'] } }));
-}
+/** Seller side (access/authority, honours per-member permissions) and selling team (conflict-of-interest guards). */
+export { isOnSellingTeam, isSellerSide } from './seller-side';
 
 /**
  * The animal behind a listing can still be sold: not archived, active / for sale, and not already sold through the
