@@ -362,11 +362,27 @@ export async function declineInvitation(
   return (await toDTOs([inv], false))[0]!;
 }
 
+/** Unanswered join requests one person may have at a time (anti-spam, and it limits probing farm ids). */
+export const MAX_PENDING_JOIN_REQUESTS = 5;
+const joinRequestLimit = () =>
+  conflict(
+    `You already have ${MAX_PENDING_JOIN_REQUESTS} join requests waiting for an answer`,
+    'JOIN_REQUEST_LIMIT',
+  );
+
 export async function requestToJoin(
   actor: Actor,
   input: { farmId: string; message?: string | undefined },
 ): Promise<FarmInvitationDTO> {
   const farmId = new Types.ObjectId(input.farmId);
+  const myPending = {
+    userId: new Types.ObjectId(actor.userId),
+    direction: 'request',
+    status: 'PENDING',
+  };
+  // Checked before the farm is looked up, so a person at the limit learns nothing about other farm ids.
+  if ((await FarmInvitation.countDocuments(myPending)) >= MAX_PENDING_JOIN_REQUESTS)
+    throw joinRequestLimit();
   const farm = await Farm.findById(farmId).select('name status');
   if (!farm) throw notFound('Farm not found');
   if (farm.status === 'archived') throw conflict('This farm is archived', 'FARM_ARCHIVED');
@@ -386,6 +402,12 @@ export async function requestToJoin(
       );
     throw error;
   });
+  // Act, then verify: parallel requests can all pass the check above, so each counts again including itself and
+  // withdraws when over the limit (racing requests may both withdraw; the limit is never exceeded).
+  if ((await FarmInvitation.countDocuments(myPending)) > MAX_PENDING_JOIN_REQUESTS) {
+    await FarmInvitation.deleteOne({ _id: inv._id, status: 'PENDING' });
+    throw joinRequestLimit();
+  }
   await audit(actor, 'farm.join_requested', farmId, inv);
   const me = await User.findById(actor.userId).select('displayName');
   await joinRequested(

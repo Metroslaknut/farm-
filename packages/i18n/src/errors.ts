@@ -12,6 +12,7 @@ export const apiErrors = defineMessages({
   th: {
     UNKNOWN: 'เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง',
     NETWORK: 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่',
+    TIMEOUT: 'เซิร์ฟเวอร์ตอบกลับช้าเกินไป กรุณาลองใหม่อีกครั้ง',
     OFFLINE: 'ยังไม่ได้เชื่อมต่อ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่',
     TIMEOUT: 'การเชื่อมต่อใช้เวลานานเกินไป กรุณาลองใหม่อีกครั้ง',
 
@@ -92,6 +93,8 @@ export const apiErrors = defineMessages({
     MEMBERS_ONLY: 'เฉพาะสมาชิกของฟาร์มเท่านั้นที่ทำการประเมินได้',
     USE_INVITATION: 'กรุณาส่งคำเชิญแทน ผู้ใช้ต้องยอมรับคำเชิญก่อนจึงจะเข้าถึงฟาร์มได้',
     INVITATION_PENDING: 'มีคำเชิญหรือคำขอเข้าร่วมที่รอดำเนินการอยู่แล้ว',
+    JOIN_REQUEST_LIMIT:
+      'คุณมีคำขอเข้าร่วมฟาร์มที่รอการตอบรับครบ 5 รายการแล้ว กรุณารอคำตอบหรือยกเลิกคำขอเดิมก่อน',
     INVITATION_NOT_PENDING: 'คำเชิญนี้ได้รับการตอบกลับไปแล้ว',
     SELF_INVITE: 'คุณเชิญตัวเองไม่ได้',
     PERMISSION_ESCALATION: 'กำหนดสิทธิ์เกินกว่าบทบาทนี้ไม่ได้',
@@ -241,6 +244,7 @@ export const apiErrors = defineMessages({
   en: {
     UNKNOWN: 'Something went wrong. Please try again.',
     NETWORK: 'Could not reach the server. Check your connection and try again.',
+    TIMEOUT: 'The server took too long to answer. Please try again.',
     OFFLINE: 'You are not connected. Check your connection and try again.',
     TIMEOUT: 'The connection took too long. Please try again.',
 
@@ -321,6 +325,8 @@ export const apiErrors = defineMessages({
     USE_INVITATION:
       'Send an invitation instead: the person must accept it before they can access the farm.',
     INVITATION_PENDING: 'There is already an open invitation or join request.',
+    JOIN_REQUEST_LIMIT:
+      'You already have 5 join requests waiting for an answer. Wait for a reply or cancel one first.',
     INVITATION_NOT_PENDING: 'This invitation has already been answered.',
     SELF_INVITE: 'You cannot invite yourself.',
     PERMISSION_ESCALATION: 'You cannot grant permissions above this role.',

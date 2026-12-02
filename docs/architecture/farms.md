@@ -55,6 +55,8 @@ People get into a farm only with both sides agreeing. Statuses: `PENDING → APP
   `POST /farm-invitations/:id/accept|decline`; the owner may withdraw it (`…/invitations/:id/cancel`).
 - **Join request** (person → farm): `POST /farm-invitations/requests {farmId, message?}`; the owner answers with
   `POST /farms/:farmId/invitations/:id/approve {role, permissions?}` or `…/reject`; the requester may withdraw (`/farm-invitations/:id/cancel`).
+  A person may have at most 5 unanswered join requests (`409 JOIN_REQUEST_LIMIT`, checked before the farm is looked
+  up, and re-counted after the insert so parallel requests cannot exceed it).
 - `GET /farms/:farmId/invitations?status=` (owner) and `GET /farm-invitations?status=` (the caller's own).
 - **No access while PENDING**: the `farm_members` row is created only when the invitation becomes `APPROVED`. Every transition is a
   compare-and-set on `status: PENDING`, and a unique partial index allows one open invitation/request per farm and person, so parallel
