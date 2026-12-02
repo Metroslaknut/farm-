@@ -5,6 +5,7 @@
  *  - Real process environment always wins (production: set variables on the host).
  *  - In development/test, `.env` files at the repo root fill in gaps, most specific first:
  *    `.env.<NODE_ENV>.local` > `.env.<NODE_ENV>` > `.env.local` > `.env`
+ *    With NODE_ENV=production no file is read: a stray `.env` on a host must not configure production.
  *  - Everything is validated once at startup with Zod; invalid config aborts startup.
  */
 import { existsSync } from 'node:fs';
@@ -23,9 +24,10 @@ export function findRepoRoot(start: string = process.cwd()): string {
   }
 }
 
-export function loadEnvFiles(env: NodeJS.ProcessEnv = process.env): void {
+export function loadEnvFiles(env: NodeJS.ProcessEnv = process.env, root = findRepoRoot()): void {
   const nodeEnv = env['NODE_ENV'] ?? 'development';
-  const root = findRepoRoot();
+  // Production (and staging) is configured by the host's environment only.
+  if (nodeEnv === 'production') return;
   const files = [`.env.${nodeEnv}.local`, `.env.${nodeEnv}`, '.env.local', '.env']
     .map((name) => join(root, name))
     .filter((file) => existsSync(file));
@@ -107,6 +109,8 @@ function productionIssues(
     RATE_LIMIT_ENABLED: boolean;
     AUTH_REQUIRE_VERIFICATION?: boolean | undefined;
     LOG_LEVEL: string;
+    AI_BASE_URL?: string | undefined;
+    API_PUBLIC_URL?: string | undefined;
   },
   ctx: z.RefinementCtx,
 ): void {
@@ -114,6 +118,12 @@ function productionIssues(
     ctx.addIssue({ code: 'custom', path: [path], message });
 
   mongoUriIssues(env.MONGODB_URI).forEach((message) => add('MONGODB_URI', message));
+
+  // The AI key and the OAuth redirect URIs travel over these: never in plaintext.
+  for (const key of ['AI_BASE_URL', 'API_PUBLIC_URL'] as const) {
+    const url = env[key];
+    if (url && !url.startsWith('https://')) add(key, 'must use https in production');
+  }
 
   for (const origin of env.CORS_ORIGINS) {
     let parsed: URL | null = null;

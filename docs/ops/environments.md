@@ -27,6 +27,9 @@ When `NODE_ENV=production` the API **refuses to start** (and `env:check` / the r
 - `TRUST_PROXY` ≥ 1, `RATE_LIMIT_ENABLED` is not `false`, `AUTH_REQUIRE_VERIFICATION` is not `false`, `LOG_LEVEL` is not `debug`.
 - No provider is `mock` (`VIDEO_PROVIDER=none` is allowed and only warns); `VIDEO_PROVIDER=cloudflare` has all its credentials.
 - `PHOTO_STORAGE=r2` has all five `R2_*` values and an `https` `R2_PUBLIC_BASE_URL`.
+- `AI_BASE_URL` and `API_PUBLIC_URL`, when set, use `https`.
+
+With `NODE_ENV=production` no `.env*` file is read at all: production and staging take their configuration only from the host's environment (secret manager / CI), so a stray `.env` left on a host cannot change it.
 
 Errors name the variable, never its value. `node services/api/dist/scripts/env-check.js` (or `pnpm --filter @farmplus/api env:check`) runs the same validation without starting anything and prints warnings for things that are valid but probably unintended (e.g. empty `MEDIA_ALLOWED_HOSTS`, no `GIT_SHA`).
 
