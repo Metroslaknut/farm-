@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import type { AiUsageSummary, CriteriaDTO, MarketPointDTO, Page } from '@farmplus/shared-types';
 import { formatBaht } from '@farmplus/shared-utils';
 import { createCriteriaSchema, createMarketPointSchema } from '@farmplus/validation';
@@ -172,12 +172,23 @@ function Criteria() {
       setErrors({ _form: errorMessage(err) });
     }
   };
+  // Each message is tied to its field (aria-invalid + aria-describedby), so lib/focusFirstInvalid can focus it.
+  const uid = useId();
   const field = (k: keyof typeof f, label: string, hint?: string) => (
     <label className="adm-field">
       <span>{label}</span>
-      <input value={String(f[k])} onChange={(e) => set(k, e.target.value)} />
+      <input
+        value={String(f[k])}
+        onChange={(e) => set(k, e.target.value)}
+        aria-invalid={errors[k] ? true : undefined}
+        aria-describedby={errors[k] ? `${uid}-${k}-error` : undefined}
+      />
       {hint && <small className="adm-muted">{hint}</small>}
-      {errors[k] && <small className="adm-error">{errors[k]}</small>}
+      {errors[k] && (
+        <small className="adm-error" id={`${uid}-${k}-error`}>
+          {errors[k]}
+        </small>
+      )}
     </label>
   );
   return (
@@ -233,7 +244,7 @@ function Criteria() {
       <form className="adm-form" onSubmit={submit} noValidate aria-label={t('ai.newCriteriaAria')}>
         <h3>{t('ai.newVersion')}</h3>
         {errors['_form'] && (
-          <p className="adm-error" role="alert">
+          <p className="adm-error" role="alert" data-form-error>
             {errors['_form']}
           </p>
         )}
@@ -308,16 +319,29 @@ function Market() {
       setErrors({ _form: errorMessage(err) });
     }
   };
-  const field = (k: keyof typeof f, label: string, hint?: string, type = 'text') => (
-    <label className="adm-field">
-      <span>{label}</span>
-      <input type={type} value={f[k]} onChange={(e) => set(k, e.target.value)} />
-      {hint && <small className="adm-muted">{hint}</small>}
-      {errors[k === 'price' ? 'priceMinor' : k] && (
-        <small className="adm-error">{errors[k === 'price' ? 'priceMinor' : k]}</small>
-      )}
-    </label>
-  );
+  // Each message is tied to its field (aria-invalid + aria-describedby), so lib/focusFirstInvalid can focus it.
+  const uid = useId();
+  const field = (k: keyof typeof f, label: string, hint?: string, type = 'text') => {
+    const error = errors[k === 'price' ? 'priceMinor' : k];
+    return (
+      <label className="adm-field">
+        <span>{label}</span>
+        <input
+          type={type}
+          value={f[k]}
+          onChange={(e) => set(k, e.target.value)}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${uid}-${k}-error` : undefined}
+        />
+        {hint && <small className="adm-muted">{hint}</small>}
+        {error && (
+          <small className="adm-error" id={`${uid}-${k}-error`}>
+            {error}
+          </small>
+        )}
+      </label>
+    );
+  };
   return (
     <section className="adm-card" aria-label={t('ai.marketAria')} style={{ marginTop: '1.5rem' }}>
       <h2 style={{ marginTop: 0 }}>{t('ai.marketTitle')}</h2>
@@ -352,7 +376,7 @@ function Market() {
       <form className="adm-form" onSubmit={submit} noValidate aria-label={t('ai.importAria')}>
         <h3>{t('ai.addObservation')}</h3>
         {errors['_form'] && (
-          <p className="adm-error" role="alert">
+          <p className="adm-error" role="alert" data-form-error>
             {errors['_form']}
           </p>
         )}
