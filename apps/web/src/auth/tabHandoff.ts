@@ -14,6 +14,13 @@ const CHANNEL = 'farmplus.auth';
 const HINT = 'farmplus.signedInTab';
 const OFFER_WAIT_MS = 400;
 const SESSION_WAIT_MS = 6000;
+/**
+ * A signed-in tab hands out at most this many sessions per minute (each is a new API session), and offers itself at
+ * most `MAX_OFFERS` times: a page flooding the channel cannot make it create sessions without end.
+ */
+const RATE_WINDOW_MS = 60_000;
+const MAX_HANDOFFS = 5;
+const MAX_OFFERS = 20;
 
 type Message =
   | { type: 'ask'; from: string }
@@ -21,6 +28,55 @@ type Message =
   | { type: 'take'; from: string; to: string }
   | { type: 'session'; to: string; tokens: AuthTokens }
   | { type: 'none'; to: string };
+
+const isId = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 100;
+
+function isTokens(v: unknown): v is AuthTokens {
+  const t = v as Partial<AuthTokens> | null;
+  return (
+    typeof t === 'object' &&
+    t !== null &&
+    t.tokenType === 'Bearer' &&
+    typeof t.accessToken === 'string' &&
+    t.accessToken.length > 0 &&
+    typeof t.refreshToken === 'string' &&
+    t.refreshToken.length > 0 &&
+    typeof t.expiresIn === 'number'
+  );
+}
+
+/** Anything on the channel is checked before use: only well-formed messages of the handshake are acted on. */
+export function isHandoffMessage(v: unknown): v is Message {
+  if (typeof v !== 'object' || v === null) return false;
+  const m = v as Record<string, unknown>;
+  switch (m['type']) {
+    case 'ask':
+      return isId(m['from']);
+    case 'offer':
+    case 'take':
+      return isId(m['from']) && isId(m['to']);
+    case 'session':
+      return isId(m['to']) && isTokens(m['tokens']);
+    case 'none':
+      return isId(m['to']);
+    default:
+      return false;
+  }
+}
+
+/** A sliding-window counter: `take()` is false once `max` events happened in the last `windowMs`. */
+export function rateLimit(max: number, windowMs: number, now: () => number = Date.now) {
+  const times: number[] = [];
+  return {
+    take(): boolean {
+      const t = now();
+      while (times.length && t - times[0]! >= windowMs) times.shift();
+      if (times.length >= max) return false;
+      times.push(t);
+      return true;
+    },
+  };
+}
 
 const tabId = (): string =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -68,8 +124,9 @@ export function requestSessionFromOtherTab(): Promise<AuthTokens | null> {
       if (!taken) done(null); // no signed-in tab answered (the hint was stale)
     }, OFFER_WAIT_MS);
     let sessionTimer: ReturnType<typeof setTimeout> | undefined;
-    bc.onmessage = (event: MessageEvent<Message>) => {
+    bc.onmessage = (event: MessageEvent<unknown>) => {
       const m = event.data;
+      if (!isHandoffMessage(m)) return;
       if (m.type === 'offer' && m.to === me && !taken) {
         taken = true;
         bc.postMessage({ type: 'take', from: me, to: m.from } satisfies Message);
@@ -89,14 +146,24 @@ export function answerOtherTabs(createSession: () => Promise<AuthTokens>): () =>
   const bc = channel();
   if (!bc) return () => undefined;
   const me = tabId();
-  bc.onmessage = (event: MessageEvent<Message>) => {
+  const offers = rateLimit(MAX_OFFERS, RATE_WINDOW_MS);
+  const handoffs = rateLimit(MAX_HANDOFFS, RATE_WINDOW_MS);
+  bc.onmessage = (event: MessageEvent<unknown>) => {
     const m = event.data;
-    if (m.type === 'ask') bc.postMessage({ type: 'offer', from: me, to: m.from } satisfies Message);
-    else if (m.type === 'take' && m.to === me)
+    if (!isHandoffMessage(m)) return;
+    if (m.type === 'ask') {
+      if (offers.take()) bc.postMessage({ type: 'offer', from: me, to: m.from } satisfies Message);
+    } else if (m.type === 'take' && m.to === me) {
+      // Over the limit: say no at once (the new tab then shows the sign-in page) instead of creating a session.
+      if (!handoffs.take()) {
+        bc.postMessage({ type: 'none', to: m.from } satisfies Message);
+        return;
+      }
       createSession().then(
         (tokens) => bc.postMessage({ type: 'session', to: m.from, tokens } satisfies Message),
         () => bc.postMessage({ type: 'none', to: m.from } satisfies Message),
       );
+    }
   };
   return () => bc.close();
 }
