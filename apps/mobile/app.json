@@ -39,14 +39,6 @@
       "expo-secure-store",
       "expo-video",
       [
-        "expo-camera",
-        {
-          "cameraPermission": "FARM+ ใช้กล้องเพื่อถ่ายภาพและวิดีโอสัตว์เลี้ยงและฟาร์มของคุณ (FARM+ uses the camera to capture photos and videos of your animals and farm).",
-          "microphonePermission": "FARM+ ใช้ไมโครโฟนเพื่ออัดเสียงในวิดีโอและการไลฟ์สด (FARM+ uses the microphone for video recording and live streams).",
-          "recordAudioAndroidPermission": true
-        }
-      ],
-      [
         "expo-image-picker",
         {
           "photosPermission": "FARM+ ขอเข้าถึงรูปภาพและวิดีโอของคุณเพื่อเลือกอัปโหลดสัตว์เลี้ยงและสินค้า (FARM+ accesses your photos and videos so you can choose media to upload).",
