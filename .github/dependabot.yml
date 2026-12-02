@@ -1,0 +1,13 @@
+# Keeps the SHA-pinned GitHub Actions in .github/workflows up to date: Dependabot proposes the new commit SHA and
+# updates the "# vX.Y.Z" comment. Review each PR like any other dependency change (release notes, runtime, inputs).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: ['*']
+    commit-message:
+      prefix: ci
