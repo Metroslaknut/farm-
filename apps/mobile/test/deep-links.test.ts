@@ -3,6 +3,45 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DEEP_LINK_PATTERNS, pathFromUrl, safeRedirect, toRoute } from '../src/lib/deep-links';
 
+/** A development build whose link host is app.example.com (Expo Go links allowed). */
+const dev = { linkHost: 'app.example.com', allowExpo: true } as const;
+/** A release build with the same link host (no Expo Go). */
+const release = { linkHost: 'app.example.com', allowExpo: false } as const;
+
+describe('link sources: https only from the link host, exp:// only in development', () => {
+  it('accepts https links from the configured host only (case-insensitive)', () => {
+    expect(toRoute('https://app.example.com/farm/42', release)).toBe('/farm/42');
+    expect(toRoute('https://APP.example.com/farm/42', release)).toBe('/farm/42');
+    for (const other of [
+      'https://evil.example/farm/42',
+      'https://app.example.com.evil.example/farm/42',
+      'https://app.example.com@evil.example/farm/42',
+      'https://app.example.com:8443/farm/42',
+      'https://sub.app.example.com/farm/42',
+    ])
+      expect(toRoute(other, release), other).toBe('/');
+  });
+
+  it('refuses every https link when no link host is configured (and by default)', () => {
+    expect(toRoute('https://app.example.com/farm/42', { allowExpo: true })).toBe('/');
+    expect(toRoute('https://app.example.com/farm/42')).toBe('/');
+    expect(pathFromUrl('https://app.example.com/farm/42')).toBeNull();
+  });
+
+  it('accepts Expo Go links only in development', () => {
+    const ticket = 'T'.repeat(43);
+    expect(toRoute('exp://192.168.1.172:8081/--/farm/42', dev)).toBe('/farm/42');
+    expect(toRoute('exp://192.168.1.172:8081/--/farm/42', release)).toBe('/');
+    expect(toRoute('exp+farmplus://192.168.1.172:8081/--/wallet', release)).toBe('/');
+    expect(toRoute(`exp://192.168.1.2:8081/--/oauth-callback?ticket=${ticket}`)).toBe('/');
+  });
+
+  it('farmplus:// and bare paths need no configuration', () => {
+    expect(toRoute('farmplus://farm/42')).toBe('/farm/42');
+    expect(toRoute('/product/p1')).toBe('/product/p1');
+  });
+});
+
 describe('deep links → routes', () => {
   it.each([
     ['farmplus://farm/42', '/farm/42'],
@@ -27,7 +66,7 @@ describe('deep links → routes', () => {
     ['/product/p1', '/product/p1'],
     ['farmplus://', '/'],
   ])('%s → %s', (input, expected) => {
-    expect(toRoute(input)).toBe(expected);
+    expect(toRoute(input, dev)).toBe(expected);
   });
 
   it.each([
@@ -46,7 +85,7 @@ describe('deep links → routes', () => {
     'intent://x#Intent;end',
     '',
   ])('refuses %j (falls back to Home)', (input) => {
-    expect(toRoute(input)).toBe('/');
+    expect(toRoute(input, dev)).toBe('/');
   });
 
   it('pathFromUrl returns null for non-links', () => {
@@ -75,7 +114,7 @@ describe('OAuth callback deep link (only route whose query survives)', () => {
     ['farmplus://oauth-callback?ticket=../../x', '/oauth-callback?error=provider_error'],
     ['farmplus://oauth-callback', '/oauth-callback?error=provider_error'],
   ])('%s → %s', (input, expected) => {
-    expect(toRoute(input)).toBe(expected);
+    expect(toRoute(input, dev)).toBe(expected);
   });
 
   it.each([
@@ -85,7 +124,7 @@ describe('OAuth callback deep link (only route whose query survives)', () => {
     `farmplus://sign-in?redirect=/wallet`,
     `http://evil.example/oauth-callback?ticket=${ticket}`,
   ])('still refuses %j', (input) => {
-    expect(toRoute(input)).toBe('/');
+    expect(toRoute(input, dev)).toBe('/');
   });
 
   it('other allowed routes still drop their query', () => {
