@@ -45,7 +45,10 @@ export async function cachedAssetPlayback(
   }
   if (hit) cache.delete(key);
 
-  const playback = provider.signedPlayback({ kind: 'asset', providerId: providerAssetId }, ttlSeconds);
+  const playback = provider.signedPlayback(
+    { kind: 'asset', providerId: providerAssetId },
+    ttlSeconds,
+  );
   // Until the provider answers, assume the token starts now; corrected below from the real expiry.
   const entry: Entry = {
     playback,

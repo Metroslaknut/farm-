@@ -491,11 +491,7 @@ export async function videoPlayback(
   if (video.status !== 'published' && String(video.ownerId) !== actor.userId)
     throw notFound('Video not found');
   try {
-    const p = await cachedAssetPlayback(
-      deps.video,
-      video.providerAssetId,
-      PLAYBACK_TTL_SECONDS,
-    );
+    const p = await cachedAssetPlayback(deps.video, video.providerAssetId, PLAYBACK_TTL_SECONDS);
     return { url: p.url, thumbnailUrl: p.thumbnailUrl, expiresAt: p.expiresAt.toISOString() };
   } catch (error) {
     if (error instanceof ProviderError)
