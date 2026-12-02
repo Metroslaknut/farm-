@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { PublicLayout } from '../../app/layouts/PublicLayout';
+import NotFoundPage from '../NotFoundPage';
 import RequireSignIn from '../farms/RequireSignIn';
 import BrowsePage from './BrowsePage';
 import CheckoutPage from './CheckoutPage';
@@ -41,6 +42,8 @@ export default function MarketApp() {
           <Route path="sell" element={<SellFarmsPage />} />
           <Route path="sell/:farmId/*" element={<ToFarmListings />} />
         </Route>
+        {/* Unknown paths in this area: "page not found" (not an empty page under the header). */}
+        <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
   );
