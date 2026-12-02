@@ -38,8 +38,9 @@ vi.mock('../src/pages/farms/RequireFarmSetup', () => ({ default: () => <Outlet /
 
 import { AppErrorBoundary, isChunkLoadError, LazyArea } from '../src/app/AppErrorBoundary';
 import { AuthContext } from '../src/auth/AuthContext';
-import { InboxProvider, useInbox } from '../src/lib/inbox';
+import { TableScroll } from '../src/components/ui';
 import { setLocale } from '../src/i18n';
+import { InboxProvider, useInbox } from '../src/lib/inbox';
 import { useAsync } from '../src/lib/useAsync';
 import FarmsApp from '../src/pages/farms/FarmsApp';
 import InboxApp from '../src/pages/inbox/InboxApp';
@@ -307,5 +308,46 @@ describe('M-07: following a parent link on the animal page', () => {
     releaseSire();
     expect(await screen.findByRole('heading', { name: /BULL-1/ })).toBeTruthy();
     expect((screen.getByLabelText(/File URL/) as HTMLInputElement).value).toBe('');
+  });
+});
+
+describe('L-17: hand-written tables scroll inside their own box on narrow screens', () => {
+  it('TableScroll is the same focusable, named scroll region as Table', () => {
+    render(
+      <TableScroll label="Order totals">
+        <table className="ds-table">
+          <tbody>
+            <tr>
+              <td>1</td>
+            </tr>
+          </tbody>
+        </table>
+      </TableScroll>,
+    );
+    const region = screen.getByRole('region', { name: 'Order totals (scrollable)' });
+    expect(region.className).toBe('ds-table-wrap');
+    expect(region.tabIndex).toBe(0);
+    expect(region.querySelector('table.ds-table')).toBeTruthy();
+  });
+
+  it('every <table className="ds-table"> in the pages sits in a TableScroll', () => {
+    const files = import.meta.glob('../src/pages/**/*.tsx', {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    }) as Record<string, string>;
+    // Owned by other open changes (finance/wallet and community pages): wrapped there.
+    const pending = ['market/WalletPage.tsx', '/community/'];
+    const bare: string[] = [];
+    for (const [file, source] of Object.entries(files)) {
+      if (pending.some((p) => file.includes(p))) continue;
+      const lines = source.split('\n');
+      lines.forEach((line, i) => {
+        if (line.includes('<table className="ds-table"') && !lines[i - 1]?.includes('<TableScroll'))
+          bare.push(`${file}:${i + 1}`);
+      });
+    }
+    expect(Object.keys(files).length).toBeGreaterThan(50);
+    expect(bare).toEqual([]);
   });
 });

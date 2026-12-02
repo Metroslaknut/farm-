@@ -5,7 +5,7 @@ import { formatBaht } from '@farmplus/shared-utils';
 import { checkoutCartSchema } from '@farmplus/validation';
 import { validationMessage } from '@farmplus/i18n';
 import { api } from '../../api';
-import { Alert, Badge, Button, Card, TextField } from '../../components/ui';
+import { Alert, Badge, Button, Card, TableScroll, TextField } from '../../components/ui';
 import { errorMessage } from '../../lib/format';
 import { useAsync } from '../../lib/useAsync';
 import { useLocale } from '../../i18n';
@@ -170,58 +170,60 @@ export default function CartPage() {
           headingLevel={2}
           style={{ marginBottom: 'var(--ds-space-4)' }}
         >
-          <table className="ds-table" aria-label={t('cart.itemsFrom', { farm: g.farmName })}>
-            <tbody>
-              {g.lines.map((l) => (
-                <tr key={l.productId}>
-                  <td>
-                    <strong>{l.title}</strong>
-                    {l.problems.map((p) => (
-                      <div key={p}>
-                        <Badge tone="danger">{problemText(t, p)}</Badge>
+          <TableScroll label={t('cart.itemsFrom', { farm: g.farmName })}>
+            <table className="ds-table" aria-label={t('cart.itemsFrom', { farm: g.farmName })}>
+              <tbody>
+                {g.lines.map((l) => (
+                  <tr key={l.productId}>
+                    <td>
+                      <strong>{l.title}</strong>
+                      {l.problems.map((p) => (
+                        <div key={p}>
+                          <Badge tone="danger">{problemText(t, p)}</Badge>
+                        </div>
+                      ))}
+                      <div className="ds-field__hint">
+                        {l.onSale
+                          ? t('cart.eachWas', {
+                              price: formatBaht(l.unitPriceMinor),
+                              was: formatBaht(l.regularPriceMinor),
+                            })
+                          : t('cart.each', { price: formatBaht(l.unitPriceMinor) })}
                       </div>
-                    ))}
-                    <div className="ds-field__hint">
-                      {l.onSale
-                        ? t('cart.eachWas', {
-                            price: formatBaht(l.unitPriceMinor),
-                            was: formatBaht(l.regularPriceMinor),
-                          })
-                        : t('cart.each', { price: formatBaht(l.unitPriceMinor) })}
-                    </div>
-                  </td>
-                  <td>
-                    <label>
-                      <span className="ds-sr-only">{t('cart.qtyOf', { title: l.title })}</span>
-                      <input
-                        className="ds-input"
-                        type="number"
-                        min={1}
-                        // uncontrolled: typing "12" must not fire a request after the "1"; the quantity is saved on blur or Enter
-                        defaultValue={l.quantity}
-                        key={`${l.productId}-${l.quantity}`}
-                        style={{ width: '5rem' }}
-                        onBlur={(e) => {
-                          const n = Number(e.target.value);
-                          if (Number.isInteger(n) && n >= 1 && n !== l.quantity)
-                            void setQty(l.productId, n);
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') e.currentTarget.blur();
-                        }}
-                      />
-                    </label>
-                  </td>
-                  <td style={{ textAlign: 'right' }}>{formatBaht(l.lineTotalMinor)}</td>
-                  <td>
-                    <Button size="sm" onClick={() => void remove(l.productId)}>
-                      {t('cart.remove')}
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                    </td>
+                    <td>
+                      <label>
+                        <span className="ds-sr-only">{t('cart.qtyOf', { title: l.title })}</span>
+                        <input
+                          className="ds-input"
+                          type="number"
+                          min={1}
+                          // uncontrolled: typing "12" must not fire a request after the "1"; the quantity is saved on blur or Enter
+                          defaultValue={l.quantity}
+                          key={`${l.productId}-${l.quantity}`}
+                          style={{ width: '5rem' }}
+                          onBlur={(e) => {
+                            const n = Number(e.target.value);
+                            if (Number.isInteger(n) && n >= 1 && n !== l.quantity)
+                              void setQty(l.productId, n);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') e.currentTarget.blur();
+                          }}
+                        />
+                      </label>
+                    </td>
+                    <td style={{ textAlign: 'right' }}>{formatBaht(l.lineTotalMinor)}</td>
+                    <td>
+                      <Button size="sm" onClick={() => void remove(l.productId)}>
+                        {t('cart.remove')}
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
           <p style={{ margin: 0 }}>
             {t('cart.itemsLabel')} <strong>{formatBaht(g.itemsMinor)}</strong>
             {delivery && g.shipping && (

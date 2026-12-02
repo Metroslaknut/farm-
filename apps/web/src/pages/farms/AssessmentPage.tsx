@@ -9,7 +9,16 @@ import type {
 } from '@farmplus/shared-types';
 import { formatBaht } from '@farmplus/shared-utils';
 import { api } from '../../api';
-import { Alert, Badge, Button, Card, Checkbox, Textarea, type Tone } from '../../components/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Checkbox,
+  TableScroll,
+  Textarea,
+  type Tone,
+} from '../../components/ui';
 import { errorMessage } from '../../lib/format';
 import { useAsync } from '../../lib/useAsync';
 import { loadAnimalTypes } from '../../lib/animalTypes';
@@ -281,32 +290,34 @@ function Result({
               </span>
             </p>
             <p className="ds-field__hint">{r.explanation}</p>
-            <table className="ds-table" aria-label={t('ai.proceedsAria')}>
-              <thead>
-                <tr>
-                  <th scope="col">{t('ai.col.ifSoldAt')}</th>
-                  <th scope="col">{t('ai.col.price')}</th>
-                  <th scope="col">{t('ai.col.fee')}</th>
-                  <th scope="col">{t('ai.col.receive')}</th>
-                  <th scope="col">{t('ai.col.overCosts')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {a.expectedProceeds.map((p) => (
-                  <tr key={p.scenario}>
-                    <th scope="row">{aiLabel(t, 'scenario', p.scenario)}</th>
-                    <td>{formatBaht(p.priceMinor)}</td>
-                    <td>{formatBaht(p.platformFeeMinor)}</td>
-                    <td>{formatBaht(p.netProceedsMinor)}</td>
-                    <td>
-                      {p.netOverRecordedCostMinor === null
-                        ? '—'
-                        : formatBaht(p.netOverRecordedCostMinor)}
-                    </td>
+            <TableScroll label={t('ai.proceedsAria')}>
+              <table className="ds-table" aria-label={t('ai.proceedsAria')}>
+                <thead>
+                  <tr>
+                    <th scope="col">{t('ai.col.ifSoldAt')}</th>
+                    <th scope="col">{t('ai.col.price')}</th>
+                    <th scope="col">{t('ai.col.fee')}</th>
+                    <th scope="col">{t('ai.col.receive')}</th>
+                    <th scope="col">{t('ai.col.overCosts')}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {a.expectedProceeds.map((p) => (
+                    <tr key={p.scenario}>
+                      <th scope="row">{aiLabel(t, 'scenario', p.scenario)}</th>
+                      <td>{formatBaht(p.priceMinor)}</td>
+                      <td>{formatBaht(p.platformFeeMinor)}</td>
+                      <td>{formatBaht(p.netProceedsMinor)}</td>
+                      <td>
+                        {p.netOverRecordedCostMinor === null
+                          ? '—'
+                          : formatBaht(p.netOverRecordedCostMinor)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </TableScroll>
             <p className="ds-field__hint">{t('ai.feeNote')}</p>
           </>
         ) : (
@@ -480,33 +491,37 @@ function Result({
 function FactorTable({ factors }: { factors: ReadinessFactor[] }) {
   const t = useFarmsT();
   return (
-    <table className="ds-table" aria-label={t('ai.factorsAria')}>
-      <thead>
-        <tr>
-          <th scope="col">{t('ai.col.factor')}</th>
-          <th scope="col">{t('animals.col.status')}</th>
-          <th scope="col">{t('ai.col.measured')}</th>
-          <th scope="col">{t('ai.col.compared')}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {factors.map((f) => (
-          <tr key={f.key}>
-            <th scope="row">
-              {f.label}
-              <div className="ds-field__hint">{f.detail}</div>
-            </th>
-            <td>
-              <Badge tone={STATUS_TONE[f.status]}>{t(STATUS_TEXT[f.status])}</Badge>
-              <div className="ds-field__hint">
-                {f.basis === 'configured_criteria' ? t('ai.configuredRule') : t('ai.recordedData')}
-              </div>
-            </td>
-            <td>{f.value ?? '—'}</td>
-            <td>{f.threshold ?? '—'}</td>
+    <TableScroll label={t('ai.factorsAria')}>
+      <table className="ds-table" aria-label={t('ai.factorsAria')}>
+        <thead>
+          <tr>
+            <th scope="col">{t('ai.col.factor')}</th>
+            <th scope="col">{t('animals.col.status')}</th>
+            <th scope="col">{t('ai.col.measured')}</th>
+            <th scope="col">{t('ai.col.compared')}</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {factors.map((f) => (
+            <tr key={f.key}>
+              <th scope="row">
+                {f.label}
+                <div className="ds-field__hint">{f.detail}</div>
+              </th>
+              <td>
+                <Badge tone={STATUS_TONE[f.status]}>{t(STATUS_TEXT[f.status])}</Badge>
+                <div className="ds-field__hint">
+                  {f.basis === 'configured_criteria'
+                    ? t('ai.configuredRule')
+                    : t('ai.recordedData')}
+                </div>
+              </td>
+              <td>{f.value ?? '—'}</td>
+              <td>{f.threshold ?? '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </TableScroll>
   );
 }

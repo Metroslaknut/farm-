@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { CartDTO, CursorPage, ProductDTO, ProductReviewDTO } from '@farmplus/shared-types';
 import { createReviewSchema } from '@farmplus/validation';
 import { api } from '../../api';
-import { Alert, Badge, Button, Card, TextField, Textarea } from '../../components/ui';
+import { Alert, Badge, Button, Card, TableScroll, TextField, Textarea } from '../../components/ui';
 import { formatDate, validationMessage } from '@farmplus/i18n';
 import { useLocale } from '../../i18n';
 import { errorMessage } from '../../lib/format';
@@ -191,16 +191,18 @@ export default function ProductPage() {
       {p.specs.length > 0 && (
         <>
           <h2>{t('product.specs')}</h2>
-          <table className="ds-table" aria-label={t('product.specs')}>
-            <tbody>
-              {p.specs.map((s) => (
-                <tr key={s.name}>
-                  <th scope="row">{s.name}</th>
-                  <td>{s.value}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <TableScroll label={t('product.specs')}>
+            <table className="ds-table" aria-label={t('product.specs')}>
+              <tbody>
+                {p.specs.map((s) => (
+                  <tr key={s.name}>
+                    <th scope="row">{s.name}</th>
+                    <td>{s.value}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
         </>
       )}
 
