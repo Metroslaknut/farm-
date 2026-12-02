@@ -24,8 +24,10 @@ farms/animals/listings — the owner passes, anyone else needs the named bypass 
 3. Assigning/revoking needs `roles.manage` **and** the actor must hold every permission of the target role.
 4. `super_admin` and `admin` can only be granted/revoked by a `super_admin`.
 5. Changing a role's permissions needs `permissions.manage` and you may only add permissions you hold; `super_admin` is immutable.
-6. Suspending/deactivating: not yourself, not someone with permissions you lack, not a protected-role holder unless you are `super_admin`.
-7. The last `super_admin` cannot be removed.
+6. Suspending/deactivating, and editing someone else's profile: not yourself (status), not someone with permissions
+   you lack, not a protected-role holder (`super_admin`, `admin`) unless you are `super_admin`.
+7. The last `super_admin` cannot be removed. The removal deletes the link and puts it back if nobody is left, so two
+   simultaneous removals can never leave zero (one of them is refused with `LAST_SUPER_ADMIN`).
 
 ### MFA for administrators
 
