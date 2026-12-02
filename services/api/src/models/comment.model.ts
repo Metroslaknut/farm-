@@ -1,5 +1,5 @@
 import { Schema, model, type HydratedDocument, type Types } from 'mongoose';
-import { CONTENT_STATUSES, type ContentStatus } from '@farmplus/shared-types';
+import { CONTENT_STATUSES, type ContentStatus, POST_LIMITS } from '@farmplus/shared-types';
 import { moderationDefinition, type ModerationEntryAttrs } from './post.model';
 
 export interface CommentAttrs {
@@ -39,7 +39,7 @@ const schema = new Schema<CommentAttrs>(
     targetType: { type: String, enum: ['post', 'video'], default: 'post' },
     parentId: { type: Schema.Types.ObjectId, default: null },
     authorId: { type: Schema.Types.ObjectId, required: true, ref: 'User' },
-    body: { type: String, default: '', maxlength: 1000 },
+    body: { type: String, default: '', maxlength: POST_LIMITS.comment },
     mediaUrl: { type: String, default: null },
     photoKey: { type: String, default: null },
     mentionedUserIds: { type: [Schema.Types.ObjectId], default: [] },

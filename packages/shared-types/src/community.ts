@@ -51,7 +51,18 @@ export type ReportStatus = (typeof REPORT_STATUSES)[number];
 export const MODERATION_ACTIONS = ['dismiss', 'hide', 'remove'] as const;
 export type ModerationAction = (typeof MODERATION_ACTIONS)[number];
 
-export const POST_LIMITS = { body: 2000, media: 4, comment: 1000, caption: 200 } as const;
+export const POST_LIMITS = {
+  body: 2000,
+  media: 4,
+  comment: 1000,
+  caption: 200,
+  location: 120,
+  pollQuestion: 200,
+  pollOption: 100,
+} as const;
+
+/** Public profile text (sign-up, profile edit and the user model share these). */
+export const PROFILE_LIMITS = { displayName: 80, bio: 300 } as const;
 
 export interface CursorPage<T> {
   items: T[];

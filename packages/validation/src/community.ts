@@ -101,9 +101,9 @@ const hasContent = (v: {
 
 const pollInputSchema = z
   .object({
-    question: plainText(200).min(1, 'Write a poll question'),
+    question: plainText(POST_LIMITS.pollQuestion).min(1, 'Write a poll question'),
     options: z
-      .array(plainText(100).min(1))
+      .array(plainText(POST_LIMITS.pollOption).min(1))
       .min(2, 'At least 2 options')
       .max(6, 'At most 6 options'),
     allowMultiple: z.boolean().default(false),
@@ -111,7 +111,7 @@ const pollInputSchema = z
   })
   .strict();
 
-const locationInputSchema = z.object({ name: plainText(120).min(1) }).strict();
+const locationInputSchema = z.object({ name: plainText(POST_LIMITS.location).min(1) }).strict();
 
 export const createPostSchema = z
   .object({
