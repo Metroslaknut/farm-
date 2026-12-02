@@ -6,14 +6,12 @@ import {
   NOTIFICATION_CATEGORIES,
   REPORT_REASONS,
 } from '@farmplus/shared-types';
+import { noControlChars } from './text';
 
 const objectId = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid id');
 const limit = z.coerce.number().int().min(1).max(50);
 const bool = z.enum(['true', 'false', '1', '0']).transform((v) => v === 'true' || v === '1');
 
-// Control characters other than newline/tab are rejected; the text is stored as plain text and shown as text.
-// eslint-disable-next-line no-control-regex -- the point is to refuse control characters
-const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
 export const messageBody = z
   .string()
   .transform((s) => s.replace(/\r\n?/g, '\n').trim())
@@ -22,7 +20,10 @@ export const messageBody = z
       .string()
       .min(1, 'Write a message')
       .max(CHAT_LIMITS.body, `At most ${CHAT_LIMITS.body} characters`)
-      .refine((s) => !CONTROL.test(s), 'The message contains characters that are not allowed'),
+      .refine(
+        noControlChars({ allowBidi: true }),
+        'The message contains characters that are not allowed',
+      ),
   );
 
 export const notificationListQuerySchema = z
@@ -93,4 +94,3 @@ export const resolveMessageReportSchema = z
 
 /** Realtime client → server payloads. */
 export const joinConversationSchema = z.object({ conversationId: objectId }).strict();
-export const joinLiveSchema = z.object({ liveId: objectId }).strict();

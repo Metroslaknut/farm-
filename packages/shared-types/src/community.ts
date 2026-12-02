@@ -29,7 +29,6 @@ export const FEED_SORTS = ['recent', 'trending', 'relevant', 'recommended'] as c
 export type FeedSort = (typeof FEED_SORTS)[number];
 
 export const COMMENT_SORTS = ['oldest', 'newest', 'popular'] as const;
-export type CommentSort = (typeof COMMENT_SORTS)[number];
 
 export const PROFILE_PRIVACIES = ['public', 'followers', 'private'] as const;
 export type ProfilePrivacy = (typeof PROFILE_PRIVACIES)[number];
@@ -173,12 +172,6 @@ export interface ReactionResult {
   reactionSummary?: Partial<Record<ReactionType, number>>;
 }
 
-export interface ReactorDTO {
-  user: PublicAuthor;
-  type: ReactionType;
-  createdAt: string;
-}
-
 export interface UserProfileDTO {
   id: string;
   displayName: string;
@@ -196,23 +189,6 @@ export interface UserProfileDTO {
   isSelf: boolean;
   isFollowing: boolean;
   isOnline?: boolean;
-}
-
-export interface HashtagTrendDTO {
-  tag: string;
-  postCount: number;
-  lastUsedAt: string;
-}
-
-export interface SuggestedUserDTO extends PublicAuthor {
-  bio?: string | null;
-  followerCount: number;
-  isFollowing: boolean;
-}
-
-export interface OnlineFriendDTO extends PublicAuthor {
-  isOnline: boolean;
-  lastSeenAt?: string | null;
 }
 
 export interface FollowResult {

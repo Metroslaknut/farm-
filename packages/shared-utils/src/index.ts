@@ -3,11 +3,6 @@ export function trimTrailingSlashes(value: string): string {
   return value.replace(/\/+$/, '');
 }
 
-/** Exhaustiveness helper for switch statements over unions. */
-export function assertNever(value: never): never {
-  throw new Error(`Unexpected value: ${String(value)}`);
-}
-
 /** `for_sale` → `For sale`. Missing values give "" (a label must never crash a page). */
 export function humanize(value: string | null | undefined): string {
   if (!value) return '';

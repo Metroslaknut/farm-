@@ -7,23 +7,20 @@ import {
   MODERATION_ACTIONS,
   POST_LIMITS,
   POST_MEDIA_KINDS,
-  PROFILE_PRIVACIES,
   REACTION_TYPES,
   REPORT_REASONS,
   REPORT_STATUSES,
   REPORT_TARGETS,
 } from '@farmplus/shared-types';
+import { CONTROL_CHARS_MESSAGE, noControlChars } from './text';
 
 const objectId = z.string().regex(/^[0-9a-f]{24}$/, 'Invalid id');
-// Control characters (except newline/tab) have no place in a social post and are used to spoof text.
-// eslint-disable-next-line no-control-regex
-const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F‪-‮⁦-⁩]/;
 const plainText = (max: number) =>
   z
     .string()
     .trim()
     .max(max, `At most ${max} characters`)
-    .refine((v) => !CONTROL.test(v), 'Contains characters that are not allowed');
+    .refine(noControlChars(), CONTROL_CHARS_MESSAGE);
 
 /** A file already uploaded to the external object store: https only (kept on one line for the security-static check). */
 const mediaUrl = z.url({ protocol: /^https$/ }).max(1000);
@@ -219,25 +216,6 @@ export const commentListQuerySchema = z
     sort: z.enum(COMMENT_SORTS).default('oldest'),
   })
   .strict();
-
-export const updateSocialProfileSchema = z
-  .object({
-    displayName: plainText(80).min(1).optional(),
-    bio: plainText(300).nullable().optional(),
-    profilePrivacy: z.enum(PROFILE_PRIVACIES).optional(),
-    avatarPhotoKey: z
-      .string()
-      .regex(/^[a-f0-9]{48}$/)
-      .nullable()
-      .optional(),
-    coverPhotoKey: z
-      .string()
-      .regex(/^[a-f0-9]{48}$/)
-      .nullable()
-      .optional(),
-  })
-  .strict()
-  .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to change' });
 
 export const reportListQuerySchema = z
   .object({ cursor, limit, status: z.enum(REPORT_STATUSES).default('open') })

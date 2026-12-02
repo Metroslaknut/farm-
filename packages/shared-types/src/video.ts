@@ -2,7 +2,7 @@
  * Short video & live streaming (Part 10). Files and streams live at an external video provider; FARM+ only stores
  * metadata, processing state and authorisation. Provider credentials never appear in any of these types.
  */
-import type { ContentStatus, PostVisibility, PublicAuthor, ReactionType } from './community';
+import type { ContentStatus, PostVisibility, PublicAuthor } from './community';
 
 export const VIDEO_PROCESSING_STATES = ['pending_upload', 'processing', 'ready', 'failed'] as const;
 export type VideoProcessingState = (typeof VIDEO_PROCESSING_STATES)[number];
@@ -127,13 +127,6 @@ export interface LiveCommentDTO {
   liveId: string;
   author: PublicAuthor;
   body: string;
-  createdAt: string;
-}
-
-export interface LiveReactionDTO {
-  liveId: string;
-  userId: string;
-  type: ReactionType;
   createdAt: string;
 }
 
