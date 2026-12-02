@@ -179,7 +179,27 @@ schema.index({ authorId: 1, status: 1, createdAt: -1, _id: -1 });
 schema.index({ authorId: 1, pinnedAt: -1, status: 1, createdAt: -1 });
 schema.index({ groupId: 1, groupPostState: 1, status: 1, createdAt: -1, _id: -1 });
 schema.index({ hashtags: 1, status: 1, visibility: 1, createdAt: -1, _id: -1 });
+// Superseded by `post_feed_engagement` (createdAt is a range, so it must follow the sort keys: ESR). Kept until the
+// contract release drops it, so a rollback to the previous release still has its index.
 schema.index({ status: 1, visibility: 1, createdAt: -1, engagement: -1, _id: -1 });
+// The community feeds (`listFeed`, `listPublicFeed`): equality on status/publicationState/groupId, then the sort, then
+// the createdAt window and visibility, which the index filters without fetching. Created by migration 0006.
+schema.index(
+  { status: 1, publicationState: 1, groupId: 1, createdAt: -1, _id: -1, visibility: 1 },
+  { name: 'post_feed_recent' },
+);
+schema.index(
+  {
+    status: 1,
+    publicationState: 1,
+    groupId: 1,
+    engagement: -1,
+    _id: -1,
+    createdAt: -1,
+    visibility: 1,
+  },
+  { name: 'post_feed_engagement' },
+);
 schema.index(
   { 'media.mediaId': 1 },
   { unique: true, partialFilterExpression: { 'media.mediaId': { $type: 'objectId' } } },

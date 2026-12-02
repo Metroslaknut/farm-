@@ -47,6 +47,11 @@ moderators keep the evidence and every status change is appended to `moderation[
 `GET /api/v1/posts?scope=all|following|videos|saved&sort=recent|trending|relevant|recommended&authorId&hashtag&q&limit&cursor`
 returns `{ items, nextCursor? }`. Hashtags are extracted from post text and normalized; body search escapes user input
 before matching. Trending hashtags include only public, published posts from the last 30 days.
+Search (`q`) is an unanchored, case-insensitive match, so it is bounded: the query may run for at most 2 s (`503 TIMEOUT`
+after that), and on the public feed (`/posts/public`, open to guests) a term shorter than 2 characters returns no posts.
+The per-user lists that feed `$in` / `$nin` are capped to the newest 2,000 follows, 1,000 saved posts (the `saved` scope
+shows only those) and 1,000 hidden posts. The feeds are served by the `post_feed_recent` / `post_feed_engagement`
+indexes (migration `0006`; `test/qa/query-plans.test.ts` fails on a COLLSCAN or in-memory SORT).
 
 Poll ballots are stored once per `(postId, userId)` with selected option IDs. Existing single-option vote records are
 backfilled by migration `0005-poll-one-ballot-per-user`; review the migration dry run and apply database migrations

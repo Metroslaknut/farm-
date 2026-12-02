@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- response bodies are inspected loosely in tests */
-import { Types } from 'mongoose';
+import mongoose, { Types } from 'mongoose';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   AuditLog,
   Comment,
@@ -10,6 +10,7 @@ import {
   Notification,
   Post,
   Reaction,
+  SavedPost,
   User,
 } from '../src/models';
 import {
@@ -356,6 +357,50 @@ describe('feed: cursor pagination, scope and ranking', () => {
     );
     const res = await get(bob, `/posts?sort=trending&authorId=${author.id}`);
     expect(res.body.items).toHaveLength(0);
+  });
+
+  it('public search needs two characters, treats the term literally, and a slow search is a clean 503', async () => {
+    const tag = `zq${Date.now().toString(36)}`;
+    const match = await post(alice, { body: `Selling ${tag} (rice)` });
+    const ids = async (q: string) => {
+      const res = await request(h.app).get(`${API}/posts/public`).query({ q, limit: 50 });
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      return res.body.items.map((i: { id: string }) => i.id) as string[];
+    };
+    expect(await ids(tag)).toEqual([match.id]);
+    expect(await ids(`${tag} (rice)`)).toEqual([match.id]);
+    expect(await ids('z')).toEqual([]);
+    expect(await ids('.*')).toEqual([]);
+
+    const slow = vi.spyOn(mongoose.Query.prototype, 'maxTimeMS').mockImplementation(function () {
+      return Promise.reject(
+        Object.assign(new Error('operation exceeded time limit'), { code: 50 }),
+      );
+    } as never);
+    try {
+      const res = await request(h.app).get(`${API}/posts/public`).query({ q: tag });
+      expect(res.status).toBe(503);
+      expect(res.body.error.code).toBe('TIMEOUT');
+    } finally {
+      slow.mockRestore();
+    }
+  });
+
+  it('the saved scope considers only the newest saves (bounded $in)', async () => {
+    const saver = await createUser(h.app);
+    const early = await post(alice, { body: 'saved long ago' });
+    expect((await send('post', saver, `/posts/${early.id}/saved`)).status).toBe(200);
+    expect((await get(saver, '/posts?scope=saved')).body.items.map((i: any) => i.id)).toEqual([
+      early.id,
+    ]);
+    await SavedPost.insertMany(
+      Array.from({ length: 1000 }, (_v, i) => ({
+        userId: saver.id,
+        postId: new Types.ObjectId(),
+        createdAt: new Date(Date.now() + 60_000 + i),
+      })),
+    );
+    expect((await get(saver, '/posts?scope=saved')).body.items).toEqual([]);
   });
 });
 

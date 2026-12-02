@@ -197,6 +197,48 @@ export const MIGRATIONS: Migration[] = [
       log('created unique poll_ballot_once index');
     },
   },
+  {
+    id: '0006-post-feed-indexes',
+    description:
+      'Expand: adds the community feed indexes post_feed_recent and post_feed_engagement (equality, sort, then range). Drops nothing; the superseded status_1_visibility_1_createdAt_-1_engagement_-1__id_-1 index is removed by a later contract migration.',
+    async up({ db, log }) {
+      const posts = db.collection('posts');
+      const existing = new Set((await posts.indexes()).map((index) => index.name));
+      const wanted = [
+        {
+          name: 'post_feed_recent',
+          key: {
+            status: 1,
+            publicationState: 1,
+            groupId: 1,
+            createdAt: -1,
+            _id: -1,
+            visibility: 1,
+          },
+        },
+        {
+          name: 'post_feed_engagement',
+          key: {
+            status: 1,
+            publicationState: 1,
+            groupId: 1,
+            engagement: -1,
+            _id: -1,
+            createdAt: -1,
+            visibility: 1,
+          },
+        },
+      ] as const;
+      for (const index of wanted) {
+        if (existing.has(index.name)) {
+          log(`${index.name} already exists`);
+          continue;
+        }
+        await posts.createIndex(index.key, { name: index.name });
+        log(`created ${index.name}`);
+      }
+    },
+  },
 ];
 
 /**

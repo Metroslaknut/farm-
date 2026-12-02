@@ -9,7 +9,7 @@ import type {
 } from '@farmplus/shared-types';
 import type { CreatePostInput, UpdatePostInput } from '@farmplus/validation';
 import type { Actor } from '../../context';
-import { conflict, notFound } from '../../lib/errors';
+import { HttpError, conflict, notFound } from '../../lib/errors';
 import {
   Follow,
   Group,
@@ -49,11 +49,37 @@ import { activeGroup, groupMember, requireGroupMember } from './group-access';
 
 const TRENDING_DAYS = 7;
 const MAX_FOLLOWEES_IN_FEED = 2000;
+/** Newest saved / hidden posts considered by one feed request (the lists go into `$in` / `$nin`). */
+const MAX_SAVED_IN_FEED = 1000;
+const MAX_HIDDEN_IN_FEED = 1000;
+/** Free-text search is an unanchored regex over post bodies: bound it so one request cannot scan the whole collection. */
+const MIN_PUBLIC_SEARCH_LENGTH = 2;
+const SEARCH_MAX_TIME_MS = 2000;
 const MAX_EDIT_HISTORY = 10;
 const HASHTAG_PATTERN = /#([\p{L}\p{N}_]{1,60})/gu;
 
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const usesEngagementSort = (sort: FeedSort) => sort !== 'recent';
+
+/** Runs a feed query; with a search term the scan is capped by time and a timeout is a clean, retryable error. */
+async function findFeedPage(
+  and: Record<string, unknown>[],
+  sort: Record<string, 1 | -1>,
+  limit: number,
+  searching: boolean,
+): Promise<PostDoc[]> {
+  const find = Post.find({ $and: and })
+    .sort(sort)
+    .limit(limit + 1);
+  if (!searching) return await find;
+  try {
+    return await find.maxTimeMS(SEARCH_MAX_TIME_MS);
+  } catch (error) {
+    if ((error as { code?: unknown }).code === 50)
+      throw new HttpError(503, 'TIMEOUT', 'Search took too long, try a more specific term');
+    throw error;
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Visibility: ONE place decides who may see a post. Everything else (feed, by id, comments, reactions, reports)
@@ -274,9 +300,17 @@ export async function listPublicFeed(
     { status: 'published', visibility: 'public', publicationState: 'published', groupId: null },
   ];
   if (query.hashtag) and.push({ hashtags: query.hashtag.toLowerCase() });
-  if (query.q) and.push({ body: { $regex: escapeRegex(query.q), $options: 'i' } });
+  if (query.q) {
+    // Anyone can call this route: a one-letter search would match nearly every post, so it finds nothing.
+    if ([...query.q].length < MIN_PUBLIC_SEARCH_LENGTH) return { items: [] };
+    and.push({ body: { $regex: escapeRegex(query.q), $options: 'i' } });
+  }
   if (query.sort === 'recommended' && actor) {
-    const followed = await Follow.find({ followerId: actor.userId }).select('followeeId').lean();
+    const followed = await Follow.find({ followerId: actor.userId })
+      .sort({ _id: -1 })
+      .limit(MAX_FOLLOWEES_IN_FEED)
+      .select('followeeId')
+      .lean();
     and.push({ authorId: { $nin: [...followed.map((item) => item.followeeId), actor.userId] } });
   }
   const cursor = decodeCursor(query.cursor);
@@ -299,9 +333,7 @@ export async function listPublicFeed(
         ],
       });
   }
-  const rows = await Post.find({ $and: and })
-    .sort(sort)
-    .limit(query.limit + 1);
+  const rows = await findFeedPage(and, sort, query.limit, Boolean(query.q));
   const page = rows.slice(0, query.limit);
   const last = page[page.length - 1];
   const nextCursor =
@@ -704,10 +736,19 @@ export async function listFeed(actor: Actor, query: FeedQuery): Promise<CursorPa
 
   if (query.scope === 'videos') and.push({ 'media.kind': 'video' });
   if (query.scope === 'saved') {
-    const saved = await SavedPost.find({ userId: me }).select('postId').lean();
+    // The newest saves only: the list goes into `$in`, so it must stay bounded.
+    const saved = await SavedPost.find({ userId: me })
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(MAX_SAVED_IN_FEED)
+      .select('postId')
+      .lean();
     and.push({ _id: { $in: saved.map((item) => item.postId) } });
   }
-  const hidden = await HiddenPost.find({ userId: me }).select('postId').lean();
+  const hidden = await HiddenPost.find({ userId: me })
+    .sort({ _id: -1 })
+    .limit(MAX_HIDDEN_IN_FEED)
+    .select('postId')
+    .lean();
   if (hidden.length) and.push({ _id: { $nin: hidden.map((item) => item.postId) } });
   if (query.hashtag) and.push({ hashtags: query.hashtag.toLowerCase() });
   if (query.q) and.push({ body: { $regex: escapeRegex(query.q), $options: 'i' } });
@@ -733,9 +774,7 @@ export async function listFeed(actor: Actor, query: FeedQuery): Promise<CursorPa
       });
   }
 
-  const rows = await Post.find({ $and: and })
-    .sort(sort)
-    .limit(query.limit + 1);
+  const rows = await findFeedPage(and, sort, query.limit, Boolean(query.q));
   const page = rows.slice(0, query.limit);
   const last = page[page.length - 1];
   const nextCursor =
