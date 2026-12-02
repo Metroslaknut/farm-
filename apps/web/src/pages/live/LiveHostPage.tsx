@@ -34,6 +34,8 @@ import { useAsync } from '../../lib/useAsync';
 import { localizeFieldErrors } from '../community/localize';
 import { Player } from '../videos/Player';
 import '../videos/videos.css';
+import { cameraProblem, openCamera, stopStream, takeHandedOffStream, type Facing } from './camera';
+import './live-host.css';
 
 const KEY_VISIBLE_MS = 60_000;
 
@@ -278,7 +280,13 @@ export default function LiveHostPage() {
               )}
             </Card>
           )}
-          {live.mode === 'whip' && whipUrl && <BrowserBroadcaster whipUrl={whipUrl} />}
+          {live.mode === 'whip' && whipUrl && live.state !== 'ended' && (
+            <BrowserBroadcaster
+              whipUrl={whipUrl}
+              title={live.title}
+              onEnd={() => setConfirmEnd(true)}
+            />
+          )}
           {live.mode !== 'whip' && (live.state === 'live' || live.state === 'interrupted') && (
             <div
               className="vf-feed"
@@ -316,31 +324,57 @@ export default function LiveHostPage() {
   );
 }
 
-function BrowserBroadcaster({ whipUrl }: { whipUrl: string }) {
+const pad = (n: number) => String(n).padStart(2, '0');
+/** 0:05, 12:40, 1:02:03 */
+export function formatElapsed(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = total % 60;
+  return h ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`;
+}
+
+/**
+ * Broadcasting from this browser (WHIP). When the community's "Go live" popup already opened the camera, that stream
+ * is taken over and goes on air at once. On air: full screen on phones, with the time live and the controls
+ * (front/back, mute, camera off, end with a confirmation). Every track stops when it ends or the page closes.
+ */
+function BrowserBroadcaster({
+  whipUrl,
+  title,
+  onEnd,
+}: {
+  whipUrl: string;
+  title: string;
+  onEnd: () => void;
+}) {
   const t = useT('live');
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | undefined>(undefined);
   const peer = useRef<RTCPeerConnection | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [facing, setFacing] = useState<'user' | 'environment'>('user');
-  const stop = () => {
+  const [facing, setFacing] = useState<Facing>('user');
+  const [micOn, setMicOn] = useState(true);
+  const [cameraOn, setCameraOn] = useState(true);
+  const [onAirSince, setOnAirSince] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const claimed = useRef(false);
+  const stopTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const stop = useCallback(() => {
     peer.current?.close();
     peer.current = undefined;
-    stream.current?.getTracks().forEach((track) => track.stop());
+    stopStream(stream.current);
     stream.current = undefined;
     if (video.current) video.current.srcObject = null;
     setBusy(false);
-  };
-  useEffect(() => stop, []);
-  const start = async () => {
-    setError('');
-    setBusy(true);
-    try {
-      const media = await navigator.mediaDevices.getUserMedia({
-        audio: true,
-        video: { facingMode: facing },
-      });
+    setOnAirSince(null);
+  }, []);
+
+  /** Sends an open camera stream to the WHIP endpoint. */
+  const publish = useCallback(
+    async (media: MediaStream) => {
       stream.current = media;
       if (video.current) video.current.srcObject = media;
       const pc = new RTCPeerConnection();
@@ -365,11 +399,64 @@ function BrowserBroadcaster({ whipUrl }: { whipUrl: string }) {
       });
       if (!response.ok) throw new Error(`WHIP ${response.status}`);
       await pc.setRemoteDescription({ type: 'answer', sdp: await response.text() });
+      setOnAirSince(Date.now());
+    },
+    [whipUrl],
+  );
+
+  // The camera the popup opened goes on air straight away. (StrictMode mounts twice in development: the ref keeps
+  // the stream from being taken twice and the delayed stop is cancelled when it mounts again.)
+  useEffect(() => {
+    clearTimeout(stopTimer.current);
+    if (!claimed.current) {
+      claimed.current = true;
+      const handed = takeHandedOffStream();
+      if (handed)
+        void Promise.resolve()
+          .then(() => {
+            setFacing(handed.facing);
+            // Muted or camera off in the popup stays so on air.
+            setMicOn(handed.stream.getAudioTracks().every((track) => track.enabled));
+            setCameraOn(handed.stream.getVideoTracks().every((track) => track.enabled));
+            setBusy(true);
+            return publish(handed.stream);
+          })
+          .catch(() => {
+            stop();
+            setError(t('host.connectFailed'));
+          });
+    }
+    return () => {
+      stopTimer.current = setTimeout(stop, 0);
+    };
+  }, [publish, stop, t]);
+
+  useEffect(() => {
+    if (onAirSince === null) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [onAirSince]);
+
+  const start = async () => {
+    setError('');
+    setBusy(true);
+    let media: MediaStream;
+    try {
+      media = await openCamera(facing);
     } catch (e) {
+      setBusy(false);
+      return setError(t(cameraProblem(e)));
+    }
+    media.getAudioTracks().forEach((track) => (track.enabled = micOn));
+    media.getVideoTracks().forEach((track) => (track.enabled = cameraOn));
+    try {
+      await publish(media);
+    } catch {
       stop();
-      setError(e instanceof Error ? e.message : 'Connection failed');
+      setError(t('host.connectFailed'));
     }
   };
+
   const switchCamera = async () => {
     const nextFacing = facing === 'user' ? 'environment' : 'user';
     try {
@@ -378,7 +465,8 @@ function BrowserBroadcaster({ whipUrl }: { whipUrl: string }) {
         audio: false,
       });
       const nextTrack = replacement.getVideoTracks()[0];
-      if (!nextTrack || !stream.current) return;
+      if (!nextTrack || !stream.current) return stopStream(replacement);
+      nextTrack.enabled = cameraOn;
       const previous = stream.current.getVideoTracks()[0];
       const sender = peer.current
         ?.getSenders()
@@ -396,49 +484,63 @@ function BrowserBroadcaster({ whipUrl }: { whipUrl: string }) {
       if (video.current) video.current.srcObject = stream.current;
       setFacing(nextFacing);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Camera unavailable');
+      setError(t(cameraProblem(e)));
     }
   };
+
+  const toggle = (kind: 'audio' | 'video') => {
+    const on = kind === 'audio' ? !micOn : !cameraOn;
+    (kind === 'audio'
+      ? stream.current?.getAudioTracks()
+      : stream.current?.getVideoTracks()
+    )?.forEach((track) => (track.enabled = on));
+    if (kind === 'audio') setMicOn(on);
+    else setCameraOn(on);
+  };
+
+  const onAir = busy && onAirSince !== null;
   return (
-    <div>
+    <div className={onAir ? 'live-host-air live-host-air--on' : 'live-host-air'}>
       <video
         ref={video}
         autoPlay
         muted
         playsInline
-        style={{ width: '100%', maxHeight: '45vh', background: '#111' }}
+        aria-label={t('host.previewLabel')}
+        className={facing === 'user' ? 'is-mirrored' : undefined}
       />
+      {onAir && (
+        <div className="live-host-air__top">
+          <span className="live-host-air__badge">{t('host.onAir')}</span>
+          <span
+            className="live-host-air__time"
+            role="timer"
+            aria-label={t('host.elapsed', { time: formatElapsed(now - onAirSince) })}
+          >
+            {formatElapsed(now - onAirSince)}
+          </span>
+          <span className="live-host-air__title">{title}</span>
+        </div>
+      )}
       {error && <Alert tone="danger">{error}</Alert>}
-      <div className="ds-row">
+      <div className="ds-row live-host-air__controls">
         {!busy ? (
           <Button variant="primary" onClick={() => void start()}>
             {t('host.browserStart')}
           </Button>
         ) : (
-          <Button variant="danger" onClick={stop}>
-            {t('host.browserStop')}
-          </Button>
-        )}
-        {busy && <Button onClick={switchCamera}>{t('host.browserSwitchCamera')}</Button>}
-        {busy && (
-          <Button
-            onClick={() => {
-              const track = stream.current?.getVideoTracks()[0];
-              if (track) track.enabled = !track.enabled;
-            }}
-          >
-            {t('host.browserCamera')}
-          </Button>
-        )}
-        {busy && (
-          <Button
-            onClick={() => {
-              const track = stream.current?.getAudioTracks()[0];
-              if (track) track.enabled = !track.enabled;
-            }}
-          >
-            {t('host.browserMute')}
-          </Button>
+          <>
+            <Button onClick={() => void switchCamera()}>{t('host.browserSwitchCamera')}</Button>
+            <Button aria-pressed={!micOn} onClick={() => toggle('audio')}>
+              {micOn ? t('host.micOff') : t('host.micOn')}
+            </Button>
+            <Button aria-pressed={!cameraOn} onClick={() => toggle('video')}>
+              {cameraOn ? t('host.cameraOff') : t('host.cameraOn')}
+            </Button>
+            <Button variant="danger" onClick={onEnd}>
+              {t('host.end')}
+            </Button>
+          </>
         )}
       </div>
     </div>

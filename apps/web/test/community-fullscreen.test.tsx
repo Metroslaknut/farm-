@@ -14,6 +14,7 @@ import { PostCard } from '../src/pages/community/PostCard';
 import { ReportDialog } from '../src/pages/community/ReportDialog';
 import { relativeTime } from '../src/pages/community/localize';
 import { setLocale } from '../src/i18n';
+import { tourById } from '../src/tours/registry';
 import { renderAs } from './helpers';
 
 const ID = (n: number) => String(n).padStart(24, '0');
@@ -203,6 +204,13 @@ describe('feed page', () => {
         .getAllByRole('link')
         .map((a) => a.getAttribute('aria-label')),
     ).toEqual(['View Somchai’s profile', 'View Malee’s profile']);
+  });
+
+  it('every step of the community tour points at something the feed shows (not inside the popup)', async () => {
+    renderAs(<FeedPage />, { route: '/community' });
+    await screen.findByRole('button', { name: 'Write the first post' });
+    for (const step of tourById('community')!.steps)
+      expect(document.querySelector(`[data-tour="${step.anchor}"]`), step.anchor).not.toBeNull();
   });
 
   it('in Thai, the new parts are Thai', async () => {
