@@ -102,12 +102,13 @@ The worker also reads `NODE_ENV`, `DEPLOY_ENV`, `GIT_SHA`, `LOG_LEVEL`. It needs
 
 ## Web build (`apps/web`) — PUBLIC (compiled into the browser bundle)
 
-| Variable                     | Meaning                                                                                                             |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `VITE_API_BASE_URL`          | Origin of the API. Empty in development (Vite proxy). Used to generate the Content-Security-Policy (`connect-src`). |
-| `WEB_MEDIA_HOSTS`            | Extra `https://` hosts the page may load media from (default `https://*.cloudflarestream.com`).                     |
-| `WEB_REQUIRE_API_BASE`       | `true` makes the build fail if `VITE_API_BASE_URL` is empty.                                                        |
-| `VITE_ENABLE_DESIGN_PREVIEW` | Exposes the internal design-system page. Keep off outside development.                                              |
+| Variable                          | Meaning                                                                                                                                                                                                                |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VITE_API_BASE_URL`               | Origin of the API. Empty in development (Vite proxy). Used to generate the Content-Security-Policy (`connect-src`).                                                                                                    |
+| `WEB_MEDIA_HOSTS`                 | Extra `https://` hosts the page may load media from (default `https://*.cloudflarestream.com`).                                                                                                                        |
+| `CLOUDFLARE_STREAM_CUSTOMER_CODE` | Optional, same value as the API's. Narrows `https://*.cloudflarestream.com` (the default, or that entry in `WEB_MEDIA_HOSTS`) to `https://customer-<code>.cloudflarestream.com` in the CSP. Unset: the wildcard stays. |
+| `WEB_REQUIRE_API_BASE`            | `true` makes the build fail if `VITE_API_BASE_URL` is empty.                                                                                                                                                           |
+| `VITE_ENABLE_DESIGN_PREVIEW`      | Exposes the internal design-system page. Keep off outside development.                                                                                                                                                 |
 
 ## Mobile build (`apps/mobile`) — PUBLIC
 
