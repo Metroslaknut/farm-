@@ -29,7 +29,6 @@ import { evaluateMeasurement } from '../growth-standards/evaluate';
 import { getBooleanSetting, getNumberSetting } from '../settings/settings.service';
 import { assertFarmActive, requireFarmPermission, type FarmAccess } from './farm-access';
 
-
 export function toFarmSummary(farm: FarmDoc, myRole: FarmRole | null): FarmSummary {
   return {
     id: String(farm._id),

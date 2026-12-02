@@ -22,7 +22,6 @@ import { activeGroup, canViewGroup, groupMember, requireGroupModerator } from '.
 import { authorsById, decodeCursor, encodeCursor, isDuplicateKey } from './shared';
 import { toPostDTOs } from './posts.service';
 
-
 async function audited(
   actor: Actor,
   action: string,

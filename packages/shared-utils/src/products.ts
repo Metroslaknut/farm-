@@ -59,9 +59,7 @@ export function findTerms(
     if (!term) continue;
     const latin = [...term].every((ch) => ch.charCodeAt(0) < 128);
     const hit = latin
-      ? new RegExp(`(?<![a-z0-9])${escapeRegex(term)}(?![a-z0-9])`).test(
-          haystack,
-        )
+      ? new RegExp(`(?<![a-z0-9])${escapeRegex(term)}(?![a-z0-9])`).test(haystack)
       : haystack.includes(term);
     if (hit) found.push(raw);
   }

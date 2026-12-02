@@ -126,9 +126,7 @@ const hasBlockedTerm = (text: string, terms: string[]): string | null => {
   const t = text.toLowerCase();
   for (const term of terms) {
     const latin = [...term].every((c) => c.charCodeAt(0) < 128);
-    const hit = latin
-      ? new RegExp(`(?<![a-z0-9])${escapeRegex(term)}`).test(t)
-      : t.includes(term);
+    const hit = latin ? new RegExp(`(?<![a-z0-9])${escapeRegex(term)}`).test(t) : t.includes(term);
     if (hit) return term;
   }
   return null;

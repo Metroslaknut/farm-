@@ -36,7 +36,6 @@ export interface AuditQuery {
   to?: string | undefined;
 }
 
-
 export async function listAuditLogs(query: AuditQuery): Promise<Page<AuditLogEntry>> {
   const filter: Record<string, unknown> = {};
   if (query.action) {

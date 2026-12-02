@@ -8,7 +8,6 @@ import { listAuditLogs } from '../../services/audit.service';
 import { roleKeysByUser, toPublicUser } from '../../services/user.service';
 import { toRegistrationSummaries } from '../registrations/registrations.service';
 
-
 function toAdminUser(user: UserDoc, roles: string[]): AdminUser {
   return {
     ...toPublicUser(user, roles),

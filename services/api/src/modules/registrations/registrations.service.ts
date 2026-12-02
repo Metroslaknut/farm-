@@ -16,7 +16,6 @@ import { recordAudit } from '../../services/audit.service';
 import { grantRoleInternal, revokeRoleInternal } from '../../services/role.service';
 import { getBooleanSetting } from '../settings/settings.service';
 
-
 type RegistrationDoc = HydratedDocument<RegistrationAttrs>;
 
 export async function toRegistrationSummaries(
