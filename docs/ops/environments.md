@@ -111,15 +111,50 @@ The worker also reads `NODE_ENV`, `DEPLOY_ENV`, `GIT_SHA`, `LOG_LEVEL`. It needs
 
 ## Mobile build (`apps/mobile`) — PUBLIC
 
-| Variable                   | Meaning                                                                                                         |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `EXPO_PUBLIC_API_BASE_URL` | API origin. **Required and `https://` for release builds** (the build fails otherwise).                         |
-| `EXPO_PUBLIC_WEB_BASE_URL` | Optional web origin. The mobile live button opens `<origin>/live/host` in the system browser.                   |
-| `FARMPLUS_LINK_HOST`       | Domain for https universal/app links (needs `apple-app-site-association` and `assetlinks.json` on that domain). |
-| `EAS_PROJECT_ID`           | Project id from `eas init` (an identifier, not a credential). Required for release builds.                      |
-| `EAS_BUILD_PROFILE`        | Set by EAS. `production` triggers the release-configuration checks.                                             |
+| Variable                   | Meaning                                                                                                                                                              |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `EXPO_PUBLIC_API_BASE_URL` | API origin. **Required and `https://` for release builds** (the build fails otherwise).                                                                              |
+| `EXPO_PUBLIC_WEB_BASE_URL` | Optional web origin. The mobile live button opens `<origin>/live/host` in the system browser.                                                                        |
+| `FARMPLUS_LINK_HOST`       | Domain for https universal/app links (needs `apple-app-site-association` and `assetlinks.json` on that domain). The app routes `https://` links from this host only. |
+| `EAS_PROJECT_ID`           | Project id from `eas init` (an identifier, not a credential). Required for release builds.                                                                           |
+| `EAS_BUILD_PROFILE`        | Set by EAS. `production` triggers the release-configuration checks.                                                                                                  |
 
 Set these in the EAS environment of each profile (`development`, `preview`, `production`), not in the repository. The Expo access token for CI is a secret of the `mobile-*` GitHub environments.
+
+### Mobile development: which API address each target uses
+
+Expo reads env files from `apps/mobile/` (not the repo root). Without `EXPO_PUBLIC_API_BASE_URL`, a development build picks the API
+address itself (`src/config/api-url.ts`):
+
+| Target           | API address used                                                  | Notes                                                                                                                                                                                                                                                                                                 |
+| ---------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Android emulator | `http://10.0.2.2:4000`                                            | Recognised from the build fingerprint. An explicit `localhost` value is rewritten to `10.0.2.2` here only.                                                                                                                                                                                            |
+| iOS simulator    | LAN address of the machine running Metro (`http://<LAN IP>:4000`) | JavaScript cannot tell the simulator from an iPhone without `expo-device`. Put `EXPO_PUBLIC_API_BASE_URL=http://localhost:4000` in `apps/mobile/.env.local` to avoid firewall/VPN/IP changes.                                                                                                         |
+| Real device      | LAN address of the machine running Metro (`http://<LAN IP>:4000`) | Phone and computer on the same network, API listening on all interfaces. An explicit `localhost` is kept as written (it works over USB with `adb reverse tcp:4000 tcp:4000`).                                                                                                                         |
+| Expo tunnel      | never the `*.exp.direct` host (it forwards Metro only)            | Emulator/simulator fall back to `10.0.2.2` / `localhost`. A real Android phone shows the configuration screen, and an iPhone (indistinguishable from the simulator) cannot reach `localhost`: on a real phone set `EXPO_PUBLIC_API_BASE_URL` to an address it can reach (an https tunnel to the API). |
+
+### Social sign-in (OAuth) in mobile development
+
+The app sends its return address as `returnTo`, and the API accepts it only if it is **exactly** one of `OAUTH_RETURN_URLS` (no
+wildcards or prefixes, so a sign-in can never be redirected to another site; do not loosen this rule).
+
+- A **development build** (`eas build --profile development`, or `npx expo run:ios` / `run:android`) returns to `farmplus://oauth-callback`,
+  which is already in the example list. This is the recommended way to test social sign-in.
+- **Expo Go** returns to `exp://<LAN IP>:8081/--/oauth-callback`, which is not in the list, so the API answers `400 RETURN_URL_NOT_ALLOWED`.
+  Either use a development build, or add that exact URL to your local `.env` (it changes whenever the LAN IP changes; never add it on
+  staging or production).
+- Without Google/Facebook credentials, `OAUTH_MOCK=true` signs in a made-up profile (refused in production). The return-address rule and
+  `API_PUBLIC_URL` still apply: the browser on the device must reach `<API_PUBLIC_URL>/api/v1/auth/oauth/<provider>/callback`.
+- Google accepts `http://localhost` redirect URIs but not private IP addresses, so a real device needs an https tunnel to the API for real
+  Google sign-in. Register `<API_PUBLIC_URL>/api/v1/auth/oauth/<provider>/callback` with the provider for every value you use.
+
+What to set in the repo-root `.env` (API) per target:
+
+| Target           | `API_PUBLIC_URL`                                                                                                                                   | `OAUTH_RETURN_URLS` (mobile entry)                                                                              |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| iOS simulator    | `http://localhost:4000`                                                                                                                            | `farmplus://oauth-callback` (development build), or the exact `exp://<LAN IP>:8081/--/oauth-callback` (Expo Go) |
+| Android emulator | `http://localhost:4000`, after `adb reverse tcp:4000 tcp:4000` (the emulator browser's `localhost` is the emulator itself)                         | same as above                                                                                                   |
+| Real device      | an `https://` tunnel to the API (for example Cloudflare Tunnel or ngrok); with `OAUTH_MOCK=true` the LAN address `http://<LAN IP>:4000` also works | same as above; also set `EXPO_PUBLIC_API_BASE_URL` to the same tunnel URL in `apps/mobile/.env.local`           |
 
 ## Anything that looks like a secret but is not in this list
 
