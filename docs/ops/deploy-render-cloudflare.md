@@ -34,7 +34,9 @@ Each environment (staging, production) has its own Render service, web Worker, A
 | secret   | `RENDER_DEPLOY_HOOK_URL` | The service's deploy hook (Render → service → Settings → Deploy Hook)                          |
 | secret   | `CLOUDFLARE_API_TOKEN`   | API token with **Account → Workers Scripts → Edit** only                                       |
 
-`DB_RELEASE_FROM_CI` stays unset. The database step runs on Render (see §4).
+`DB_RELEASE_FROM_CI` stays unset. The database step runs on Render (see §4). If you set it to `true` (only for a runner whose
+egress IP Atlas allows), also set the variable `EXPECTED_DB_NAME` to that environment's database name, like `FARMPLUS_DB_NAME` on
+Render: the workflow passes it to `--confirm-db`, so a migration secret that points at another database is refused.
 
 ## 2. MongoDB Atlas
 
@@ -126,10 +128,12 @@ folding Pages into Workers, and accounts in that migration can no longer create 
 
 Actions → **Release** → environment + tag. The workflow:
 
-1. builds and tests once;
-2. triggers Render with `ref=<commit>` and waits until `GET /health` reports that commit;
-3. deploys the web build to its Worker (`wrangler deploy --env <environment>`);
-4. runs `scripts/ops/verify-deployment.mjs`.
+1. checks the release gate: CI succeeded for the commit; production takes only a `vMAJOR.MINOR.PATCH` tag that already had a
+   successful staging release (deployment.md, "Release procedure");
+2. builds and tests once;
+3. triggers Render with `ref=<commit>` and waits until `GET /health` reports that commit;
+4. deploys the web build to its Worker (`wrangler deploy --env <environment>`);
+5. runs `scripts/ops/verify-deployment.mjs`.
 
 Release to staging first, then the same tag to production (deployment.md, "Release procedure"). Before a production release
 that contains a migration, take an Atlas on-demand snapshot.
