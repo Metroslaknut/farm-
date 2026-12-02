@@ -13,10 +13,10 @@ import {
   startConversationSchema,
 } from '@farmplus/validation';
 import type { AppContext } from '../../context';
-import { forbidden } from '../../lib/errors';
 import { parse, requireActor } from '../../lib/http';
 import { parseObjectId } from '../../lib/object-id';
 import { authenticate } from '../../middleware/authenticate';
+import { requirePermission } from '../../middleware/authorize';
 import { rateLimits } from '../../middleware/rate-limit';
 import {
   deleteNotification,
@@ -154,10 +154,8 @@ export function adminChatRouter(ctx: AppContext): Router {
   const router = Router();
   const limits = rateLimits(ctx.env);
   router.use(authenticate(ctx));
-  router.use((req, _res, next) => {
-    if (!requireActor(req).access.permissions.has('content.moderate')) throw forbidden();
-    next();
-  });
+  // requirePermission answers MFA_REQUIRED (not a bare 403) to a moderator whose session has not passed MFA.
+  router.use(requirePermission('content.moderate'));
   router.get('/reports', limits.chatRead, async (req, res) => {
     res.json(await listReports(parse(messageReportListQuerySchema, req.query)));
   });
