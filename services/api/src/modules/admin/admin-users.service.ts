@@ -1,5 +1,6 @@
 import type { Types } from 'mongoose';
 import type { AdminUser, AdminUserDetail, Page } from '@farmplus/shared-types';
+import { escapeRegex } from '@farmplus/shared-utils';
 import type { Actor } from '../../context';
 import { notFound } from '../../lib/errors';
 import { Registration, Role, Session, User, UserRole, type UserDoc } from '../../models';
@@ -7,7 +8,6 @@ import { listAuditLogs } from '../../services/audit.service';
 import { roleKeysByUser, toPublicUser } from '../../services/user.service';
 import { toRegistrationSummaries } from '../registrations/registrations.service';
 
-const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 function toAdminUser(user: UserDoc, roles: string[]): AdminUser {
   return {

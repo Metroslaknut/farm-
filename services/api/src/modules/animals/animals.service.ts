@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { Types } from 'mongoose';
 import type { AnimalDetail, AnimalMedia, AnimalSummary, Page } from '@farmplus/shared-types';
 import type { AnimalListQuery, CreateAnimalInput, UpdateAnimalInput } from '@farmplus/validation';
+import { escapeRegex } from '@farmplus/shared-utils';
 import type { Actor } from '../../context';
 import { HttpError, conflict, notFound } from '../../lib/errors';
 import {
@@ -29,7 +30,6 @@ import {
 
 const MAX_MEDIA = 20;
 const MAX_ANCESTOR_DEPTH = 25;
-const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const invalid = (path: string, message: string) =>
   new HttpError(400, 'VALIDATION_ERROR', 'Request validation failed', [{ path, message }]);

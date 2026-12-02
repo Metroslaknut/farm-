@@ -1,3 +1,4 @@
+import { escapeRegex } from '@farmplus/shared-utils';
 import type { KnowledgeChunk } from './build-index';
 import index from './help-index.json';
 
@@ -99,7 +100,7 @@ const B = 0.75;
 
 const routeMatches = (pattern: string, route: string) =>
   new RegExp(
-    `^${pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/:[^/]+/g, '[^/]+')}$`,
+    `^${escapeRegex(pattern).replace(/:[^/]+/g, '[^/]+')}$`,
   ).test(route);
 
 export interface Hit {

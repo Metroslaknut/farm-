@@ -8,6 +8,7 @@ import type {
   PostMedia,
 } from '@farmplus/shared-types';
 import type { CreatePostInput, UpdatePostInput } from '@farmplus/validation';
+import { escapeRegex } from '@farmplus/shared-utils';
 import type { Actor } from '../../context';
 import { HttpError, conflict, notFound } from '../../lib/errors';
 import {
@@ -58,7 +59,6 @@ const SEARCH_MAX_TIME_MS = 2000;
 const MAX_EDIT_HISTORY = 10;
 const HASHTAG_PATTERN = /#([\p{L}\p{N}_]{1,60})/gu;
 
-const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const usesEngagementSort = (sort: FeedSort) => sort !== 'recent';
 
 /** Runs a feed query; with a search term the scan is capped by time and a timeout is a clean, retryable error. */

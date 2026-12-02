@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { AiNarrative } from '@farmplus/shared-types';
-import { parseTerms } from '@farmplus/shared-utils';
+import { parseTerms, escapeRegex } from '@farmplus/shared-utils';
 import type { EngineResult } from './engine';
 
 /**
@@ -127,7 +127,7 @@ const hasBlockedTerm = (text: string, terms: string[]): string | null => {
   for (const term of terms) {
     const latin = [...term].every((c) => c.charCodeAt(0) < 128);
     const hit = latin
-      ? new RegExp(`(?<![a-z0-9])${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(t)
+      ? new RegExp(`(?<![a-z0-9])${escapeRegex(term)}`).test(t)
       : t.includes(term);
     if (hit) return term;
   }

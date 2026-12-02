@@ -9,6 +9,7 @@ import type {
   Page,
 } from '@farmplus/shared-types';
 import { thaiDayStart, type CreateFarmInput, type UpdateFarmInput } from '@farmplus/validation';
+import { escapeRegex } from '@farmplus/shared-utils';
 import type { Actor } from '../../context';
 import { HttpError, conflict, forbidden } from '../../lib/errors';
 import {
@@ -28,7 +29,6 @@ import { evaluateMeasurement } from '../growth-standards/evaluate';
 import { getBooleanSetting, getNumberSetting } from '../settings/settings.service';
 import { assertFarmActive, requireFarmPermission, type FarmAccess } from './farm-access';
 
-const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export function toFarmSummary(farm: FarmDoc, myRole: FarmRole | null): FarmSummary {
   return {

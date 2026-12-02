@@ -1,4 +1,5 @@
 import type { HydratedDocument, Types } from 'mongoose';
+import { escapeRegex } from '@farmplus/shared-utils';
 import { notify } from '../notifications/service';
 import type {
   IdentityVerificationStatus,
@@ -15,7 +16,6 @@ import { recordAudit } from '../../services/audit.service';
 import { grantRoleInternal, revokeRoleInternal } from '../../services/role.service';
 import { getBooleanSetting } from '../settings/settings.service';
 
-const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 type RegistrationDoc = HydratedDocument<RegistrationAttrs>;
 

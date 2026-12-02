@@ -36,6 +36,7 @@ export function formatAge(
   return years > 0 ? (rest > 0 ? `${years} y ${rest} m` : `${years} y`) : `${rest} m`;
 }
 
+export * from './regex';
 export * from './video';
 export * from './commission';
 export * from './products';

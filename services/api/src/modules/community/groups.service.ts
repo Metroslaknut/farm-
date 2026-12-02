@@ -13,6 +13,7 @@ import type {
   GroupMemberQuery,
   UpdateGroupInput,
 } from '@farmplus/validation';
+import { escapeRegex } from '@farmplus/shared-utils';
 import type { Actor } from '../../context';
 import { conflict, forbidden, notFound } from '../../lib/errors';
 import { Group, GroupMember, Post } from '../../models';
@@ -21,7 +22,6 @@ import { activeGroup, canViewGroup, groupMember, requireGroupModerator } from '.
 import { authorsById, decodeCursor, encodeCursor, isDuplicateKey } from './shared';
 import { toPostDTOs } from './posts.service';
 
-const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 async function audited(
   actor: Actor,
