@@ -249,6 +249,8 @@ const HOT: [string, () => Promise<unknown>][] = [
  * The community feeds, as `listFeed` / `listPublicFeed` build them (modules/community/posts.service.ts). They must be
  * served by an index in sort order: no COLLSCAN and no in-memory SORT, which reads every matching post per request.
  */
+/** The services build feed filters as loose `$and` lists, so the test does too. */
+const feedQuery = (filter: Record<string, unknown>) => Post.find(filter);
 const days = (n: number) => new Date(Date.now() - n * 86_400_000);
 const publicFeed = {
   status: 'published',
@@ -278,7 +280,7 @@ const FEEDS: [string, () => Promise<unknown>][] = [
   [
     'public feed: recent',
     () =>
-      Post.find({ $and: [publicFeed] })
+      feedQuery({ $and: [publicFeed] })
         .sort(byNewest)
         .limit(11)
         .explain('queryPlanner'),
@@ -286,7 +288,7 @@ const FEEDS: [string, () => Promise<unknown>][] = [
   [
     'public feed: recent, next page',
     () =>
-      Post.find({
+      feedQuery({
         $and: [
           publicFeed,
           {
@@ -301,7 +303,7 @@ const FEEDS: [string, () => Promise<unknown>][] = [
   [
     'public feed: trending',
     () =>
-      Post.find({ $and: [publicFeed, { createdAt: { $gte: days(7) } }] })
+      feedQuery({ $and: [publicFeed, { createdAt: { $gte: days(7) } }] })
         .sort(byEngagement)
         .limit(11)
         .explain('queryPlanner'),
@@ -309,7 +311,7 @@ const FEEDS: [string, () => Promise<unknown>][] = [
   [
     'public feed: trending, next page',
     () =>
-      Post.find({ $and: [publicFeed, { createdAt: { $gte: days(7) } }, engagementCursor] })
+      feedQuery({ $and: [publicFeed, { createdAt: { $gte: days(7) } }, engagementCursor] })
         .sort(byEngagement)
         .limit(11)
         .explain('queryPlanner'),
@@ -317,7 +319,7 @@ const FEEDS: [string, () => Promise<unknown>][] = [
   [
     'public feed: recommended for a member',
     () =>
-      Post.find({
+      feedQuery({
         $and: [publicFeed, { authorId: { $nin: [id(), id()] } }, { createdAt: { $gte: days(30) } }],
       })
         .sort(byEngagement)
@@ -327,7 +329,7 @@ const FEEDS: [string, () => Promise<unknown>][] = [
   [
     'public feed: search',
     () =>
-      Post.find({ $and: [publicFeed, { body: { $regex: 'rice', $options: 'i' } }] })
+      feedQuery({ $and: [publicFeed, { body: { $regex: 'rice', $options: 'i' } }] })
         .sort(byNewest)
         .limit(11)
         .explain('queryPlanner'),
@@ -335,7 +337,7 @@ const FEEDS: [string, () => Promise<unknown>][] = [
   [
     'member feed: recent',
     () =>
-      Post.find({ $and: memberFeed(id()) })
+      feedQuery({ $and: memberFeed(id()) })
         .sort(byNewest)
         .limit(11)
         .explain('queryPlanner'),
@@ -343,7 +345,7 @@ const FEEDS: [string, () => Promise<unknown>][] = [
   [
     'member feed: trending',
     () =>
-      Post.find({ $and: [...memberFeed(id()), { createdAt: { $gte: days(7) } }] })
+      feedQuery({ $and: [...memberFeed(id()), { createdAt: { $gte: days(7) } }] })
         .sort(byEngagement)
         .limit(11)
         .explain('queryPlanner'),
@@ -351,7 +353,7 @@ const FEEDS: [string, () => Promise<unknown>][] = [
   [
     'member feed: trending, next page',
     () =>
-      Post.find({ $and: [...memberFeed(id()), { createdAt: { $gte: days(7) } }, engagementCursor] })
+      feedQuery({ $and: [...memberFeed(id()), { createdAt: { $gte: days(7) } }, engagementCursor] })
         .sort(byEngagement)
         .limit(11)
         .explain('queryPlanner'),
@@ -359,7 +361,7 @@ const FEEDS: [string, () => Promise<unknown>][] = [
   [
     'member feed: recommended',
     () =>
-      Post.find({
+      feedQuery({
         $and: [
           { groupId: null },
           { status: 'published' },
@@ -375,7 +377,7 @@ const FEEDS: [string, () => Promise<unknown>][] = [
   [
     'member feed: hidden posts excluded',
     () =>
-      Post.find({ $and: [...memberFeed(id()), { _id: { $nin: [id(), id()] } }] })
+      feedQuery({ $and: [...memberFeed(id()), { _id: { $nin: [id(), id()] } }] })
         .sort(byNewest)
         .limit(11)
         .explain('queryPlanner'),
