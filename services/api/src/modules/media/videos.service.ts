@@ -28,6 +28,7 @@ import {
 } from '../community/shared';
 import { loadVisiblePost } from '../community/posts.service';
 import { ProviderError, type ProviderAsset, type VideoProvider } from './provider';
+import { cachedAssetPlayback } from './playback-cache';
 import { loadVisibleVideo } from './video-access';
 
 export const PLAYBACK_TTL_SECONDS = 3600;
@@ -490,8 +491,9 @@ export async function videoPlayback(
   if (video.status !== 'published' && String(video.ownerId) !== actor.userId)
     throw notFound('Video not found');
   try {
-    const p = await deps.video.signedPlayback(
-      { kind: 'asset', providerId: video.providerAssetId },
+    const p = await cachedAssetPlayback(
+      deps.video,
+      video.providerAssetId,
       PLAYBACK_TTL_SECONDS,
     );
     return { url: p.url, thumbnailUrl: p.thumbnailUrl, expiresAt: p.expiresAt.toISOString() };
@@ -532,8 +534,9 @@ export async function publicVideoPlayback(
   )
     throw notFound('Video not found');
   try {
-    const playback = await deps.video.signedPlayback(
-      { kind: 'asset', providerId: video.providerAssetId },
+    const playback = await cachedAssetPlayback(
+      deps.video,
+      video.providerAssetId,
       PLAYBACK_TTL_SECONDS,
     );
     return {

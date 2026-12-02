@@ -17,6 +17,7 @@ import { notify } from '../notifications/service';
 import { assertMediaUrlAllowed, type MediaPolicy } from '../animals/animals.service';
 import type { PhotoStorage } from '../animals/photo-storage';
 import { ProviderError, type VideoProvider } from '../media/provider';
+import { cachedAssetPlayback } from '../media/playback-cache';
 import { loadVisiblePost } from './posts.service';
 import { authorOf, authorsById, isDuplicateKey, invalid } from './shared';
 import { claimCommunityStoryPhotos, releaseCommunityStoryPhotos } from './photos.service';
@@ -102,8 +103,9 @@ async function toStoryDTOs(
             const media = videosById.get(String(item.mediaId));
             if (!media?.providerAssetId) throw notFound('Story not found');
             try {
-              const playback = await video.signedPlayback(
-                { kind: 'asset', providerId: media.providerAssetId },
+              const playback = await cachedAssetPlayback(
+                video,
+                media.providerAssetId,
                 PLAYBACK_TTL_SECONDS,
               );
               url = playback.url;

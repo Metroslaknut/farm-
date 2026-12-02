@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { Types } from 'mongoose';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Media, Notification, Story } from '../src/models';
 import { createUser, startHarness, type Session, type TestHarness } from './helpers';
 
@@ -100,6 +100,44 @@ describe('stories', () => {
     const remaining = await request(h.app).get(`${API}/stories/public`);
     expect(remaining.body.items.map((item: { id: string }) => item.id)).not.toContain(story.id);
     expect((await request(h.app).get(`${API}/stories/${story.id}`).set(bob.auth)).status).toBe(404);
+  });
+
+  it('signs each story video once and re-uses the URL across feed requests', async () => {
+    const mediaId = new Types.ObjectId();
+    await Media.create({
+      _id: mediaId,
+      ownerId: alice.id,
+      title: 'Story video',
+      status: 'published',
+      processing: { state: 'ready', updatedAt: new Date() },
+      provider: 'mock',
+      providerAssetId: `cached-story-${mediaId}`,
+      declared: { filename: 'story.mp4', mimeType: 'video/mp4', sizeBytes: 1024 },
+      uploadExpiresAt: new Date(Date.now() + 60_000),
+    });
+    const story = await Story.create({
+      authorId: alice.id,
+      items: [
+        { kind: 'video', mediaId, durationSeconds: 5 },
+        { kind: 'video', mediaId, durationSeconds: 5 },
+      ],
+      visibility: 'public',
+      expiresAt: new Date(Date.now() + 60 * 60_000),
+    });
+    const sign = vi.spyOn(h.video, 'signedPlayback');
+    try {
+      const urls = new Set<string>();
+      for (const path of ['/stories/public', '/stories', '/stories/public']) {
+        const feed = await request(h.app).get(`${API}${path}`).set(bob.auth);
+        expect(feed.status).toBe(200);
+        const mine = feed.body.items.find((item: { id: string }) => item.id === String(story._id));
+        for (const item of mine.items as { url: string }[]) urls.add(item.url);
+      }
+      expect(urls.size).toBe(1);
+      expect(sign).toHaveBeenCalledTimes(1);
+    } finally {
+      sign.mockRestore();
+    }
   });
 
   it('omits stories whose video is missing or unavailable without failing either feed', async () => {
