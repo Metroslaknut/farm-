@@ -115,7 +115,7 @@ export default function CommissionsPage() {
                   <td>
                     {r.name} <small>v{r.version}</small>
                   </td>
-                  <td>{(r.feeBps / 100).toFixed(2)}%</td>
+                  <td>{i18n.percentOfBps(r.feeBps)}%</td>
                   <td>{range(i18n, r.minFeeMinor, r.maxFeeMinor)}</td>
                   <td>{range(i18n, r.priceMinMinor, r.priceMaxMinor)}</td>
                   <td>{r.categories.length ? r.categories.join(', ') : t('common.all')}</td>
@@ -335,7 +335,7 @@ function RuleForm({
 }
 
 function Preview() {
-  const { t } = useAdminI18n();
+  const { t, percentOfBps } = useAdminI18n();
   const [price, setPrice] = useState('40000');
   const [category, setCategory] = useState('buffalo');
   const [fee, setFee] = useState<FeeSnapshot>();
@@ -382,7 +382,7 @@ function Preview() {
         <p role="status">
           {rich(
             t('commissions.previewResult', {
-              bps: (fee.feeBps / 100).toFixed(2),
+              bps: percentOfBps(fee.feeBps),
               raw: formatBaht(fee.rawFeeMinor),
               clamp:
                 fee.clamp === 'base'
