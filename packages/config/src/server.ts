@@ -212,6 +212,8 @@ const apiEnvObject = baseServerEnvSchema.extend({
   JWT_ACCESS_SECRET: z.string().min(32, 'must be at least 32 characters'),
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(30),
+  /** Absolute session lifetime from sign-in: refreshing never extends a session past it. */
+  SESSION_MAX_AGE_DAYS: z.coerce.number().int().min(1).max(365).default(90),
   MFA_ENCRYPTION_KEY: aes256Key,
   MFA_ISSUER: z.string().min(1).default('FARM+'),
   /** Hosts animal photos/documents may be linked from (comma-separated). Required in production for media links. */

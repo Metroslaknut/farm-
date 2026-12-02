@@ -6,7 +6,10 @@
   checks the session row (not revoked/expired) and that the user is `active`, then resolves roles →
   permissions from the database. Nothing is cached, so logout, suspension and role changes apply immediately.
 - **Refresh token**: 48 random bytes, stored only as SHA-256. Single-use rotation; presenting a used token
-  revokes the whole session (theft detection). Sliding expiry (30 days default).
+  revokes the whole session (theft detection). Sliding expiry (`REFRESH_TOKEN_TTL_DAYS`, 30 days default), capped
+  by an **absolute lifetime** from sign-in (`SESSION_MAX_AGE_DAYS`, 90 days default, stored as `absoluteExpiresAt`):
+  refreshing never extends a session past it, and after it the next refresh is refused and the session ends
+  (`max_age`). Sessions created before the field existed count it from `createdAt`.
 - Passwords: scrypt (N=2^15, r=8, p=1, per-user salt, parameters stored in the hash). Min 10 / max 128 chars.
 - Responses go through `toPublicUser`; password hashes, token hashes and MFA secrets are never serialised.
 
@@ -85,7 +88,11 @@ sign-in page. A new tab without a session now asks the other FARM+ tabs of the s
 `BroadcastChannel` (`apps/web/src/auth/tabHandoff.ts`): one signed-in tab offers, the new tab takes that offer, and
 the signed-in tab calls `POST /auth/session/handoff`, which creates a **separate session** for the same person with the
 same second-factor state (refresh tokens are single-use, so a tab never passes on its own). The new session is listed
-and revocable under `/auth/sessions` and audited (`auth.session_handoff`). Signing out one tab ends only its session.
+and revocable under `/auth/sessions` and audited (`auth.session_handoff`). Signing out a handed-off tab ends only its
+session. The new session records the signed-in session it came from (`parentSessionId`, always the root: a hand-off of
+a hand-off belongs to the same root) and inherits that session's absolute end, so a hand-off can never outlive it.
+Signing out of the root session, or revoking it under `/auth/sessions`, also ends its hand-offs (`parent_<reason>`).
+At most 5 hand-offs per session are active; a new one ends the least recently used beyond that (`handoff_limit`).
 No token is written to `localStorage` or cookies; a `farmplus.signedInTab` hint (no secret) only lets a guest's first
 page skip waiting (400 ms) for an answer that will not come. Anything that could read `sessionStorage` (same-origin
 script) could already use the session, so the channel adds no new exposure.
