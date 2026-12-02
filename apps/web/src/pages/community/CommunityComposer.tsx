@@ -362,7 +362,7 @@ export function CommunityComposer({
             {t('composer.placeholder')}
           </button>
         </div>
-        <div className="community-composer-launcher__actions">
+        <div className="community-composer-launcher__actions" data-tour="community-add-media">
           <button
             type="button"
             onClick={() => {
