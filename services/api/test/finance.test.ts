@@ -36,6 +36,7 @@ import {
   type Session,
   type Staff,
   type TestHarness,
+  PASSWORD,
 } from './helpers';
 import { API } from './orders-helpers';
 
@@ -1241,7 +1242,12 @@ function h_staff(kind: 'mod'): Session {
 const mods: Record<string, Staff> = {};
 
 // ---------------------------------------------------------------------------
-const ACCOUNT = { bankCode: 'KBANK', accountNumber: '1234567890', accountName: 'Somchai Jaidee' };
+const ACCOUNT = {
+  bankCode: 'KBANK',
+  accountNumber: '1234567890',
+  accountName: 'Somchai Jaidee',
+  currentPassword: PASSWORD,
+};
 const enablePayouts = (min = 10_000) =>
   Promise.all([
     Setting.updateOne(
@@ -1260,7 +1266,7 @@ const wd = (s: Session, amountMinor: number, k: string | null = key('wd')) =>
     .post(`${API}/wallet/withdrawals`)
     .set(s.auth)
     .set(k === null ? {} : { 'idempotency-key': k })
-    .send({ amountMinor });
+    .send({ amountMinor, currentPassword: PASSWORD });
 
 /** A seller whose sale (฿40,000, no fee) has completed: ฿40,000 available. */
 async function fundedSeller(seller?: Session) {
@@ -1308,6 +1314,54 @@ describe('payout account', () => {
       401,
     );
     expect((await request(h.app).get(`${API}/wallet`)).status).toBe(401);
+  });
+});
+
+describe('password step-up for money', () => {
+  it('changing the payout account needs the current password, which is never stored', async () => {
+    const a = await w.sellerUser();
+    const noPassword: Partial<typeof ACCOUNT> = { ...ACCOUNT };
+    delete noPassword.currentPassword;
+    const missing = await w.call('put', a, '/wallet/payout-account', noPassword);
+    expect(missing.status).toBe(403);
+    expect(missing.body.error.code).toBe('RECENT_SIGN_IN_REQUIRED');
+    const wrong = await w.call('put', a, '/wallet/payout-account', {
+      ...ACCOUNT,
+      currentPassword: 'not my password',
+    });
+    expect(wrong.status).toBe(403);
+    expect(wrong.body.error.code).toBe('INVALID_CREDENTIALS');
+    expect(await AuditLog.countDocuments({ action: 'auth.step_up_failed', actorId: a.id })).toBe(1);
+    expect(
+      (await Wallet.findOne({ kind: 'seller', ownerId: a.id }))?.payoutAccountLast4,
+    ).toBeFalsy();
+
+    expect((await w.call('put', a, '/wallet/payout-account', ACCOUNT)).status).toBe(200);
+    const stored = JSON.stringify(await Wallet.findOne({ kind: 'seller', ownerId: a.id }).lean());
+    expect(stored).not.toContain(PASSWORD);
+    expect(JSON.stringify(await FinancialAuditLog.find().lean())).not.toContain(PASSWORD);
+  });
+
+  it('a withdrawal needs the current password; without it nothing is held', async () => {
+    await enablePayouts(10_000);
+    const { seller } = await fundedSeller();
+    await w.call('put', seller, '/wallet/payout-account', ACCOUNT);
+    const post = (body: object) =>
+      request(h.app)
+        .post(`${API}/wallet/withdrawals`)
+        .set(seller.auth)
+        .set('idempotency-key', key('wd'))
+        .send(body);
+    const missing = await post({ amountMinor: 100_000 });
+    expect(missing.status).toBe(403);
+    expect(missing.body.error.code).toBe('RECENT_SIGN_IN_REQUIRED');
+    const wrong = await post({ amountMinor: 100_000, currentPassword: 'guessing 12345' });
+    expect(wrong.status).toBe(403);
+    expect(wrong.body.error.code).toBe('INVALID_CREDENTIALS');
+    expect(await Withdrawal.countDocuments({ sellerId: seller.id })).toBe(0);
+    expect((await sellerBalance(seller)).availableMinor).toBe(4_000_000);
+    expect((await post({ amountMinor: 100_000, currentPassword: PASSWORD })).status).toBe(201);
+    expect((await sellerBalance(seller)).availableMinor).toBe(3_900_000);
   });
 });
 
@@ -1498,6 +1552,7 @@ describe('withdrawals', () => {
       bankCode: 'SCB',
       accountNumber: '9999999999',
       accountName: 'Someone Else',
+      currentPassword: PASSWORD,
     });
     const seen: unknown[] = [];
     const original = h.payments!.createPayout.bind(h.payments!);

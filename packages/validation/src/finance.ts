@@ -87,6 +87,11 @@ export const reconcileSchema = z
   .strict();
 
 // ---- payout account & withdrawals
+/**
+ * Password step-up (docs/architecture/auth.md): changing the payout account or withdrawing needs the current password.
+ * Optional here so that a request without it is answered with `RECENT_SIGN_IN_REQUIRED` rather than a field error.
+ */
+const currentPassword = z.string().min(1).max(128).optional();
 export const payoutAccountSchema = z
   .object({
     bankCode: z
@@ -98,10 +103,11 @@ export const payoutAccountSchema = z
       .trim()
       .regex(/^\d{8,20}$/, 'Account number must be 8–20 digits'),
     accountName: text(100).min(2, 'Enter the account holder name'),
+    currentPassword,
   })
   .strict();
 export const createWithdrawalSchema = z
-  .object({ amountMinor: z.number().int().positive().max(1_000_000_000_000) })
+  .object({ amountMinor: z.number().int().positive().max(1_000_000_000_000), currentPassword })
   .strict();
 
 // ---- list queries

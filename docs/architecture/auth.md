@@ -103,6 +103,16 @@ script) could already use the session, so the channel adds no new exposure.
 refresh-token reuse, tab hand-off, role assign/revoke, role-permission changes (with diff), status changes (with reason),
 admin profile edits and super-admin bootstrap.
 
+## Password step-up for money
+
+Changing the payout account (`PUT /wallet/payout-account`) and requesting a withdrawal (`POST /wallet/withdrawals`)
+need the **current password** in the request body (`currentPassword`), checked like `/auth/password/change`
+(`services/step-up.service.ts`). Without it the API answers `403 RECENT_SIGN_IN_REQUIRED`; a wrong password is
+`403 INVALID_CREDENTIALS` and is audited (`auth.step_up_failed`). 403, not 401, so clients do not treat it as an expired
+token and refresh/retry. The password is dropped before anything is stored. Accounts created through Google/Facebook
+have no password of their own and set one with "forgot password" first. The web wallet page asks for it on both forms
+and clears it after every attempt.
+
 ## Bootstrapping the first super admin
 
 There is deliberately no API for it. With the API env configured:

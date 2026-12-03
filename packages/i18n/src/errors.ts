@@ -12,7 +12,6 @@ export const apiErrors = defineMessages({
   th: {
     UNKNOWN: 'เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง',
     NETWORK: 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่',
-    TIMEOUT: 'เซิร์ฟเวอร์ตอบกลับช้าเกินไป กรุณาลองใหม่อีกครั้ง',
     OFFLINE: 'ยังไม่ได้เชื่อมต่อ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่',
     TIMEOUT: 'การเชื่อมต่อใช้เวลานานเกินไป กรุณาลองใหม่อีกครั้ง',
 
@@ -45,6 +44,7 @@ export const apiErrors = defineMessages({
     INVALID_REFRESH_TOKEN: 'เซสชันหมดอายุแล้ว กรุณาเข้าสู่ระบบใหม่',
     SESSION_REVOKED: 'เซสชันนี้ใช้ไม่ได้แล้ว กรุณาเข้าสู่ระบบใหม่',
     INVALID_CREDENTIALS: 'ข้อมูลเข้าสู่ระบบหรือรหัสผ่านไม่ถูกต้อง',
+    RECENT_SIGN_IN_REQUIRED: 'กรุณากรอกรหัสผ่านปัจจุบันเพื่อยืนยันรายการนี้',
     INVALID_RESET_TOKEN: 'ลิงก์ตั้งรหัสผ่านใหม่ไม่ถูกต้องหรือหมดอายุแล้ว',
     INVALID_VERIFICATION: 'รหัสหรือลิงก์ยืนยันไม่ถูกต้องหรือหมดอายุแล้ว',
     INVALID_TICKET: 'การเข้าสู่ระบบนี้หมดอายุแล้ว กรุณาลองใหม่อีกครั้ง',
@@ -244,7 +244,6 @@ export const apiErrors = defineMessages({
   en: {
     UNKNOWN: 'Something went wrong. Please try again.',
     NETWORK: 'Could not reach the server. Check your connection and try again.',
-    TIMEOUT: 'The server took too long to answer. Please try again.',
     OFFLINE: 'You are not connected. Check your connection and try again.',
     TIMEOUT: 'The connection took too long. Please try again.',
 
@@ -277,6 +276,7 @@ export const apiErrors = defineMessages({
     INVALID_REFRESH_TOKEN: 'Your session has expired. Please sign in again.',
     SESSION_REVOKED: 'This session is no longer valid. Please sign in again.',
     INVALID_CREDENTIALS: 'The sign-in details or password are incorrect.',
+    RECENT_SIGN_IN_REQUIRED: 'Enter your current password to confirm this.',
     INVALID_RESET_TOKEN: 'This password reset link is invalid or has expired.',
     INVALID_VERIFICATION: 'This verification code or link is invalid or has expired.',
     INVALID_TICKET: 'This sign-in has expired. Please try again.',

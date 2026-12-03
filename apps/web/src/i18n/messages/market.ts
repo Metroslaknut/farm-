@@ -495,6 +495,9 @@ export default defineMessages({
     'payout.accountName': 'ชื่อบัญชี',
     'payout.hint': 'จัดเก็บแบบเข้ารหัส และจะแสดงเพียง 4 หลักสุดท้ายเท่านั้น',
     'payout.save': 'บันทึกบัญชีรับเงิน',
+    'stepUp.password': 'รหัสผ่านปัจจุบัน',
+    'stepUp.hint': 'เพื่อความปลอดภัยของเงินของคุณ กรุณากรอกรหัสผ่านอีกครั้ง',
+    'stepUp.required': 'กรอกรหัสผ่านปัจจุบันเพื่อยืนยัน',
     'withdraw.closed':
       'ยังไม่เปิดให้ถอนเงิน รายได้ของคุณถูกบันทึกไว้อย่างปลอดภัย และจะถอนได้เมื่อเปิดระบบการจ่ายเงิน',
     'withdraw.noAccount': 'เพิ่มบัญชีรับเงินก่อนถอนเงิน',
@@ -1006,6 +1009,9 @@ export default defineMessages({
     'payout.accountName': 'Account holder name',
     'payout.hint': 'Stored encrypted. Only the last 4 digits are ever shown again.',
     'payout.save': 'Save payout account',
+    'stepUp.password': 'Current password',
+    'stepUp.hint': 'To keep your money safe, enter your password again.',
+    'stepUp.required': 'Enter your current password to confirm',
     'withdraw.closed':
       'Withdrawals are not open yet. Your earnings are recorded safely and will be withdrawable once payouts are enabled.',
     'withdraw.noAccount': 'Add a payout account to withdraw.',
