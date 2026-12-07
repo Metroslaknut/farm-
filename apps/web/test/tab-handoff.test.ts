@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { answerOtherTabs, isHandoffMessage, rateLimit } from '../src/auth/tabHandoff';
+import {
+  announceSignOut,
+  answerOtherTabs,
+  isHandoffMessage,
+  onSignOutElsewhere,
+  rateLimit,
+} from '../src/auth/tabHandoff';
 
 /** Code review 2026-11-30 L-15: messages on the tab hand-off channel are checked, and handing out sessions is limited. */
 const tokens = { tokenType: 'Bearer', accessToken: 'a', refreshToken: 'r', expiresIn: 900 };
@@ -72,5 +78,26 @@ describe('answerOtherTabs', () => {
     expect(received.filter((m) => m['type'] === 'none')).toEqual([
       { type: 'none', to: 'new-tab-4' },
     ]);
+  });
+});
+
+describe('signing out in every tab (L-14)', () => {
+  it('a sign-out in one tab reaches the others; other messages on that channel are ignored', async () => {
+    const onSignOut = vi.fn();
+    const stop = onSignOutElsewhere(onSignOut);
+    const forged = new BroadcastChannel('farmplus.auth.signout');
+    try {
+      forged.postMessage({ type: 'something-else' });
+      forged.postMessage(null);
+      announceSignOut();
+      await vi.waitFor(() => expect(onSignOut).toHaveBeenCalledTimes(1));
+      stop();
+      announceSignOut();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(onSignOut).toHaveBeenCalledTimes(1);
+    } finally {
+      stop();
+      forged.close();
+    }
   });
 });

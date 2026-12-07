@@ -167,3 +167,31 @@ export function answerOtherTabs(createSession: () => Promise<AuthTokens>): () =>
   };
   return () => bc.close();
 }
+
+/**
+ * Signing out in one tab signs out every tab of this browser (code review L-14). Each tab holds its own session (see
+ * above), so the message carries nothing: every signed-in tab ends its own session with the API and clears itself. A
+ * separate channel keeps the hand-off handshake strict. Same-origin pages only; the worst a forged message can do is
+ * sign the person out.
+ */
+const SIGN_OUT_CHANNEL = 'farmplus.auth.signout';
+
+export function announceSignOut(): void {
+  const bc =
+    typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(SIGN_OUT_CHANNEL);
+  if (!bc) return;
+  bc.postMessage({ type: 'signed-out' });
+  bc.close();
+}
+
+/** Calls `onSignOut` when another tab of this browser signs out. Returns a function that stops listening. */
+export function onSignOutElsewhere(onSignOut: () => void): () => void {
+  const bc =
+    typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(SIGN_OUT_CHANNEL);
+  if (!bc) return () => undefined;
+  bc.onmessage = (event: MessageEvent<unknown>) => {
+    const m = event.data as { type?: unknown } | null;
+    if (typeof m === 'object' && m !== null && m.type === 'signed-out') onSignOut();
+  };
+  return () => bc.close();
+}

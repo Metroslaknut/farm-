@@ -83,7 +83,9 @@ sign-in page. A new tab without a session now asks the other FARM+ tabs of the s
 `BroadcastChannel` (`apps/web/src/auth/tabHandoff.ts`): one signed-in tab offers, the new tab takes that offer, and
 the signed-in tab calls `POST /auth/session/handoff`, which creates a **separate session** for the same person with the
 same second-factor state (refresh tokens are single-use, so a tab never passes on its own). The new session is listed
-and revocable under `/auth/sessions` and audited (`auth.session_handoff`). Signing out one tab ends only its session.
+and revocable under `/auth/sessions` and audited (`auth.session_handoff`). Signing out in one tab signs out every
+FARM+ tab of the browser: it announces it on a separate channel (`farmplus.auth.signout`) and each signed-in tab ends
+its own session with the API.
 No token is written to `localStorage` or cookies; a `farmplus.signedInTab` hint (no secret) only lets a guest's first
 page skip waiting (400 ms) for an answer that will not come. Anything that could read `sessionStorage` (same-origin
 script) could already use the session, so the channel adds no new exposure.
