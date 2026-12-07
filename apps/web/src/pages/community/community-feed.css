@@ -1,5 +1,6 @@
-/* Community feed: Facebook-like. Phones: full width, cards edge to edge on a grey page, 8px apart.
-   768–1023px: menu + feed. 1024px and up: menu · feed (about 680px) · live now and people to follow. */
+/* Community feed: Facebook-like, as wide as the home page (the site container).
+   Phones: full width, cards edge to edge on a grey page, 8px apart. 768–1199px: side column + feed.
+   1200px and up: side column · feed (about 680px) · live now and people to follow, spread over the width. */
 .community-feed {
   display: grid;
   gap: var(--ds-space-5);
@@ -200,6 +201,16 @@
   align-self: start;
   gap: var(--ds-space-1);
 }
+.community-feed__search {
+  display: grid;
+  gap: var(--ds-space-2);
+  margin-bottom: var(--ds-space-3);
+}
+.community-feed__menu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-1);
+}
 .community-feed__left a {
   display: flex;
   min-height: 44px;
@@ -266,17 +277,18 @@
 
 @media (min-width: 768px) {
   .community-feed {
-    grid-template-columns: 11rem minmax(0, 42.5rem);
+    grid-template-columns: minmax(11rem, 16rem) minmax(0, 42.5rem);
     gap: var(--ds-space-4);
   }
   .community-feed__left {
     display: flex;
   }
 }
-@media (min-width: 1024px) {
+@media (min-width: 1200px) {
   .community-feed {
-    /* Fits the 72rem container: 11 + 42.5 (about 680px) + 13.5rem and two gaps. */
-    grid-template-columns: 11rem minmax(0, 42.5rem) 13.5rem;
+    /* The side columns grow with the page; the feed keeps its reading width in the middle. */
+    grid-template-columns: minmax(13rem, 20rem) minmax(0, 42.5rem) minmax(15rem, 22rem);
+    justify-content: space-between;
   }
   .community-feed__right {
     display: flex;

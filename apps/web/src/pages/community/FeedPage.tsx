@@ -16,6 +16,7 @@ import { useT } from '../../i18n';
 import { PostCard } from './PostCard';
 import { usePagedList } from './usePagedList';
 import { useAsync } from '../../lib/useAsync';
+import { usePageMeta } from '../../lib/usePageMeta';
 import { StoryCarousel } from './StoryCarousel';
 import { usePullToRefresh } from './usePullToRefresh';
 import './community-feed.css';
@@ -36,6 +37,7 @@ const SORT_LABEL = {
 /** `/community`: composer + paginated feed. */
 export default function FeedPage() {
   const t = useT('community');
+  usePageMeta(t('feed.title'));
   const { status, user } = useAuth();
   const signedIn = status === 'authenticated';
   const { pathname } = useLocation();
@@ -44,7 +46,19 @@ export default function FeedPage() {
   const queryText = searchParams.get('q') ?? '';
   const hashtag = searchParams.get('hashtag') ?? '';
   const [loginPrompt, setLoginPrompt] = useState(false);
-  const [scope, setScope] = useState<FeedScope>('all');
+  // The scope is in the address (`?scope=saved` from the side menu), so it can be linked to; signed out it is "all".
+  const urlScope = searchParams.get('scope');
+  const scope: FeedScope =
+    signedIn && (FEED_SCOPES as readonly string[]).includes(urlScope ?? '')
+      ? (urlScope as FeedScope)
+      : 'all';
+  const setScope = (next: FeedScope) =>
+    setSearchParams((prev) => {
+      const params = new URLSearchParams(prev);
+      if (next === 'all') params.delete('scope');
+      else params.set('scope', next);
+      return params;
+    });
   const [sort, setSort] = useState<FeedSort>('recent');
   const feed = usePagedList<PostDTO>(signedIn ? '/posts' : '/posts/public', {
     scope,
@@ -78,8 +92,14 @@ export default function FeedPage() {
     { to: '/community/groups', label: t('side.groups'), icon: '👥' },
     { to: '/videos', label: t('side.videos'), icon: '🎬' },
     { to: '/live', label: t('side.live'), icon: '🔴' },
-    ...(user ? [{ to: `/community/users/${user.id}`, label: t('side.profile'), icon: '🙂' }] : []),
+    ...(user
+      ? [
+          { to: `/community/users/${user.id}`, label: t('side.profile'), icon: '🙂' },
+          { to: '/community?scope=saved', label: t('side.saved'), icon: '🔖' },
+        ]
+      : []),
   ];
+  const here = pathname + (scope === 'saved' ? '?scope=saved' : '');
 
   const search = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -107,22 +127,9 @@ export default function FeedPage() {
 
   return (
     <div className="community-feed">
-      <nav className="community-feed__left" aria-label={t('side.menu')}>
-        {side.map((item) => (
-          <Link key={item.to} to={item.to} aria-current={pathname === item.to ? 'page' : undefined}>
-            <span aria-hidden="true">{item.icon}</span> {item.label}
-          </Link>
-        ))}
-      </nav>
-      <div className="community-feed__main">
-        <header className="ds-row community-feed__head" style={{ justifyContent: 'space-between' }}>
-          <h1>{t('feed.title')}</h1>
-          <Link className="ds-button ds-button--secondary" to="/community/groups">
-            {t('groups.title')}
-          </Link>
-        </header>
-        <StoryCarousel />
-        <form className="ds-row community-feed__search" onSubmit={search}>
+      {/* Facebook-like side column: search first, then the shortcuts (groups are one of them). */}
+      <div className="community-feed__left">
+        <form className="community-feed__search" onSubmit={search} role="search">
           <TextField
             label={t('feed.search')}
             key={`${queryText}:${hashtag}`}
@@ -132,6 +139,18 @@ export default function FeedPage() {
           />
           <Button type="submit">{t('feed.searchSubmit')}</Button>
         </form>
+        <nav className="community-feed__menu" aria-label={t('side.menu')}>
+          {side.map((item) => (
+            <Link key={item.to} to={item.to} aria-current={here === item.to ? 'page' : undefined}>
+              <span aria-hidden="true">{item.icon}</span> {item.label}
+            </Link>
+          ))}
+        </nav>
+      </div>
+      <div className="community-feed__main">
+        {/* The page title stays for screen readers and the browser tab; it is not shown (Facebook-like). */}
+        <h1 className="ds-sr-only">{t('feed.title')}</h1>
+        <StoryCarousel />
         {(pull.pull > 0 || pull.refreshing) && (
           <p
             className="community-feed__pull"
