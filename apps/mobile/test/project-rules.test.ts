@@ -84,6 +84,9 @@ describe('required navigation structure', () => {
       'app/orders/index.tsx',
       'app/orders/[id].tsx',
       'app/checkout/[negotiationId].tsx',
+      // Device quick unlock: setting a PIN and managing security need the signed-in account
+      'app/pin-setup.tsx',
+      'app/security.tsx',
     ];
     for (const f of needsAuth) expect(read(join(root, f)), f).toContain('<RequireAuth>');
     for (const f of ['app/product/[id].tsx']) {

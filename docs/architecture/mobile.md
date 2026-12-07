@@ -67,7 +67,20 @@ bindings in `quick-unlock-native.ts`):
   device (removed, password changed, signed out everywhere, too many wrong PINs) the key is forgotten here and the
   user signs in with the password.
 - Turning it off removes the device on the server (best effort) and forgets the key; the current session stays.
-- Not yet: Face ID / fingerprint, locking the app after time in the background, the device list (next PR).
+- **Face ID / Touch ID / fingerprint** (`expo-local-authentication` for what the phone supports; the key itself is
+  read through `expo-secure-store` with `requireAuthentication`, so the OS enforces the check): offered while setting
+  the PIN when the phone supports it and has it set up, or later under Security (needs the current PIN). The PIN
+  screen asks for it straight away; cancelling or a failure leaves the PIN pad. Labels follow the phone ("Face ID",
+  "Touch ID", "fingerprint", …). If faces/fingers change and the phone no longer releases the key, the PIN is used.
+- **App lock** (`src/auth/AppLock.tsx`): with a PIN set up, the app asks again for the PIN or face when it comes back
+  after the chosen time in the background (default 5 minutes; immediately / 1 / 5 / 15 minutes / never) and when it
+  starts with a saved session. Only `background` counts (the Face ID prompt makes the app `inactive`). The session
+  stays; "Sign out and use the password" is always offered.
+- **Profile → Security** (`app/security.tsx`): PIN on/off and change, Face ID on/off, the app-lock time, the devices
+  with quick unlock (this one marked, remove others) and "Sign out everywhere".
+- Face ID cannot be fully tested in Expo Go: use a development build (`npx expo run:ios`) and the simulator's
+  Features → Face ID → Enrolled / Matching Face / Non-matching Face; Android emulator: Extended controls →
+  Fingerprint.
 
 ## Loading / offline / error
 

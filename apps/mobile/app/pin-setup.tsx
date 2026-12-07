@@ -11,7 +11,7 @@ import { safeRedirect } from '@/lib/deep-links';
 import { errorText } from '@/lib/messages';
 import { theme } from '@/theme';
 
-type Step = 'choose' | 'confirm' | 'password';
+type Step = 'choose' | 'confirm' | 'biometric' | 'password';
 
 /**
  * Set a 6-digit PIN for this phone. With `offer=1` it is the one-time "sign in faster next time" offer shown right after
@@ -26,7 +26,8 @@ export default function PinSetupScreen() {
 }
 
 function PinSetup() {
-  const { enrollPin, dismissQuickUnlockOffer } = useAuth();
+  const { enrollPin, dismissQuickUnlockOffer, quickUnlock } = useAuth();
+  const bio = quickUnlock.biometric;
   const router = useRouter();
   const t = useT('auth');
   const { offer, redirect } = useLocalSearchParams<{ offer?: string; redirect?: string }>();
@@ -35,6 +36,7 @@ function PinSetup() {
   const [first, setFirst] = useState('');
   const [pin, setPin] = useState('');
   const [password, setPassword] = useState('');
+  const [withBiometric, setWithBiometric] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string>();
   const [shake, setShake] = useState(0);
@@ -52,11 +54,12 @@ function PinSetup() {
     setMessage(t(`pin.problem.${p}`));
   };
 
-  const save = async (chosen: string, withPassword?: string) => {
+  const save = async (chosen: string, biometric: boolean, withPassword?: string) => {
     setBusy(true);
     setMessage(undefined);
+    setWithBiometric(biometric);
     try {
-      await enrollPin(chosen, withPassword);
+      await enrollPin(chosen, { biometric, ...(withPassword ? { password: withPassword } : {}) });
       setMessage(undefined);
       leave();
     } catch (e) {
@@ -87,8 +90,12 @@ function PinSetup() {
       setStep('choose');
       return problem(p);
     }
-    void save(first);
+    setMessage(undefined);
+    // The phone can also unlock with Face ID / fingerprint: ask before saving (one key more, kept behind it).
+    if (bio.available) setStep('biometric');
+    else void save(first, false);
   };
+  const kind = t(`bio.kind.${bio.kind}`);
 
   return (
     <Screen style={{ gap: theme.spacing.lg }}>
@@ -113,9 +120,28 @@ function PinSetup() {
             title={t('pin.save')}
             loading={busy}
             disabled={!password}
-            onPress={() => void save(first, password)}
+            onPress={() => void save(first, withBiometric, password)}
           />
         </>
+      ) : step === 'biometric' ? (
+        <Card>
+          <Text variant="heading">{t('bio.offerTitle', { kind })}</Text>
+          <Text muted>{t('bio.offerBody', { kind })}</Text>
+          {message ? <Text color={theme.colors.error.fg}>{message}</Text> : null}
+          <Button
+            title={t('bio.enable', { kind })}
+            loading={busy && withBiometric}
+            disabled={busy}
+            onPress={() => void save(first, true)}
+          />
+          <Button
+            title={t('bio.skip')}
+            variant="secondary"
+            loading={busy && !withBiometric}
+            disabled={busy}
+            onPress={() => void save(first, false)}
+          />
+        </Card>
       ) : (
         <>
           <Text variant="label" style={{ textAlign: 'center' }}>

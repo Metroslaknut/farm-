@@ -10,7 +10,10 @@
     "ios": {
       "bundleIdentifier": "com.farmplus.app",
       "supportsTablet": true,
-      "infoPlist": { "ITSAppUsesNonExemptEncryption": false }
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSFaceIDUsageDescription": "FARM+ ใช้ Face ID เพื่อเข้าสู่ระบบอย่างรวดเร็วบนเครื่องนี้ ข้อมูลใบหน้าไม่ถูกส่งออกจากเครื่อง (FARM+ uses Face ID to sign you in quickly on this device; face data never leaves the device)."
+      }
     },
     "android": {
       "package": "com.farmplus.app",
@@ -37,6 +40,12 @@
         }
       ],
       "expo-secure-store",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "FARM+ ใช้ Face ID เพื่อเข้าสู่ระบบอย่างรวดเร็วบนเครื่องนี้ ข้อมูลใบหน้าไม่ถูกส่งออกจากเครื่อง (FARM+ uses Face ID to sign you in quickly on this device; face data never leaves the device)."
+        }
+      ],
       "expo-video",
       [
         "expo-image-picker",

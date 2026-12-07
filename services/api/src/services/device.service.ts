@@ -189,6 +189,40 @@ export class DeviceService {
     ]);
   }
 
+  /**
+   * The app was locked after time in the background: check the PIN for the signed-in owner of this device without
+   * starting a new session. Same device key, same wrong-PIN counting and locks as signing in.
+   */
+  async verifyPin(
+    actor: Actor,
+    id: Types.ObjectId,
+    input: { secret: string; pin: string },
+    meta: RequestMeta,
+  ): Promise<void> {
+    const device = await UserDevice.findOne({ _id: id, userId: actor.userId, revokedAt: null });
+    if (!device || !sameHash(device.pinSecretHash, sha256Hex(input.secret))) {
+      await verifyAgainstDummy(input.pin);
+      throw INVALID_CREDENTIALS();
+    }
+    if (device.lockedUntil && device.lockedUntil > new Date()) {
+      throw new HttpError(429, 'DEVICE_LOCKED', 'Too many wrong PINs: try again later', [
+        { path: 'lockedUntil', message: device.lockedUntil.toISOString() },
+      ]);
+    }
+    if (!(await verifyPassword(input.pin, device.pinHash))) throw await this.wrongPin(device, meta);
+    await UserDevice.updateOne(
+      { _id: device._id },
+      { $set: { failedAttempts: 0, totalFailures: 0, lockedUntil: null, lastUsedAt: new Date() } },
+    );
+    await recordAudit({
+      actorId: actor.userId,
+      action: 'auth.device_unlocked',
+      targetType: 'device',
+      targetId: device._id,
+      ip: meta.ip,
+    });
+  }
+
   async list(actor: Actor): Promise<DeviceDTO[]> {
     const [devices, session] = await Promise.all([
       UserDevice.find({ userId: actor.userId, revokedAt: null })

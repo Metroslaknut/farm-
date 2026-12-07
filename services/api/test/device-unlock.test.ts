@@ -397,3 +397,44 @@ describe('device-login input', () => {
       expect((await unlock(body)).status, JSON.stringify(body)).toBe(400);
   });
 });
+
+describe('unlocking the app again (no new session)', () => {
+  const verify = (auth: Record<string, string>, p: Phone, body: object) =>
+    request(h.app).post(`${API}/devices/${p.deviceId}/verify`).set(auth).send(body);
+
+  it('the right PIN: 204, and no session is created', async () => {
+    const p = await setUp();
+    const before = await SessionModel.countDocuments({ userId: p.user.id });
+    expect((await verify(p.user.auth, p, { secret: p.pinSecret, pin: PIN })).status).toBe(204);
+    expect(await SessionModel.countDocuments({ userId: p.user.id })).toBe(before);
+    expect(
+      await AuditLog.countDocuments({ action: 'auth.device_unlocked', targetId: p.deviceId }),
+    ).toBe(1);
+  });
+
+  it('wrong PINs count and lock exactly like signing in', async () => {
+    const p = await setUp();
+    for (let i = 1; i < DEVICE_UNLOCK.lockAfter; i++) {
+      const res = await verify(p.user.auth, p, { secret: p.pinSecret, pin: '305718' });
+      expect(res.body.error.code).toBe('INVALID_PIN');
+    }
+    expect((await verify(p.user.auth, p, { secret: p.pinSecret, pin: '305718' })).status).toBe(429);
+    expect((await withPin(p)).body.error.code).toBe('DEVICE_LOCKED');
+  });
+
+  it("only the device's owner with its key; signed-out callers get 401", async () => {
+    const p = await setUp();
+    const other = await createUser(h.app);
+    expect((await verify(other.auth, p, { secret: p.pinSecret, pin: PIN })).status).toBe(401);
+    expect((await verify(p.user.auth, p, { secret: key(), pin: PIN })).status).toBe(401);
+    expect(
+      (
+        await request(h.app)
+          .post(`${API}/devices/${p.deviceId}/verify`)
+          .send({ secret: p.pinSecret, pin: PIN })
+      ).status,
+    ).toBe(401);
+    // A wrong key never counts against the PIN.
+    expect((await UserDevice.findById(p.deviceId))!.failedAttempts).toBe(0);
+  });
+});

@@ -1,5 +1,10 @@
 import type { RequestHandler } from 'express';
-import { deviceLoginSchema, registerDeviceSchema, updateDeviceSchema } from '@farmplus/validation';
+import {
+  deviceLoginSchema,
+  registerDeviceSchema,
+  updateDeviceSchema,
+  verifyDevicePinSchema,
+} from '@farmplus/validation';
 import { parse, requestMeta, requireActor } from '../lib/http';
 import { parseObjectId } from '../lib/object-id';
 import type { DeviceService } from '../services/device.service';
@@ -32,6 +37,16 @@ export function deviceController(devices: DeviceService) {
         requestMeta(req),
       );
       res.json({ device });
+    }) satisfies RequestHandler,
+
+    verifyPin: (async (req, res) => {
+      await devices.verifyPin(
+        requireActor(req),
+        parseObjectId(req.params['id']),
+        parse(verifyDevicePinSchema, req.body),
+        requestMeta(req),
+      );
+      res.status(204).end();
     }) satisfies RequestHandler,
 
     remove: (async (req, res) => {

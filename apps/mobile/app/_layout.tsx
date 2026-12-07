@@ -4,6 +4,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AppLock } from '@/auth/AppLock';
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
 import { OfflineBanner } from '@/components/ui';
 import { appConfig } from '@/config/env';
@@ -60,6 +61,7 @@ function Navigator() {
       <Stack.Screen name="marketplace/[id]" options={detail(t('header.listing'))} />
       <Stack.Screen name="orders/index" options={detail(t('header.myOrders'))} />
       <Stack.Screen name="pin-setup" options={detail(t('header.pinSetup'))} />
+      <Stack.Screen name="security" options={detail(t('header.security'))} />
       <Stack.Screen name="orders/[id]" options={detail(t('header.order'))} />
       <Stack.Screen name="checkout/[negotiationId]" options={detail(t('header.checkout'))} />
       <Stack.Screen name="marketplace/favorites" options={detail(t('header.savedAnimals'))} />
@@ -87,8 +89,10 @@ export default function RootLayout() {
       ) : (
         <NetworkProvider>
           <AuthProvider>
-            <OfflineBanner />
-            <Navigator />
+            <AppLock>
+              <OfflineBanner />
+              <Navigator />
+            </AppLock>
           </AuthProvider>
         </NetworkProvider>
       )}
