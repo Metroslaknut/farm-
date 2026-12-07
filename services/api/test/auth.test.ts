@@ -175,6 +175,11 @@ describe('refresh tokens & sessions', () => {
   it('treats re-use of a rotated refresh token as theft and revokes the whole session', async () => {
     const s = await createUser(h.app);
     const first = await api().post('/api/v1/auth/refresh').send({ refreshToken: s.refreshToken });
+    // Past the concurrent-refresh grace window.
+    await RefreshToken.updateMany(
+      { rotatedAt: { $ne: null } },
+      { $set: { rotatedAt: new Date(Date.now() - 60_000) } },
+    );
     const replay = await api().post('/api/v1/auth/refresh').send({ refreshToken: s.refreshToken });
     expect(replay.status).toBe(401);
     // The legitimate (newer) token and its access token die with the session.
@@ -190,6 +195,32 @@ describe('refresh tokens & sessions', () => {
         await api()
           .get('/api/v1/auth/me')
           .set('Authorization', `Bearer ${first.body.tokens.accessToken}`)
+      ).status,
+    ).toBe(401);
+  });
+
+  it('two simultaneous refreshes with the same token both work; a third use is theft (L-11)', async () => {
+    const s = await createUser(h.app);
+    const [a, b] = await Promise.all([
+      api().post('/api/v1/auth/refresh').send({ refreshToken: s.refreshToken }),
+      api().post('/api/v1/auth/refresh').send({ refreshToken: s.refreshToken }),
+    ]);
+    expect([a.status, b.status]).toEqual([200, 200]);
+    for (const r of [a, b])
+      expect(
+        (
+          await api()
+            .get('/api/v1/auth/me')
+            .set('Authorization', `Bearer ${r.body.tokens.accessToken}`)
+        ).status,
+      ).toBe(200);
+    const third = await api().post('/api/v1/auth/refresh').send({ refreshToken: s.refreshToken });
+    expect(third.status).toBe(401);
+    expect(
+      (
+        await api()
+          .get('/api/v1/auth/me')
+          .set('Authorization', `Bearer ${a.body.tokens.accessToken}`)
       ).status,
     ).toBe(401);
   });

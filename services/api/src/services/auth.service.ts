@@ -37,6 +37,11 @@ const INVALID_CREDENTIALS = () => unauthorized('Invalid credentials', 'INVALID_C
 export const FORGOT_PASSWORD_RESPONSE_MS = 300;
 /** Active tab hand-offs one signed-in session may have; opening another ends the least recently used one. */
 export const MAX_HANDOFFS_PER_SESSION = 5;
+/**
+ * Two refreshes with the same token at the same moment (two tabs, a retried request) are not theft: a token rotated
+ * this recently may be exchanged ONE more time. Later re-use, or a second extra use, still revokes the session.
+ */
+export const REFRESH_REUSE_GRACE_MS = 10_000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function isDuplicateKey(error: unknown): boolean {
@@ -286,7 +291,10 @@ export class AuthService {
     };
   }
 
-  /** Single-use rotation. Re-presenting a used token means it leaked: the whole session is revoked. */
+  /**
+   * Single-use rotation. Re-presenting a used token means it leaked and the whole session is revoked, except once
+   * within REFRESH_REUSE_GRACE_MS of its rotation (simultaneous refreshes from the same client).
+   */
   async refresh(refreshToken: string, meta: RequestMeta): Promise<AuthTokens> {
     const invalid = () => unauthorized('Invalid or expired refresh token', 'INVALID_REFRESH_TOKEN');
     const now = new Date();
@@ -306,7 +314,26 @@ export class AuthService {
           { _id: doc._id, rotatedAt: null },
           { $set: { rotatedAt: now } },
         );
-    if (!claimed) {
+    // Lost a race with a simultaneous refresh of the same token: one extra exchange, atomically, inside the window.
+    const graced = claimed
+      ? null
+      : await RefreshToken.findOneAndUpdate(
+          {
+            _id: doc._id,
+            rotatedAt: { $gte: new Date(now.getTime() - REFRESH_REUSE_GRACE_MS) },
+            graceUsedAt: null,
+          },
+          { $set: { graceUsedAt: now } },
+        );
+    if (graced)
+      await recordAudit({
+        actorId: session.userId,
+        action: 'auth.refresh_concurrent',
+        targetType: 'session',
+        targetId: session._id,
+        ip: meta.ip,
+      });
+    if (!claimed && !graced) {
       await revokeSession(session._id, 'refresh_token_reuse');
       await recordAudit({
         actorId: session.userId,
