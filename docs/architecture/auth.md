@@ -6,7 +6,10 @@
   checks the session row (not revoked/expired) and that the user is `active`, then resolves roles →
   permissions from the database. Nothing is cached, so logout, suspension and role changes apply immediately.
 - **Refresh token**: 48 random bytes, stored only as SHA-256. Single-use rotation; presenting a used token
-  revokes the whole session (theft detection). Sliding expiry (30 days default).
+  revokes the whole session (theft detection). Sliding expiry (`REFRESH_TOKEN_TTL_DAYS`, 30 days default), capped
+  by an **absolute lifetime** from sign-in (`SESSION_MAX_AGE_DAYS`, 90 days default, stored as `absoluteExpiresAt`):
+  refreshing never extends a session past it, and after it the next refresh is refused and the session ends
+  (`max_age`). Sessions created before the field existed count it from `createdAt`.
 - Passwords: scrypt (N=2^15, r=8, p=1, per-user salt, parameters stored in the hash). Min 10 / max 128 chars.
 - Responses go through `toPublicUser`; password hashes, token hashes and MFA secrets are never serialised.
 
@@ -24,8 +27,10 @@ farms/animals/listings — the owner passes, anyone else needs the named bypass 
 3. Assigning/revoking needs `roles.manage` **and** the actor must hold every permission of the target role.
 4. `super_admin` and `admin` can only be granted/revoked by a `super_admin`.
 5. Changing a role's permissions needs `permissions.manage` and you may only add permissions you hold; `super_admin` is immutable.
-6. Suspending/deactivating: not yourself, not someone with permissions you lack, not a protected-role holder unless you are `super_admin`.
-7. The last `super_admin` cannot be removed.
+6. Suspending/deactivating, and editing someone else's profile: not yourself (status), not someone with permissions
+   you lack, not a protected-role holder (`super_admin`, `admin`) unless you are `super_admin`.
+7. The last `super_admin` cannot be removed. The removal deletes the link and puts it back if nobody is left, so two
+   simultaneous removals can never leave zero (one of them is refused with `LAST_SUPER_ADMIN`).
 
 ### MFA for administrators
 
@@ -83,7 +88,11 @@ sign-in page. A new tab without a session now asks the other FARM+ tabs of the s
 `BroadcastChannel` (`apps/web/src/auth/tabHandoff.ts`): one signed-in tab offers, the new tab takes that offer, and
 the signed-in tab calls `POST /auth/session/handoff`, which creates a **separate session** for the same person with the
 same second-factor state (refresh tokens are single-use, so a tab never passes on its own). The new session is listed
-and revocable under `/auth/sessions` and audited (`auth.session_handoff`). Signing out one tab ends only its session.
+and revocable under `/auth/sessions` and audited (`auth.session_handoff`). Signing out a handed-off tab ends only its
+session. The new session records the signed-in session it came from (`parentSessionId`, always the root: a hand-off of
+a hand-off belongs to the same root) and inherits that session's absolute end, so a hand-off can never outlive it.
+Signing out of the root session, or revoking it under `/auth/sessions`, also ends its hand-offs (`parent_<reason>`).
+At most 5 hand-offs per session are active; a new one ends the least recently used beyond that (`handoff_limit`).
 No token is written to `localStorage` or cookies; a `farmplus.signedInTab` hint (no secret) only lets a guest's first
 page skip waiting (400 ms) for an answer that will not come. Anything that could read `sessionStorage` (same-origin
 script) could already use the session, so the channel adds no new exposure.
@@ -93,6 +102,16 @@ script) could already use the session, so the channel adds no new exposure.
 `audit_logs` records registration, login/failed login/lock, logout, password reset/change, MFA enable/disable,
 refresh-token reuse, tab hand-off, role assign/revoke, role-permission changes (with diff), status changes (with reason),
 admin profile edits and super-admin bootstrap.
+
+## Password step-up for money
+
+Changing the payout account (`PUT /wallet/payout-account`) and requesting a withdrawal (`POST /wallet/withdrawals`)
+need the **current password** in the request body (`currentPassword`), checked like `/auth/password/change`
+(`services/step-up.service.ts`). Without it the API answers `403 RECENT_SIGN_IN_REQUIRED`; a wrong password is
+`403 INVALID_CREDENTIALS` and is audited (`auth.step_up_failed`). 403, not 401, so clients do not treat it as an expired
+token and refresh/retry. The password is dropped before anything is stored. Accounts created through Google/Facebook
+have no password of their own and set one with "forgot password" first. The web wallet page asks for it on both forms
+and clears it after every attempt.
 
 ## Bootstrapping the first super admin
 

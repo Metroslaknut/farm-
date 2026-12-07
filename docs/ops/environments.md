@@ -27,6 +27,9 @@ When `NODE_ENV=production` the API **refuses to start** (and `env:check` / the r
 - `TRUST_PROXY` ≥ 1, `RATE_LIMIT_ENABLED` is not `false`, `AUTH_REQUIRE_VERIFICATION` is not `false`, `LOG_LEVEL` is not `debug`.
 - No provider is `mock` (`VIDEO_PROVIDER=none` is allowed and only warns); `VIDEO_PROVIDER=cloudflare` has all its credentials.
 - `PHOTO_STORAGE=r2` has all five `R2_*` values and an `https` `R2_PUBLIC_BASE_URL`.
+- `AI_BASE_URL` and `API_PUBLIC_URL`, when set, use `https`.
+
+With `NODE_ENV=production` no `.env*` file is read at all: production and staging take their configuration only from the host's environment (secret manager / CI), so a stray `.env` left on a host cannot change it.
 
 Errors name the variable, never its value. `node services/api/dist/scripts/env-check.js` (or `pnpm --filter @farmplus/api env:check`) runs the same validation without starting anything and prints warnings for things that are valid but probably unintended (e.g. empty `MEDIA_ALLOWED_HOSTS`, no `GIT_SHA`).
 
@@ -48,6 +51,7 @@ Errors name the variable, never its value. `node services/api/dist/scripts/env-c
 | `JWT_ACCESS_SECRET`               | **yes**            | –                   | **yes** | ≥ 32 chars, random (`openssl rand -base64 48`). Signs access tokens.                                                                                                                                             |
 | `ACCESS_TOKEN_TTL_SECONDS`        | no                 | `900`               | no      | 60–3600.                                                                                                                                                                                                         |
 | `REFRESH_TOKEN_TTL_DAYS`          | no                 | `30`                | no      | 1–90.                                                                                                                                                                                                            |
+| `SESSION_MAX_AGE_DAYS`            | no                 | `90`                | no      | 1–365. Absolute session lifetime from sign-in: refreshing slides the expiry (`REFRESH_TOKEN_TTL_DAYS`) but never past this. A tab hand-off inherits the limit of the session it came from.                       |
 | `MFA_ENCRYPTION_KEY`              | **yes**            | –                   | **yes** | 32 bytes base64 (`openssl rand -base64 32`). Encrypts TOTP secrets at rest. **Changing it makes every enrolled authenticator unreadable** — rotation needs a re-encryption migration (see rollback-incident.md). |
 | `MFA_ISSUER`                      | no                 | `FARM+`             | no      | Name shown in authenticator apps.                                                                                                                                                                                |
 | `MEDIA_ALLOWED_HOSTS`             | production         | empty               | no      | Hosts media links may point to (your CDN/object-storage host). Empty = media links refused in production.                                                                                                        |

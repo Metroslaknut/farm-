@@ -13,7 +13,14 @@ import {
 } from '../../src/models';
 import { createWorld, type World } from '../commerce-fixtures';
 import { key, providerEvent, send, startPayment } from '../finance-helpers';
-import { createStaff, startHarness, type Session, type Staff, type TestHarness } from '../helpers';
+import {
+  createStaff,
+  startHarness,
+  type Session,
+  type Staff,
+  type TestHarness,
+  PASSWORD,
+} from '../helpers';
 import { API } from '../orders-helpers';
 
 let h: TestHarness;
@@ -22,7 +29,12 @@ let fin: Staff;
 
 const admin = (m: 'get' | 'post', s: Session, path: string, body?: object) =>
   request(h.app)[m](`${API}/admin/finance${path}`).set(s.auth).send(body);
-const ACCOUNT = { bankCode: 'KBANK', accountNumber: '1234567890', accountName: 'Somchai Jaidee' };
+const ACCOUNT = {
+  bankCode: 'KBANK',
+  accountNumber: '1234567890',
+  accountName: 'Somchai Jaidee',
+  currentPassword: PASSWORD,
+};
 
 beforeAll(async () => {
   h = await startHarness();
@@ -128,7 +140,7 @@ describe('financial integrity under concurrency and duplicate delivery (system-w
                 .post(`${API}/wallet/withdrawals`)
                 .set(d.seller.auth)
                 .set('idempotency-key', k)
-                .send({ amountMinor: 1_000_000 }),
+                .send({ amountMinor: 1_000_000, currentPassword: PASSWORD }),
             ),
           );
           expect(attempts.every((a) => a.status === 201 || a.status === 200)).toBe(true);

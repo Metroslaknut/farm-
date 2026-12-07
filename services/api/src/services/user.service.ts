@@ -84,6 +84,21 @@ export async function listUsers(query: {
   };
 }
 
+/**
+ * An administrator never acts on someone holding powers they lack (evaluated as if the target's MFA were verified),
+ * and only a super admin acts on a holder of a protected role (`super_admin`, `admin`).
+ */
+async function assertMayManageUser(actor: Actor, user: UserDoc): Promise<void> {
+  const targetAccess = await resolveAccess(user._id, true);
+  const holdsProtectedRole = targetAccess.roleKeys.some((k) => PROTECTED_ROLE_KEYS.includes(k));
+  if (!isSubset(targetAccess.permissions, actor.access.permissions)) {
+    throw forbidden('You cannot manage an account with greater privileges than yours');
+  }
+  if (holdsProtectedRole && !actor.access.roleKeys.includes('super_admin')) {
+    throw forbidden('Only a super admin can manage this account');
+  }
+}
+
 export async function updateProfile(
   actor: Actor,
   targetId: Types.ObjectId,
@@ -91,6 +106,7 @@ export async function updateProfile(
 ): Promise<PublicUser> {
   const user = await User.findById(targetId);
   if (!user) throw notFound('User not found');
+  if (String(targetId) !== actor.userId) await assertMayManageUser(actor, user);
   if (input.displayName !== undefined) user.displayName = input.displayName;
   if (input.avatarUrl !== undefined) user.avatarUrl = input.avatarUrl;
   if (input.locale !== undefined) user.locale = input.locale;
@@ -120,15 +136,7 @@ export async function setUserStatus(
   const user = await User.findById(targetId);
   if (!user) throw notFound('User not found');
 
-  // Never act on someone holding powers you lack (evaluated as if their MFA were verified).
-  const targetAccess = await resolveAccess(user._id, true);
-  const holdsProtectedRole = targetAccess.roleKeys.some((k) => PROTECTED_ROLE_KEYS.includes(k));
-  if (!isSubset(targetAccess.permissions, actor.access.permissions)) {
-    throw forbidden('You cannot manage an account with greater privileges than yours');
-  }
-  if (holdsProtectedRole && !actor.access.roleKeys.includes('super_admin')) {
-    throw forbidden('Only a super admin can manage this account');
-  }
+  await assertMayManageUser(actor, user);
   if (user.status === status) throw conflict(`Account is already ${status}`, 'NO_CHANGE');
 
   const previous = user.status;

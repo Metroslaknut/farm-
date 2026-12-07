@@ -44,6 +44,7 @@ export const apiErrors = defineMessages({
     INVALID_REFRESH_TOKEN: 'เซสชันหมดอายุแล้ว กรุณาเข้าสู่ระบบใหม่',
     SESSION_REVOKED: 'เซสชันนี้ใช้ไม่ได้แล้ว กรุณาเข้าสู่ระบบใหม่',
     INVALID_CREDENTIALS: 'ข้อมูลเข้าสู่ระบบหรือรหัสผ่านไม่ถูกต้อง',
+    RECENT_SIGN_IN_REQUIRED: 'กรุณากรอกรหัสผ่านปัจจุบันเพื่อยืนยันรายการนี้',
     INVALID_RESET_TOKEN: 'ลิงก์ตั้งรหัสผ่านใหม่ไม่ถูกต้องหรือหมดอายุแล้ว',
     INVALID_VERIFICATION: 'รหัสหรือลิงก์ยืนยันไม่ถูกต้องหรือหมดอายุแล้ว',
     INVALID_TICKET: 'การเข้าสู่ระบบนี้หมดอายุแล้ว กรุณาลองใหม่อีกครั้ง',
@@ -92,6 +93,8 @@ export const apiErrors = defineMessages({
     MEMBERS_ONLY: 'เฉพาะสมาชิกของฟาร์มเท่านั้นที่ทำการประเมินได้',
     USE_INVITATION: 'กรุณาส่งคำเชิญแทน ผู้ใช้ต้องยอมรับคำเชิญก่อนจึงจะเข้าถึงฟาร์มได้',
     INVITATION_PENDING: 'มีคำเชิญหรือคำขอเข้าร่วมที่รอดำเนินการอยู่แล้ว',
+    JOIN_REQUEST_LIMIT:
+      'คุณมีคำขอเข้าร่วมฟาร์มที่รอการตอบรับครบ 5 รายการแล้ว กรุณารอคำตอบหรือยกเลิกคำขอเดิมก่อน',
     INVITATION_NOT_PENDING: 'คำเชิญนี้ได้รับการตอบกลับไปแล้ว',
     SELF_INVITE: 'คุณเชิญตัวเองไม่ได้',
     PERMISSION_ESCALATION: 'กำหนดสิทธิ์เกินกว่าบทบาทนี้ไม่ได้',
@@ -273,6 +276,7 @@ export const apiErrors = defineMessages({
     INVALID_REFRESH_TOKEN: 'Your session has expired. Please sign in again.',
     SESSION_REVOKED: 'This session is no longer valid. Please sign in again.',
     INVALID_CREDENTIALS: 'The sign-in details or password are incorrect.',
+    RECENT_SIGN_IN_REQUIRED: 'Enter your current password to confirm this.',
     INVALID_RESET_TOKEN: 'This password reset link is invalid or has expired.',
     INVALID_VERIFICATION: 'This verification code or link is invalid or has expired.',
     INVALID_TICKET: 'This sign-in has expired. Please try again.',
@@ -321,6 +325,8 @@ export const apiErrors = defineMessages({
     USE_INVITATION:
       'Send an invitation instead: the person must accept it before they can access the farm.',
     INVITATION_PENDING: 'There is already an open invitation or join request.',
+    JOIN_REQUEST_LIMIT:
+      'You already have 5 join requests waiting for an answer. Wait for a reply or cancel one first.',
     INVITATION_NOT_PENDING: 'This invitation has already been answered.',
     SELF_INVITE: 'You cannot invite yourself.',
     PERMISSION_ESCALATION: 'You cannot grant permissions above this role.',

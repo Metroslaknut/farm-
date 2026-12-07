@@ -8,8 +8,21 @@ export interface SessionAttrs {
   ip?: string;
   createdAt: Date;
   lastUsedAt: Date;
-  /** Absolute session lifetime; document is removed by the TTL index afterwards. */
+  /**
+   * When the session currently ends. Each refresh slides it forward (REFRESH_TOKEN_TTL_DAYS), capped at
+   * `absoluteExpiresAt`; the document is removed by the TTL index afterwards.
+   */
   expiresAt: Date;
+  /**
+   * Hard end of the session (SESSION_MAX_AGE_DAYS after sign-in), which refreshing never extends. Sessions created
+   * before this field existed fall back to `createdAt` + SESSION_MAX_AGE_DAYS.
+   */
+  absoluteExpiresAt?: Date;
+  /**
+   * For a tab hand-off: the signed-in session it was created from (always the root, never another hand-off). Revoking
+   * or signing out of that session revokes its hand-offs too.
+   */
+  parentSessionId?: Types.ObjectId | null;
   revokedAt?: Date | null;
   revokedReason?: string;
 }
@@ -22,10 +35,17 @@ const sessionSchema = new Schema<SessionAttrs>(
     createdAt: { type: Date, default: Date.now },
     lastUsedAt: { type: Date, default: Date.now },
     expiresAt: { type: Date, required: true, index: { expireAfterSeconds: 0 } },
+    absoluteExpiresAt: { type: Date },
+    parentSessionId: { type: Schema.Types.ObjectId, default: null },
     revokedAt: { type: Date, default: null },
     revokedReason: { type: String },
   },
   { collection: 'sessions' },
+);
+// Hand-offs of a session (cascade on revoke, cap per parent). Sparse: ordinary sessions have no parent.
+sessionSchema.index(
+  { parentSessionId: 1 },
+  { partialFilterExpression: { parentSessionId: { $type: 'objectId' } } },
 );
 export const Session = model<SessionAttrs>('Session', sessionSchema);
 

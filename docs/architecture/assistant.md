@@ -57,7 +57,10 @@ Code: `services/api/src/modules/assistant/` (`build-index.ts`, `help-index.json`
 - **Limits** (admin settings): `assistant.enabled` (default **false**), `assistant.dailyLimit` (default 1,000, whole
   platform), `assistant.perUserDaily` (default 20), counted per Thai calendar day. They are separate from the AI
   explanation budget: explanation limits count only explanation rows, and the admin AI page's "used today" against the
-  explanation limit does too (its totals and cost include both).
+  explanation limit does too (its totals and cost include both). The quota is **reserved before** the model call:
+  the usage row is written first (`error`/`in_flight`, completed after the call) and the limits are counted including
+  it, so parallel questions can never exceed a limit (a reservation over the limit is deleted and the answer falls back
+  to search).
 - Rate limit: 60 questions / 15 min per address (`rateLimits.assistant`).
 - Rough cost at Sonnet rates ($2 / $10 per million tokens): ~2,500 input + ~300 output tokens per question ≈
   **฿0.3 per answer**; 1,000 questions a day ≈ ฿300/day. The daily limit caps it.
