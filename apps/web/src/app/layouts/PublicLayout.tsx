@@ -33,11 +33,15 @@ export function PublicLayout({
   const t = useT('layout');
   return (
     <InboxProvider>
-      <div className="ds-root site-shell">
+      <div
+        className={
+          communityTabs ? 'ds-root site-shell site-shell--community' : 'ds-root site-shell'
+        }
+      >
         <a href="#main" className="ds-skip">
           {t('skipToContent')}
         </a>
-        <SiteHeader />
+        <SiteHeader community={communityTabs} />
         {/* `wide`: the page lays out its own full-width bands (home); other pages keep the reading width. */}
         <main id="main" tabIndex={-1} className={wide ? 'site-main-wide' : 'ds-main'}>
           <RouteErrorBoundary>

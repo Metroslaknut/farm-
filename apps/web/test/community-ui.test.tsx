@@ -538,7 +538,8 @@ describe('community in Thai', () => {
     expect(screen.getByRole('button', { name: 'เปิดหน้าต่างสร้างโพสต์' })).toBeTruthy();
     expect(screen.getByRole('option', { name: 'คนที่ฉันติดตาม' })).toBeTruthy();
     expect(screen.getByRole('option', { name: 'มาแรงสัปดาห์นี้' })).toBeTruthy();
-    expect(screen.getByText('ผู้ติดตาม', { selector: '.ds-badge, span' })).toBeTruthy();
+    // Who can see it: an icon (as on Facebook) named in Thai.
+    expect(screen.getByRole('img', { name: 'ผู้ติดตาม' })).toBeTruthy();
     expect(screen.getByText('3 ความคิดเห็น')).toBeTruthy();
     expect(screen.getByRole('button', { name: /ถูกใจ · 2/ })).toBeTruthy();
 
