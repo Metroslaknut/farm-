@@ -95,6 +95,9 @@ NODE_ENV=production CORS_ORIGINS=https://your-web-origin \
 pnpm --filter @farmplus/worker start
 ```
 
+With `NODE_ENV=production` the API reads no `.env*` file: pass every required variable (`MONGODB_URI`,
+`JWT_ACCESS_SECRET`, `MFA_ENCRYPTION_KEY`, …) in the environment, as a host or secret manager would.
+
 The Web build output is `apps/web/dist` (static files). Mobile production builds use EAS (not set up yet).
 
 ## Quality commands

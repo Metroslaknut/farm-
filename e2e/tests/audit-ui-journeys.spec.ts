@@ -472,11 +472,14 @@ test('UI-F05 seller withdrawal: the seller adds a payout account and requests a 
   await accountForm.getByLabel('Bank code (e.g. KBANK, SCB)').fill('kbank');
   await accountForm.getByLabel('Account number').fill('123-4-56789-0');
   await accountForm.getByLabel('Account holder name').fill('Somchai Synthetic');
+  // Money actions ask for the current password again (docs/architecture/auth.md, password step-up).
+  await accountForm.getByLabel('Current password').fill(PASSWORD);
   await accountForm.getByRole('button', { name: 'Save payout account' }).click();
   await expect(sp.getByText('Somchai Synthetic · KBANK · ••••7890')).toBeVisible();
 
   const wdForm = sp.getByRole('form', { name: 'Request a withdrawal' });
   await wdForm.getByLabel('Amount (฿)').fill('1000');
+  await wdForm.getByLabel('Current password').fill(PASSWORD);
   await wdForm.getByRole('button', { name: 'Request withdrawal' }).click();
   const wdRow = sp.getByRole('listitem').filter({ hasText: '฿1,000.00' });
   await expect(wdRow.getByText('Requested')).toBeVisible();
