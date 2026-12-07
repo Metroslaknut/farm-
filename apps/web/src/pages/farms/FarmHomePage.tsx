@@ -8,6 +8,7 @@ import type {
   OrderStatus,
   SeriesPoint,
 } from '@farmplus/shared-types';
+import { thaiToday } from '@farmplus/validation';
 import { api } from '../../api';
 import { formatBaht, formatMetric } from '../../components/analytics/format';
 import { Icon } from '../../components/layout/Icon';
@@ -28,9 +29,8 @@ type ChartPeriod = 'week' | 'month' | 'year';
 const PERIODS: ChartPeriod[] = ['week', 'month', 'year'];
 const DAY = 86_400_000;
 
-/** Today in Thailand time (the API's calendar), as `YYYY-MM-DD`, shifted by `offset` days. */
-const bangkokDay = (offset = 0) =>
-  new Date(Date.now() + 7 * 3_600_000 + offset * DAY).toISOString().slice(0, 10);
+/** Today in Thailand time (the API's calendar), as `YYYY-MM-DD`, shifted by `offset` days (shared `thaiToday`). */
+const bangkokDay = (offset = 0) => thaiToday(Date.now() + offset * DAY);
 
 /** The last `days` days ending today, and the same number of days just before them. */
 function ranges(days: number) {
@@ -58,7 +58,8 @@ function useDashboard(
       shared(`/farms/${farmId}/dashboard?${new URLSearchParams(q)}`, () =>
         api.request<FarmDashboardDTO>('GET', `/farms/${farmId}/dashboard`, { query: q }),
       ),
-    [farmId, JSON.stringify(q)],
+    [farmId],
+    { keepDataOn: [JSON.stringify(q)] },
   );
 }
 

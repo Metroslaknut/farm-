@@ -55,6 +55,7 @@ jobs:
         env:
           VITE_API_BASE_URL: ${{ vars.API_BASE_URL }} # public value, set per GitHub Environment
           WEB_MEDIA_HOSTS: ${{ vars.WEB_MEDIA_HOSTS }}
+          CLOUDFLARE_STREAM_CUSTOMER_CODE: ${{ vars.CLOUDFLARE_STREAM_CUSTOMER_CODE }} # narrows the CSP's Stream host
           WEB_REQUIRE_API_BASE: 'true'
       - name: Package
         run: |

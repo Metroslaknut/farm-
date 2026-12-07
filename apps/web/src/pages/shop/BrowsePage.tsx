@@ -82,7 +82,8 @@ export default function ShopBrowsePage() {
           ...(applied.onSale ? { onSale: 'true' } : {}),
         },
       }),
-    [applied, page],
+    [],
+    { keepDataOn: [applied, page] },
   );
 
   /** Apply immediately (category, sort, stock/sale toggles). */

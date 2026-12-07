@@ -47,7 +47,8 @@ export default function OrderPage() {
   const [version, setVersion] = useState(0);
   const { data, error, loading } = useAsync(
     (signal) => api.request<{ order: OrderDTO }>('GET', `/orders/${id}`, { signal }),
-    [id, version],
+    [id],
+    { keepDataOn: [version] },
   );
   const [dialog, setDialog] = useState<Dialog>(null);
   const [msg, setMsg] = useState<string>();

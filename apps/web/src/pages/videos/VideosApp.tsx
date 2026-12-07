@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router-dom';
 import { PublicLayout } from '../../app/layouts/PublicLayout';
+import NotFoundPage from '../NotFoundPage';
 import RequireSignIn from '../farms/RequireSignIn';
 import MyVideosPage from './MyVideosPage';
 import UploadPage from './UploadPage';
@@ -17,6 +18,8 @@ export default function VideosApp() {
           <Route path="mine" element={<MyVideosPage />} />
           <Route path="watch/:id" element={<VideoWatchPage />} />
         </Route>
+        {/* Unknown paths in this area: "page not found" (not an empty page under the header). */}
+        <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
   );

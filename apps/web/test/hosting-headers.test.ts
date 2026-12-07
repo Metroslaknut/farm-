@@ -7,6 +7,7 @@ import {
   buildHeaders,
   inlineScriptHashes,
   originOf,
+  streamHostOf,
 } from '../scripts/render-headers.mjs';
 
 // (vitest runs with the package directory as cwd; jsdom's URL cannot resolve file: URLs)
@@ -72,6 +73,39 @@ describe('static hosting security headers', () => {
     );
     expect(out.headers).toMatch(/\/index\.html\n {2}Cache-Control: no-cache/);
     expect(out.redirects).toBe('/*  /index.html  200\n');
+  });
+
+  it("narrows the Stream wildcard to this deployment's customer host when the code is known (L-16)", () => {
+    const narrow = buildHeaders({
+      html,
+      apiBase: 'https://api.example.com',
+      streamCustomerCode: 'abc123',
+    }).csp;
+    for (const directive of ['img-src', 'media-src', 'connect-src'])
+      expect(narrow).toMatch(
+        new RegExp(`${directive} [^;]*https://customer-abc123\\.cloudflarestream\\.com`),
+      );
+    expect(narrow).not.toContain('*.cloudflarestream.com');
+    // Listed explicitly in WEB_MEDIA_HOSTS: narrowed too; the other hosts stay.
+    const listed = buildHeaders({
+      html,
+      apiBase: 'https://api.example.com',
+      mediaHosts: ['https://*.cloudflarestream.com', 'https://cdn.example.com'],
+      streamCustomerCode: 'abc123',
+    }).csp;
+    expect(listed).toContain(
+      "media-src 'self' blob: https://customer-abc123.cloudflarestream.com https://cdn.example.com",
+    );
+    expect(listed).not.toContain('*.cloudflarestream.com');
+    // Unset: the previous behaviour (any Stream customer host).
+    for (const code of [undefined, '', '  '])
+      expect(
+        buildHeaders({ html, apiBase: 'https://api.example.com', streamCustomerCode: code }).csp,
+      ).toContain('https://*.cloudflarestream.com');
+    // Only the code: no "customer-" prefix, no host or policy syntax.
+    expect(streamHostOf('abc123')).toBe('https://customer-abc123.cloudflarestream.com');
+    for (const bad of ['customer-abc', 'abc.evil.com', 'abc; script-src *'])
+      expect(() => streamHostOf(bad)).toThrow(/CLOUDFLARE_STREAM_CUSTOMER_CODE/);
   });
 
   it('refuses an insecure API origin, malformed hosts and non-URLs', () => {

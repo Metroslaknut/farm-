@@ -424,6 +424,7 @@ describe('admin: commission rules', () => {
     const status = await screen.findByText(/rule “Standard”/);
     expect(status.textContent).toContain('฿2,000.00');
     expect(status.textContent).toContain('฿38,000.00');
+    expect(status.textContent).toContain('(5.00% →'); // L-39: the rate goes through the locale number formatter
     expect(calls('POST', /preview/)[0]![2].body).toEqual({
       priceMinor: 4_000_000,
       categoryKey: 'buffalo',

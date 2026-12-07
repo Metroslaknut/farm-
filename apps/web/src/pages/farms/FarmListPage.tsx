@@ -30,7 +30,8 @@ function FarmSection({
         query: { q, relation, page, pageSize: 12 },
         signal,
       }),
-    [q, relation, page],
+    [],
+    { keepDataOn: [q, relation, page] },
   );
   return (
     <section aria-label={t(`list.${relation}`)} style={{ marginBottom: 'var(--ds-space-5)' }}>
