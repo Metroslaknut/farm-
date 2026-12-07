@@ -1567,7 +1567,14 @@ describe('withdrawals', () => {
     } finally {
       h.payments!.createPayout = original;
     }
-    expect(seen).toEqual([ACCOUNT]);
+    // The password step-up field is checked and dropped: it never reaches the provider.
+    expect(seen).toEqual([
+      {
+        bankCode: ACCOUNT.bankCode,
+        accountNumber: ACCOUNT.accountNumber,
+        accountName: ACCOUNT.accountName,
+      },
+    ]);
   });
 
   it('a rejected or failed payout returns the money exactly once', async () => {
