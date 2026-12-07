@@ -1,5 +1,6 @@
 import type { Model } from 'mongoose';
 import {
+  RateLimitCounter,
   User,
   Role,
   Permission,
@@ -86,6 +87,7 @@ import {
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- models have different document types
 export const ALL_MODELS: Model<any>[] = [
+  RateLimitCounter,
   User,
   Role,
   Permission,

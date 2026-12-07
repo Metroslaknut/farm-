@@ -11,7 +11,7 @@ import { recordHelpFeedback } from './help.service';
  */
 export function helpRouter(ctx: AppContext): Router {
   const router = Router();
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'helpRouter');
   router.post('/feedback', limits.helpFeedback, async (req, res) => {
     await recordHelpFeedback(parse(helpFeedbackSchema, req.body));
     res.status(204).end();

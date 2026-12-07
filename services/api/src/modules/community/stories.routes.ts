@@ -21,7 +21,7 @@ const id = (req: { params: Record<string, unknown> }) => parseObjectId(req.param
 
 export function storiesRouter(ctx: AppContext): Router {
   const router = Router();
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'storiesRouter');
   const policy = {
     allowedHosts: ctx.env.MEDIA_ALLOWED_HOSTS,
     production: ctx.env.NODE_ENV === 'production',

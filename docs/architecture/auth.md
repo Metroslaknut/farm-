@@ -124,7 +124,8 @@ Then sign in and enrol TOTP; admin permissions only become active after that.
 - Email/SMS delivery is an interface (`Notifier`); dev logs to console, production default drops messages
   until a provider is wired. Verification-required mode (`AUTH_REQUIRE_VERIFICATION`) is only usable once delivery exists.
   **As of 24 Nov 2026 staging runs with it on and no provider**: e-mail/phone sign-ups cannot complete there (Google works).
-- Rate-limit counters are in-memory per API instance; use a shared store (Redis) when scaling out.
+- Rate-limit counters are stored in MongoDB (`rate_limits`, hashed keys, TTL-expired) and shared by every API instance;
+  if the database cannot be reached a request is let through rather than refused.
 - Refresh tokens are returned in the JSON body for both clients. For Web, an `httpOnly` cookie is stronger — revisit with the Web auth UI.
 - Audit writes are not transactional with the change they describe (standalone MongoDB in tests; use a replica set + transactions for strict atomicity).
 - `register` returns 409 for an existing email/phone (account enumeration is mitigated only by rate limiting).

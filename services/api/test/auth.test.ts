@@ -1,6 +1,14 @@
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { RefreshToken, Role, Session, User, UserRole, VerificationToken } from '../src/models';
+import {
+  RateLimitCounter,
+  RefreshToken,
+  Role,
+  Session,
+  User,
+  UserRole,
+  VerificationToken,
+} from '../src/models';
 import {
   FORGOT_PASSWORD_RESPONSE_MS,
   MAX_HANDOFFS_PER_SESSION,
@@ -612,6 +620,28 @@ describe('rate limiting', () => {
       expect(res.body.error.code).toBe('RATE_LIMITED');
     } finally {
       await limited.stop();
+    }
+  });
+
+  it('two API instances share the counters, which hold no address or e-mail (M-20)', async () => {
+    const a = await startHarness({ RATE_LIMIT_ENABLED: 'true' });
+    const b = await startHarness({ RATE_LIMIT_ENABLED: 'true' });
+    try {
+      const login = (app: typeof a.app) =>
+        request(app)
+          .post('/api/v1/auth/login')
+          .send({ identifier: 'shared@example.test', password: 'whatever-123' });
+      for (let i = 0; i < 5; i++) expect((await login(a.app)).status).toBe(401);
+      for (let i = 0; i < 5; i++) expect((await login(b.app)).status).toBe(401);
+      // The 11th attempt is refused whichever instance it reaches.
+      expect((await login(a.app)).status).toBe(429);
+      expect((await login(b.app)).status).toBe(429);
+      const stored = JSON.stringify(await RateLimitCounter.find().lean());
+      expect(stored).not.toContain('shared@example.test');
+      expect(stored).not.toContain('127.0.0.1');
+    } finally {
+      await b.stop();
+      await a.stop();
     }
   });
 });

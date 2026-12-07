@@ -48,7 +48,7 @@ export function farmAnimalsRouter(ctx: AppContext): Router {
   // A photo from the user's device: the body is the image itself (any Content-Type; the bytes are sniffed).
   router.post(
     '/:animalId/photos',
-    rateLimits(ctx.env).upload,
+    rateLimits(ctx.env, 'farmAnimalsRouter').upload,
     express.raw({ type: () => true, limit: PHOTO_MAX_BYTES }),
     c.uploadPhoto,
   );
@@ -71,7 +71,7 @@ export function animalsRouter(ctx: AppContext): Router {
  */
 export function animalPhotosRouter(ctx: AppContext): Router {
   const router = Router();
-  router.get('/:key', rateLimits(ctx.env).photoRead, async (req, res) => {
+  router.get('/:key', rateLimits(ctx.env, 'animalPhotosRouter').photoRead, async (req, res) => {
     const photo = await readPhoto(String(req.params['key']));
     if (!photo) {
       res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Not found' } });

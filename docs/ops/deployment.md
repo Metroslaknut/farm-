@@ -13,7 +13,7 @@ guarantees the code and pipeline enforce. Vendor-specific wiring is the one part
 | **Database**             | MongoDB Atlas (replica set, M10+ for continuous backup)                          | Private endpoint or IP allow-list (never `0.0.0.0/0`); TLS only; separate users per purpose (below).                                                              |
 | **Object storage + CDN** | Photos/documents/video files                                                     | The API stores **links**, not files; list the CDN host in `MEDIA_ALLOWED_HOSTS` (API) and `WEB_MEDIA_HOSTS` (web CSP).                                            |
 | **Streaming**            | Cloudflare Stream (`VIDEO_PROVIDER=cloudflare`)                                  | Webhook secret set; playback host in `WEB_MEDIA_HOSTS`.                                                                                                           |
-| **Redis**                | **Not required today.**                                                          | Becomes necessary when running more than one API instance with realtime or shared rate limits (see "Scaling limits").                                             |
+| **Redis**                | **Not required today.**                                                          | Becomes necessary when running more than one API instance with realtime (see "Scaling limits"); rate limits are already shared through MongoDB.                   |
 | **Logging / monitoring** | Any log platform that ingests JSON lines + an uptime/alerting service            | See [monitoring.md](monitoring.md).                                                                                                                               |
 
 ## Environments
@@ -101,7 +101,7 @@ image in CI before relying on them. Without containers, `pnpm --filter @farmplus
 ## Scaling limits (read before running more than one API instance)
 
 - **Realtime** uses Socket.IO's in-memory adapter: with several instances, add the Redis adapter (and sticky sessions if long-polling is allowed). REST, unread counters and chat rate limits are already instance-safe (database-backed).
-- **Rate limits** (`express-rate-limit`) and the **analytics report cache** are in-process: limits are per instance, cached reports can differ between instances by up to the TTL.
+- **Rate limits** (`express-rate-limit`) keep their counters in MongoDB (`rate_limits`), so they hold across instances (one extra small write per limited request). The **analytics report cache** is in-process: cached reports can differ between instances by up to the TTL.
 - Housekeeping jobs (media/marketplace/orders cleanup) run on every instance every 10 minutes and are idempotent.
 - Request bodies are capped at 100 kB (JSON).
 

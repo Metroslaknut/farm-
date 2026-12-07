@@ -19,7 +19,7 @@ import { saveTipState, suggestions } from './tips.service';
  */
 export function assistantRouter(ctx: AppContext): Router {
   const router = Router();
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'assistantRouter');
   router.post('/ask', limits.assistant, async (req, res) => {
     const input = parse(assistantAskSchema, req.body);
     const token = /^Bearer\s+(\S+)$/i.exec(req.get('authorization') ?? '')?.[1];

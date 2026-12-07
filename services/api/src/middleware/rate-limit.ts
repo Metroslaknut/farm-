@@ -2,27 +2,47 @@ import type { Request, RequestHandler } from 'express';
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import type { ApiEnv } from '@farmplus/config/server';
 import { HttpError } from '../lib/errors';
+import { MongoRateLimitStore } from './rate-limit-store';
 
 const passthrough: RequestHandler = (_req, _res, next) => next();
 
+type Limiter = RequestHandler & { rateLimitStore?: MongoRateLimitStore };
+
 /**
- * Fixed-window limiter, per client IP unless `key` says otherwise. In-memory store: use a shared store (Redis) when
- * running multiple API instances.
+ * Fixed-window limiter, per client IP unless `key` says otherwise. The counters live in MongoDB (`rate_limits`), shared
+ * by every API instance (code review M-20); `rateLimits` names each one so their counters stay apart. If the database
+ * cannot be reached the request is let through: a limiter must not take the API down with it.
  */
 export function limiter(
   env: ApiEnv,
   options: { windowMs: number; limit: number; key?: (req: Request) => string },
 ): RequestHandler {
   if (!env.RATE_LIMIT_ENABLED) return passthrough;
-  return rateLimit({
+  const store = new MongoRateLimitStore();
+  const handler: Limiter = rateLimit({
     windowMs: options.windowMs,
     limit: options.limit,
+    store,
+    passOnStoreError: true,
     ...(options.key ? { keyGenerator: options.key } : {}),
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     handler: (_req, _res, next) =>
       next(new HttpError(429, 'RATE_LIMITED', 'Too many requests, please try again later')),
   });
+  handler.rateLimitStore = store;
+  return handler;
+}
+
+/**
+ * The API's limiters for one router. `scope` names that router (its function name), so each router keeps its own
+ * counters, as it did when every router held its limiters in memory; each limiter is named after its key.
+ */
+export function rateLimits(env: ApiEnv, scope = 'api') {
+  const limits = rateLimitTable(env);
+  for (const [name, handler] of Object.entries(limits))
+    (handler as Limiter).rateLimitStore?.setName(`${scope}.${name}`);
+  return limits;
 }
 
 const MINUTE = 60_000;
@@ -35,7 +55,7 @@ const ipAndAccount = (req: Request): string => {
   return `${ipKeyGenerator(req.ip ?? '')}|${account}`;
 };
 
-export const rateLimits = (env: ApiEnv) => ({
+const rateLimitTable = (env: ApiEnv) => ({
   register: limiter(env, { windowMs: 60 * MINUTE, limit: 10 }),
   /** Password sign-in: 10 tries per account per client address… */
   login: limiter(env, { windowMs: 15 * MINUTE, limit: 10, key: ipAndAccount }),

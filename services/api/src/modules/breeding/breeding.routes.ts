@@ -91,7 +91,7 @@ export function breedingRouter(ctx: AppContext): Router {
   // A photo from the user's device: the body is the image itself (bytes sniffed, same limits as animal photos).
   router.post(
     '/:id/photos',
-    rateLimits(ctx.env).upload,
+    rateLimits(ctx.env, 'breedingRouter').upload,
     express.raw({ type: () => true, limit: PHOTO_MAX_BYTES }),
     async (req, res) => {
       const bytes = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);

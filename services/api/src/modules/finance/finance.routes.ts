@@ -85,7 +85,7 @@ const idempotencyKey = (req: Request): string => {
 /** `/api/v1/payments` — the buyer starts and follows payments for their own orders. */
 export function paymentsRouter(ctx: AppContext): Router {
   const router = Router();
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'paymentsRouter');
   const d = financeDeps(ctx);
   router.use(authenticate(ctx));
 
@@ -135,7 +135,7 @@ export function paymentsRouter(ctx: AppContext): Router {
 /** `/api/v1/wallet` — the signed-in seller's own earnings balance, payout account and withdrawals. */
 export function walletRouter(ctx: AppContext): Router {
   const router = Router();
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'walletRouter');
   router.use(authenticate(ctx));
   router.use((_req, res, next) => {
     res.setHeader('cache-control', 'no-store');
@@ -181,7 +181,7 @@ export function walletRouter(ctx: AppContext): Router {
 /** `/api/v1/admin/finance` — every route names its own permission. */
 export function adminFinanceRouter(ctx: AppContext): Router {
   const router = Router();
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'adminFinanceRouter');
   const d = financeDeps(ctx);
   router.use(authenticate(ctx));
   router.use((_req, res, next) => {
