@@ -33,8 +33,10 @@ shows icon + text, not colour alone. App is light-only (`userInterfaceStyle: lig
 ## API client
 
 One shared `@farmplus/api-client` instance (`src/api/client.ts`): base URL from `config/env.ts`, access token attached from memory, one automatic
-refresh + retry on 401. URL resolution (`api-url.ts`): explicit `EXPO_PUBLIC_API_BASE_URL` wins (Android emulator: `localhost`→`10.0.2.2`);
-in dev with no value it uses the machine serving the bundle (works on real phones); production **requires** an `https://` URL and never falls
+refresh + retry on 401. URL resolution (`api-url.ts`): explicit `EXPO_PUBLIC_API_BASE_URL` wins (Android emulator only: `localhost`→`10.0.2.2`);
+in dev with no value the Android emulator uses `10.0.2.2`, a real device the LAN address of the machine serving the bundle (never an
+`*.exp.direct` tunnel host), and the iOS simulator — which JavaScript cannot tell from an iPhone without `expo-device` — the LAN
+address too (set `EXPO_PUBLIC_API_BASE_URL=http://localhost:4000` to pin it; see `docs/ops/environments.md`); production **requires** an `https://` URL and never falls
 back to localhost — otherwise the app shows a configuration-error screen instead of failing mysteriously. Only `EXPO_PUBLIC_*` variables exist
 in the bundle (anyone with the app can read them): a test fails if mobile code references server secrets.
 Expo reads env files from `apps/mobile/` (not the repo-root `.env`).
@@ -57,20 +59,25 @@ via NetInfo; `toViewError` maps "no response" → "Can't connect", 401 → sessi
 
 Scheme `farmplus://`. Routes: `farm/:id animal/:id videos/:id live/:id marketplace/:id product/:id chat[/:id] wallet notifications` + tabs.
 Every incoming URL passes `+native-intent.tsx` → `toRoute()` allow-list (ids `[A-Za-z0-9_-]{1,64}`); anything else (other paths, traversal,
-other schemes, `http://`) opens Home. Expo Go form `exp://host/--/path` is accepted for development. Post-login return targets go through
+other schemes, `http://`) opens Home. `https://` links are accepted only from `FARMPLUS_LINK_HOST` (exposed to the app as
+`extra.linkHost`), and the Expo Go form `exp://host/--/path` only in development (`__DEV__`). Post-login return targets go through
 `safeRedirect()` (internal paths only — open-redirect safe). Screens needing an account use `RequireAuth` (sign-in prompt that returns the user).
 HTTPS universal/app links: set `FARMPLUS_LINK_HOST` at build time (adds `associatedDomains` / Android `intentFilters`) and host
 `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json` on that domain (not done here).
 
 ## Permissions
 
-`app.json` plugins declare Thai + English rationale strings for camera, microphone and photo-library access, `RECORD_AUDIO` on Android, and
-block the legacy storage permissions. `src/lib/permissions.ts` requests them just-in-time and returns `granted | denied | blocked`
-(blocked → `openAppSettings()`). Community photo selection uses the system picker and handles denied/blocked access with a Settings action. Camera and microphone prompts remain unused because native live hosting is deferred.
+`app.json` declares only the photo-library purpose string (Thai + English, through the `expo-image-picker` plugin) and blocks the
+legacy storage permissions. Camera and microphone are not declared: native live hosting is deferred, `expo-camera` is not installed, and
+the picker plugin's `cameraPermission: false` / `microphonePermission: false` remove Android `CAMERA` / `RECORD_AUDIO` from every
+library's manifest. Photos and videos are chosen with the system picker, which needs no runtime permission, so none is requested;
+picker failures show a message. `src/lib/permissions.ts` keeps `openAppSettings()` for a future feature that needs a permission
+(results map to `granted | denied | blocked`). The combined Thai + English purpose string stays in one value: per-language strings
+would need `expo.locales` files.
 
 ## Native live hosting proposal
 
-The candidate is `react-native-webrtc` with the Expo community config plugin and a WHIP signaling adapter. It requires an Expo development build; it cannot run in Expo Go. Do not add it until a version pair is verified for this repo's Expo SDK 57 / React Native 0.86. It adds native WebRTC binaries (bundle growth varies by platform/build configuration), camera and microphone usage strings, Android `CAMERA` and `RECORD_AUDIO` permissions, and a rebuild whenever native dependencies change. The existing `expo-camera` rationale strings already cover camera/microphone use. RTMP would need a separate native encoder and should be evaluated only if WHIP is unavailable; no RTMP library is selected. Until then, live starts in the system browser. See [Expo's custom native code guide](https://docs.expo.dev/workflow/customizing/) and [react-native-webrtc](https://github.com/react-native-webrtc/react-native-webrtc).
+The candidate is `react-native-webrtc` with the Expo community config plugin and a WHIP signaling adapter. It requires an Expo development build; it cannot run in Expo Go. Do not add it until a version pair is verified for this repo's Expo SDK 57 / React Native 0.86. It adds native WebRTC binaries (bundle growth varies by platform/build configuration), camera and microphone usage strings, Android `CAMERA` and `RECORD_AUDIO` permissions, and a rebuild whenever native dependencies change. Camera and microphone purpose strings must be added back with it (they were removed while unused). RTMP would need a separate native encoder and should be evaluated only if WHIP is unavailable; no RTMP library is selected. Until then, live starts in the system browser. See [Expo's custom native code guide](https://docs.expo.dev/workflow/customizing/) and [react-native-webrtc](https://github.com/react-native-webrtc/react-native-webrtc).
 
 ## Verified / not verified
 

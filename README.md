@@ -81,9 +81,9 @@ BOOTSTRAP_ADMIN_PASSWORD='choose-a-long-passphrase' \
 | Admin  | `pnpm dev:web` → http://localhost:5173/admin | Sign in with a staff account; admins must enrol MFA first (Security page) |
 | Worker | `pnpm dev:worker`                            | Logs startup and idles until SIGINT/SIGTERM                               |
 
-Start the API first so Web and Mobile can show the API health status.
-On a **physical phone or simulator** nothing needs configuring in development: the app finds the API on the machine serving the
-bundle (port 4000). Override with `EXPO_PUBLIC_API_BASE_URL` in `apps/mobile/.env` (Expo reads env files from the app folder);
+Start the API first: Web and Mobile load their data from it (in the browser a `502` means the API is not running).
+On a **physical phone, simulator or emulator** nothing needs configuring in development: the app finds the API on the machine serving
+the bundle (port 4000; `10.0.2.2` on the Android emulator, see `docs/ops/environments.md` for each target and for social sign-in). Override with `EXPO_PUBLIC_API_BASE_URL` in `apps/mobile/.env` (Expo reads env files from the app folder);
 production builds require an `https://` value. Start the API with `CORS_ORIGINS` including `http://localhost:8081` only if you use Expo web.
 
 ### Production-style run

@@ -46,6 +46,25 @@ describe('dependency audit policy', () => {
     expect(evaluate({ x: adv('G3', 'moderate', 'apps__mobile') }, []).failures).toEqual([]);
   });
 
+  it('fails a waiver from 30 days before it expires, so it is renewed before it lapses', () => {
+    const now = new Date('2026-12-02T00:00:00Z');
+    const tooling = { x: adv('G4', 'high', 'apps__mobile') };
+    const at = (expires: string) => evaluate(tooling, [waiver('G4', expires)], now).failures;
+    expect(at('2027-01-31')).toEqual([]); // 60 days left
+    expect(at('2027-01-02')).toEqual([]); // 31 days left
+    expect(at('2027-01-01').join()).toMatch(/expires on 2027-01-01 \(in 30 days\)/);
+    expect(at('2026-12-03').join()).toMatch(/in 1 days/);
+    expect(at('2026-12-02').join()).toMatch(/expired/);
+  });
+
+  it('warns (without failing) about a waiver that matches no current advisory', () => {
+    const r = evaluate({ x: adv('G5', 'high', 'apps__mobile') }, [waiver('G5'), waiver('G6')]);
+    expect(r.failures).toEqual([]);
+    expect(r.warnings).toHaveLength(1);
+    expect(r.warnings[0]).toMatch(/G6.*no longer matches any advisory/);
+    expect(evaluate({}, []).warnings).toEqual([]);
+  });
+
   it('every committed waiver is complete and unexpired', () => {
     const { waivers } = JSON.parse(
       readFileSync(join(process.cwd(), '../../docs/qa/audit-waivers.json'), 'utf8'),

@@ -1,4 +1,5 @@
 import { apiErrorMessage, validationMessage } from '@farmplus/i18n';
+import { t } from '@/i18n';
 import { getLocale } from '@/i18n/locale';
 
 /**
@@ -24,7 +25,7 @@ const USER_FACING = new Set(['AppError', 'FlowError']);
 export function errorText(error: unknown): string {
   const locale = getLocale();
   if (!(error instanceof Error))
-    return locale === 'en' ? 'Something went wrong' : apiErrorMessage(locale, undefined);
+    return locale === 'en' ? t('errors', 'errorTitle') : apiErrorMessage(locale, undefined);
   if (USER_FACING.has(error.name)) return error.message;
   const details = (error as { details?: { message?: unknown }[] }).details;
   const first = Array.isArray(details)

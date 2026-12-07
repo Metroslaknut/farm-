@@ -1,6 +1,8 @@
 import type { ImagePickerAsset } from 'expo-image-picker';
 import { appConfig } from '@/config/env';
 import { session } from '@/auth/session';
+import { t } from '@/i18n';
+import { AppError } from '@/lib/messages';
 
 export interface UploadedCommunityPhoto {
   key: string;
@@ -28,14 +30,14 @@ function readLocalBlob(uri: string): Promise<Blob> {
     const request = new XMLHttpRequest();
     request.responseType = 'blob';
     request.onload = () => resolve(request.response as Blob);
-    request.onerror = () => reject(new Error('Unable to read selected photo'));
+    request.onerror = () => reject(new AppError(t('community', 'new.photoReadFailed')));
     request.open('GET', uri);
     request.send();
   });
 }
 
 async function send(asset: ImagePickerAsset, token: string): Promise<UploadedCommunityPhoto> {
-  if (!appConfig.apiBaseUrl) throw new Error('API is not configured');
+  if (!appConfig.apiBaseUrl) throw new AppError(t('community', 'new.photoNotConfigured'));
   const blob = await readLocalBlob(asset.uri);
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
@@ -50,16 +52,19 @@ async function send(asset: ImagePickerAsset, token: string): Promise<UploadedCom
         try {
           resolve(JSON.parse(request.responseText) as UploadedCommunityPhoto);
         } catch {
-          reject(new Error('Invalid photo upload response'));
+          reject(new AppError(t('community', 'new.photoInvalidResponse')));
         }
       } else
         reject(
-          Object.assign(new Error(`Photo upload failed (${request.status})`), {
-            status: request.status,
-          }),
+          Object.assign(
+            new AppError(t('community', 'new.photoUploadFailed', { status: request.status })),
+            {
+              status: request.status,
+            },
+          ),
         );
     };
-    request.onerror = () => reject(new Error('Photo upload network error'));
+    request.onerror = () => reject(new AppError(t('community', 'new.photoNetwork')));
     request.send(blob);
   });
 }
@@ -70,7 +75,7 @@ export async function uploadCommunityPhoto(
 ): Promise<UploadedCommunityPhoto> {
   let token = session.getAccessToken();
   if (!token && (await session.refresh())) token = session.getAccessToken();
-  if (!token) throw new Error('Sign in again to upload photos');
+  if (!token) throw new AppError(t('community', 'new.photoSignIn'));
   try {
     return await send(asset, token);
   } catch (error) {
