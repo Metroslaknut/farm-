@@ -87,14 +87,3 @@ export interface StoryReactionResult {
   type?: ReactionType | null;
   reactionCount: number;
 }
-
-/** Reply to a story: stored with the story and delivered to the author as a notification. */
-export interface StoryReplyInput {
-  body: string;
-}
-
-export interface StoryReplyResult {
-  id: string;
-  body: string;
-  createdAt: string;
-}

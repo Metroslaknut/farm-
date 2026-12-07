@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- response bodies are inspected loosely in tests */
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AuditLog, Media, Post, VideoMetric } from '../src/models';
 import { runMediaCleanup } from '../src/modules/media/cleanup.service';
 import {
@@ -308,6 +308,36 @@ describe('visibility and the vertical feed', () => {
     expect(publicPlayback.status).toBe(200);
     expect(publicPlayback.body.url).toContain('/media/dev/files/');
     expect(publicPlayback.headers['cache-control']).toBe('no-store');
+  });
+
+  it('re-uses one signed playback per asset instead of asking the provider on every request', async () => {
+    const owner = await createUser(h.app);
+    const viewer = await createUser(h.app);
+    const videoId = await readyVideo(h.app, owner);
+    expect(
+      (
+        await send('post', owner, '/posts', {
+          body: 'Cached playback',
+          media: [{ kind: 'video', mediaId: videoId }],
+        })
+      ).status,
+    ).toBe(201);
+    const sign = vi.spyOn(p, 'signedPlayback');
+    try {
+      const urls: string[] = [];
+      for (let i = 0; i < 5; i++) {
+        const res = await request(h.app).get(`${API}/videos/public/${videoId}/playback`);
+        expect(res.status).toBe(200);
+        urls.push(pathOf(res.body.url));
+      }
+      const signed = await get(viewer, `/videos/${videoId}/playback`);
+      expect(signed.status).toBe(200);
+      expect(new Set(urls).size).toBe(1);
+      expect(sign).toHaveBeenCalledTimes(1);
+      expect(Date.parse(signed.body.expiresAt)).toBeGreaterThan(Date.now() + 15 * 60_000);
+    } finally {
+      sign.mockRestore();
+    }
   });
 
   it('shows only ready + published videos according to visibility; processing and failed stay private to the creator', async () => {

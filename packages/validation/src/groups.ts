@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { GROUP_ASSIGNABLE_ROLES, GROUP_VISIBILITIES } from '@farmplus/shared-types';
+import { noControlChars } from './text';
 
 const plainText = (max: number) =>
   z
@@ -7,14 +8,12 @@ const plainText = (max: number) =>
     .trim()
     .min(1)
     .max(max)
-    // eslint-disable-next-line no-control-regex -- reject control characters in user-authored text
-    .refine((value) => !/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(value));
+    .refine(noControlChars({ allowBidi: true }));
 const description = z
   .string()
   .trim()
   .max(500)
-  // eslint-disable-next-line no-control-regex -- reject control characters in user-authored text
-  .refine((value) => !/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(value));
+  .refine(noControlChars({ allowBidi: true }));
 
 export const createGroupSchema = z
   .object({
@@ -67,4 +66,3 @@ export type CreateGroupInput = z.infer<typeof createGroupSchema>;
 export type UpdateGroupInput = z.infer<typeof updateGroupSchema>;
 export type GroupListQuery = z.infer<typeof groupListQuerySchema>;
 export type GroupMemberQuery = z.infer<typeof groupMemberQuerySchema>;
-export type GroupPostsQuery = z.infer<typeof groupPostsQuerySchema>;

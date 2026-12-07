@@ -472,6 +472,7 @@ export const historyQuerySchema = z.object({
   /** Comma separated subset of HISTORY_EVENT_TYPES. */
   types: z
     .string()
+    .max(500)
     .optional()
     .transform((v) =>
       v
@@ -481,7 +482,7 @@ export const historyQuerySchema = z.object({
             .filter(Boolean)
         : undefined,
     )
-    .pipe(z.array(z.enum(HISTORY_EVENT_TYPES)).optional()),
+    .pipe(z.array(z.enum(HISTORY_EVENT_TYPES)).max(HISTORY_EVENT_TYPES.length).optional()),
   from: dateOnly.optional(),
   to: dateOnly.optional(),
   includeVoided: z.enum(['true', 'false']).default('true'),

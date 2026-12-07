@@ -16,15 +16,6 @@ export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
 /** Orders and moderation outcomes affect money and account standing, so they cannot be switched off. */
 export const LOCKED_CATEGORIES: readonly NotificationCategory[] = ['orders', 'moderation'];
 
-export const NOTIFICATION_CATEGORY_LABEL: Record<NotificationCategory, string> = {
-  orders: 'Orders & shipping',
-  offers: 'Offers & counter-offers',
-  farm: 'Farm activity',
-  moderation: 'Moderation & account decisions',
-  messages: 'Messages',
-  social: 'Community & social',
-};
-
 export const NOTIFICATION_TYPES = [
   'order.placed',
   'order.paid',

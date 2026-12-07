@@ -10,6 +10,7 @@ import {
   type SellerVerificationStatus,
   type SubscriptionStatus,
   type UserStatus,
+  PROFILE_LIMITS,
 } from '@farmplus/shared-types';
 
 export interface UserAttrs {
@@ -60,7 +61,7 @@ const userSchema = new Schema<UserAttrs>(
     avatarPhotoKey: { type: String, default: null },
     coverUrl: { type: String, default: null },
     coverPhotoKey: { type: String, default: null },
-    bio: { type: String, default: null, maxlength: 300 },
+    bio: { type: String, default: null, maxlength: PROFILE_LIMITS.bio },
     profilePrivacy: { type: String, enum: PROFILE_PRIVACIES, default: 'public' },
     lastSeenAt: { type: Date, default: null },
     locale: { type: String, default: null },
