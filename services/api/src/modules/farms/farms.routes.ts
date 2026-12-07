@@ -21,7 +21,7 @@ import { farmsController as c } from './farms.controller';
  */
 export function farmsRouter(ctx: AppContext): Router {
   const router = Router();
-  const limit = rateLimits(ctx.env);
+  const limit = rateLimits(ctx.env, 'farmsRouter');
   router.use(authenticate(ctx));
 
   router.post('/', c.create);

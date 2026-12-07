@@ -70,7 +70,7 @@ const requireVideoProvider =
 /** `/api/v1/videos` — every route needs a signed-in, active user. */
 export function videosRouter(ctx: AppContext): Router {
   const router = Router();
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'videosRouter');
   const deps = { env: ctx.env, video: ctx.video };
   router.get(
     '/public/:id/playback',
@@ -172,7 +172,7 @@ export function videosRouter(ctx: AppContext): Router {
 /** `/api/v1/live` */
 export function liveRouter(ctx: AppContext): Router {
   const router = Router();
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'liveRouter');
   router.get('/public', authenticateOptional(ctx), limits.assistant, async (req, res) => {
     const limit = Number(req.query['limit'] ?? 20);
     if (!Number.isInteger(limit) || limit < 1 || limit > 50)

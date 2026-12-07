@@ -8,7 +8,7 @@ import type { AuthService } from '../services/auth.service';
 export function authRouter(ctx: AppContext, auth: AuthService): Router {
   const router = Router();
   const c = authController(auth);
-  const limit = rateLimits(ctx.env);
+  const limit = rateLimits(ctx.env, 'authRouter');
   const requireAuth = authenticate(ctx);
 
   // Credentials and tokens must never be cached by browsers or proxies.

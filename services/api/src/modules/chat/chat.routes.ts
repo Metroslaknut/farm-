@@ -48,7 +48,7 @@ import {
 /** `/api/v1/notifications` — the caller's own notifications, unread counters and preferences. */
 export function notificationsRouter(ctx: AppContext): Router {
   const router = Router();
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'notificationsRouter');
   router.use(authenticate(ctx));
   router.get('/', limits.notifications, async (req, res) => {
     res.json(
@@ -87,7 +87,7 @@ export function notificationsRouter(ctx: AppContext): Router {
 /** `/api/v1/conversations` — buyer ↔ farm chat. Every route authorizes the caller against the conversation. */
 export function conversationsRouter(ctx: AppContext): Router {
   const router = Router();
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'conversationsRouter');
   router.use(authenticate(ctx));
   router.get('/', limits.chatRead, async (req, res) => {
     res.json(
@@ -152,7 +152,7 @@ export function conversationsRouter(ctx: AppContext): Router {
 /** `/api/v1/admin/chat` — moderation of reported messages (`content.moderate`). Moderators never browse conversations. */
 export function adminChatRouter(ctx: AppContext): Router {
   const router = Router();
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'adminChatRouter');
   router.use(authenticate(ctx));
   router.use((req, _res, next) => {
     if (!requireActor(req).access.permissions.has('content.moderate')) throw forbidden();
