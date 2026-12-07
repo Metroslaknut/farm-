@@ -8,7 +8,7 @@ Expo SDK 57 · React Native 0.86 · Expo Router (file-based) · TypeScript. iOS 
 app/                     Expo Router routes (spec layout)
   _layout.tsx            providers, splash gate, root Stack
   (auth)/                sign-in, register (modal group)
-  (tabs)/                Home · Videos · Market · My Farm · Profile
+  (tabs)/                Home · Market · Community · My Farm · Profile
   farm/ animal/ videos/ live/ marketplace/ product/ wallet/ chat/ notifications/   detail + feature stubs
   +native-intent.tsx     deep-link allow-list;  +not-found.tsx
 src/
@@ -21,7 +21,14 @@ src/
   lib/                   deep-links.ts · permissions.ts
 ```
 
-Community/video/live feature screens remain native Expo routes. The Home tab combines the public/authenticated community feed, a horizontal live-now strip, and post/photo/video/live actions. Photo posts use the existing community photo endpoint; video upload keeps the existing direct-upload flow and native playback uses `expo-video`. Live hosting opens the configured web `/live/host` route (`EXPO_PUBLIC_WEB_BASE_URL`) because Expo Go cannot load a native broadcaster.
+Community/video/live feature screens remain native Expo routes. As on the web (2026-12-01): the **Home** tab is the
+web home page (areas, offers, latest animals, a community card, why FARM+; shop and selling open on the website via
+`EXPO_PUBLIC_WEB_BASE_URL` and are hidden without it), and the **Community** tab, in the middle, is the Facebook-like
+feed: its own bar (title · search · messages), sections Feed / Videos (`/videos`, formerly a tab) / Live, "What's
+happening on your farm?" with Photo · Video · Go live, who is live now, cards edge to edge, pull to refresh, skeleton
+and empty states. Guests read the public feed. Photo posts use the existing community photo endpoint; video upload keeps
+the existing direct-upload flow and native playback uses `expo-video`. Live hosting opens the configured web
+`/live/host` route because Expo Go cannot load a native broadcaster (WebRTC needs a development build).
 
 ## Theme (white + red)
 

@@ -49,10 +49,10 @@ function Navigator() {
       <Stack.Screen name="farm/[id]/animals/index" options={detail(t('header.animals'))} />
       <Stack.Screen name="farm/[id]/animals/new" options={detail(t('header.registerAnimal'))} />
       <Stack.Screen name="animal/[id]" options={detail(t('header.animal'))} />
-      <Stack.Screen name="community/index" options={detail(t('header.community'))} />
       <Stack.Screen name="community/new" options={detail(t('header.newPost'))} />
       <Stack.Screen name="community/[id]" options={detail(t('header.post'))} />
       <Stack.Screen name="community/user/[id]" options={detail(t('header.profile'))} />
+      <Stack.Screen name="videos/index" options={detail(t('header.videos'))} />
       <Stack.Screen name="videos/upload" options={detail(t('header.uploadVideo'))} />
       <Stack.Screen name="videos/mine" options={detail(t('header.myVideos'))} />
       <Stack.Screen name="videos/[id]" options={detail(t('header.video'))} />
