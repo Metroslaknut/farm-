@@ -129,7 +129,8 @@ Then sign in and enrol TOTP; admin permissions only become active after that.
 - Refresh tokens are returned in the JSON body for both clients. For Web, an `httpOnly` cookie is stronger — revisit with the Web auth UI.
 - Audit writes are not transactional with the change they describe (standalone MongoDB in tests; use a replica set + transactions for strict atomicity).
 - `register` returns 409 for an existing email/phone (account enumeration is mitigated only by rate limiting).
-- No concurrent-refresh grace window: two simultaneous refreshes with the same token log the user out.
+- Concurrent refresh: a refresh token rotated less than 10 s ago may be exchanged once more (two tabs or a retried
+  request refreshing at the same moment, audited as `auth.refresh_concurrent`); any other re-use still revokes the session.
 - Web UI: sign-in (with "send the link again" when the API answers `ACCOUNT_NOT_VERIFIED`), register, check-email,
   verify-phone, `/farms/verify-email?token=`, `/farms/forgot-password` and `/farms/reset-password?token=` (the token is
   removed from the address bar on arrival). A real e-mail provider must build its links to exactly these two paths.

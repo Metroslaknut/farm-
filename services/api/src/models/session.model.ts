@@ -58,6 +58,11 @@ export interface RefreshTokenAttrs {
   expiresAt: Date;
   /** Set when exchanged for a new token; presenting it again signals theft. */
   rotatedAt?: Date | null;
+  /**
+   * Set when the token was presented once more within the concurrent-refresh grace window (two tabs or two requests
+   * refreshing at the same moment). Only one such extra exchange is allowed; anything else is treated as theft.
+   */
+  graceUsedAt?: Date | null;
   createdAt: Date;
 }
 const refreshTokenSchema = new Schema<RefreshTokenAttrs>(
@@ -67,6 +72,7 @@ const refreshTokenSchema = new Schema<RefreshTokenAttrs>(
     tokenHash: { type: String, required: true, unique: true },
     expiresAt: { type: Date, required: true, index: { expireAfterSeconds: 0 } },
     rotatedAt: { type: Date, default: null },
+    graceUsedAt: { type: Date, default: null },
     createdAt: { type: Date, default: Date.now },
   },
   { collection: 'refresh_tokens' },
