@@ -78,7 +78,7 @@ async function adminSignIn(page: Page, staff: Staff, then: string): Promise<void
   await page.goto('/admin/login');
   await page.getByLabel('Email or phone').fill(staff.email);
   await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.getByLabel('Authenticator code or recovery code').fill(staff.recoveryCodes.shift()!);
   await page.getByRole('button', { name: 'Verify' }).click();
   await expect(page).not.toHaveURL(/\/admin\/login/);

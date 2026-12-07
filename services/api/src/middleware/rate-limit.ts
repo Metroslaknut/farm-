@@ -78,6 +78,8 @@ const rateLimitTable = (env: ApiEnv) => ({
   // Device quick unlock has its own limits (never shared with the password login, QA #13): per address, and per
   // device so one phone's PIN cannot be tried from many addresses (the server also locks the device itself).
   deviceLogin: limiter(env, { windowMs: 15 * MINUTE, limit: 30 }),
+  // Passkey sign-in (options + answer): its own limit per address, not shared with /login.
+  passkeyLogin: limiter(env, { windowMs: 15 * MINUTE, limit: 60 }),
   deviceLoginDevice: limiter(env, { windowMs: 15 * MINUTE, limit: 10, key: byDevice }),
   refresh: limiter(env, { windowMs: 15 * MINUTE, limit: 60 }),
   sensitive: limiter(env, { windowMs: 60 * MINUTE, limit: 10 }),

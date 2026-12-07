@@ -1,6 +1,6 @@
 import { Schema, model, type Types } from 'mongoose';
 
-export type SessionOrigin = 'login' | 'handoff' | 'device';
+export type SessionOrigin = 'login' | 'handoff' | 'device' | 'passkey';
 
 export interface SessionAttrs {
   _id: Types.ObjectId;
@@ -36,7 +36,7 @@ const sessionSchema = new Schema<SessionAttrs>(
   {
     userId: { type: Schema.Types.ObjectId, required: true, index: true },
     mfaVerified: { type: Boolean, default: false },
-    via: { type: String, enum: ['login', 'handoff', 'device'] },
+    via: { type: String, enum: ['login', 'handoff', 'device', 'passkey'] },
     deviceId: { type: Schema.Types.ObjectId, default: null },
     userAgent: { type: String, maxlength: 300 },
     ip: { type: String },

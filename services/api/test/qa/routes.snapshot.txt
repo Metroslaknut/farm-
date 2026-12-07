@@ -1,5 +1,6 @@
 DELETE /api/v1/admin/chat/restrictions/:userId
 DELETE /api/v1/auth/devices/:id
+DELETE /api/v1/auth/passkeys/:id
 DELETE /api/v1/auth/sessions/:id
 DELETE /api/v1/comments/:id
 DELETE /api/v1/comments/:id/reactions
@@ -62,6 +63,7 @@ GET /api/v1/auth/me
 GET /api/v1/auth/oauth/:provider/callback
 GET /api/v1/auth/oauth/:provider/start
 GET /api/v1/auth/oauth/providers
+GET /api/v1/auth/passkeys
 GET /api/v1/auth/sessions
 GET /api/v1/conversations
 GET /api/v1/conversations/:id
@@ -227,6 +229,10 @@ POST /api/v1/auth/mfa/enable
 POST /api/v1/auth/mfa/setup
 POST /api/v1/auth/mfa/verify
 POST /api/v1/auth/oauth/exchange
+POST /api/v1/auth/passkeys
+POST /api/v1/auth/passkeys/login
+POST /api/v1/auth/passkeys/login/options
+POST /api/v1/auth/passkeys/register/options
 POST /api/v1/auth/password/change
 POST /api/v1/auth/password/forgot
 POST /api/v1/auth/password/reset

@@ -12,7 +12,7 @@ import { HttpError, conflict, forbidden, notFound, unauthorized } from '../lib/e
 import { hashPassword, verifyAgainstDummy, verifyPassword } from '../lib/password';
 import { Session, User, UserDevice, type UserDeviceDoc } from '../models';
 import { recordAudit } from './audit.service';
-import { revokeSession } from './session.service';
+import { isRecentSignIn, revokeSession } from './session.service';
 import type { AuthService } from './auth.service';
 
 /**
@@ -65,10 +65,7 @@ export class DeviceService {
       if (!(await verifyPassword(input.password, user.passwordHash)))
         throw unauthorized('The password is incorrect', 'INVALID_CREDENTIALS');
     } else {
-      const recent =
-        session.via === 'login' &&
-        session.createdAt.getTime() > Date.now() - DEVICE_UNLOCK.recentSignInMinutes * MINUTE;
-      if (!recent)
+      if (!isRecentSignIn(session))
         throw forbidden(
           'Enter your password again to set up quick unlock',
           'RECENT_SIGN_IN_REQUIRED',

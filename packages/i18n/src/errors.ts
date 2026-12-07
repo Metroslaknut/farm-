@@ -49,6 +49,9 @@ export const apiErrors = defineMessages({
       'กรอก PIN ผิดหลายครั้ง เครื่องนี้ถูกล็อกชั่วคราว ลองใหม่ภายหลังหรือใช้รหัสผ่านแทน',
     DEVICE_LIMIT: 'ลงทะเบียนเข้าสู่ระบบด่วนครบจำนวนเครื่องแล้ว ลบเครื่องเก่าในหน้าความปลอดภัยก่อน',
     RECENT_SIGN_IN_REQUIRED: 'กรุณากรอกรหัสผ่านปัจจุบันเพื่อยืนยันรายการนี้',
+    PASSKEY_FAILED: 'ตรวจสอบ Passkey ไม่สำเร็จ กรุณาลองอีกครั้ง',
+    PASSKEY_LIMIT: 'มี Passkey ครบจำนวนแล้ว ลบอันเก่าก่อน',
+    PASSKEYS_NOT_AVAILABLE: 'เว็บไซต์นี้ยังใช้ Passkey ไม่ได้',
     INVALID_RESET_TOKEN: 'ลิงก์ตั้งรหัสผ่านใหม่ไม่ถูกต้องหรือหมดอายุแล้ว',
     INVALID_VERIFICATION: 'รหัสหรือลิงก์ยืนยันไม่ถูกต้องหรือหมดอายุแล้ว',
     INVALID_TICKET: 'การเข้าสู่ระบบนี้หมดอายุแล้ว กรุณาลองใหม่อีกครั้ง',
@@ -286,6 +289,9 @@ export const apiErrors = defineMessages({
     DEVICE_LIMIT:
       'Quick unlock is already set up on the maximum number of devices. Remove an old one under Security first.',
     RECENT_SIGN_IN_REQUIRED: 'Enter your current password to confirm this.',
+    PASSKEY_FAILED: 'The passkey could not be checked. Please try again.',
+    PASSKEY_LIMIT: 'You already have the maximum number of passkeys. Remove one first.',
+    PASSKEYS_NOT_AVAILABLE: 'Passkeys are not available on this site.',
     INVALID_RESET_TOKEN: 'This password reset link is invalid or has expired.',
     INVALID_VERIFICATION: 'This verification code or link is invalid or has expired.',
     INVALID_TICKET: 'This sign-in has expired. Please try again.',
@@ -501,6 +507,7 @@ export const validationMessages: Record<string, string> = {
   // --- packages/validation: shared ---
   'Invalid id': 'รหัสอ้างอิงไม่ถูกต้อง',
   'Invalid device key': 'ข้อมูลเครื่องไม่ถูกต้อง กรุณาตั้งค่าเข้าสู่ระบบด่วนใหม่',
+  'Invalid passkey data': 'ข้อมูล Passkey ไม่ถูกต้อง กรุณาลองอีกครั้ง',
   'The PIN must be 6 digits': 'PIN ต้องเป็นตัวเลข 6 หลัก',
   'This PIN is too easy to guess': 'PIN นี้เดาง่ายเกินไป เลี่ยงเลขเรียงหรือเลขซ้ำ',
   'Use a different key for Face ID': 'ต้องใช้คีย์แยกสำหรับการสแกนใบหน้า',

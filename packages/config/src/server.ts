@@ -286,6 +286,23 @@ const apiEnvObject = baseServerEnvSchema.extend({
   /** Server-side only. */
   OAUTH_FACEBOOK_APP_SECRET: z.string().min(1).optional(),
   /** The exact URLs a social sign-in may return to (web callback page, mobile deep link), comma-separated. */
+  /**
+   * Passkeys (WebAuthn) on the web. Origins where passkeys may be used (default: CORS_ORIGINS) and the RP ID they are
+   * bound to (default: the host of the first origin). Development without origins accepts localhost only.
+   */
+  WEBAUTHN_ORIGINS: z
+    .string()
+    .default('')
+    .transform((value) =>
+      value
+        .split(',')
+        .map((origin) => origin.trim())
+        .filter(Boolean),
+    ),
+  WEBAUTHN_RP_ID: z
+    .string()
+    .regex(/^[a-z0-9.-]+$/i, 'a host name, e.g. farmplus.example (no scheme or port)')
+    .optional(),
   OAUTH_RETURN_URLS: z
     .string()
     .default('')
@@ -338,6 +355,33 @@ export const apiEnvSchema = apiEnvObject
       if (env.NODE_ENV === 'production' && parsed.protocol === 'http:')
         issue('OAUTH_RETURN_URLS', `"${url}" must use https in production`);
       if (parsed.hash) issue('OAUTH_RETURN_URLS', `"${url}" must not contain a #fragment`);
+    }
+    // Passkeys: exact origins; in production https, and the RP ID must be each origin's host or a parent domain.
+    const passkeyOrigins = env.WEBAUTHN_ORIGINS.length ? env.WEBAUTHN_ORIGINS : env.CORS_ORIGINS;
+    for (const origin of env.WEBAUTHN_ORIGINS) {
+      let parsed: URL | null = null;
+      try {
+        parsed = new URL(origin);
+      } catch {
+        /* reported below */
+      }
+      if (!parsed || parsed.origin !== origin)
+        issue('WEBAUTHN_ORIGINS', `"${origin}" must be an exact origin (scheme://host[:port])`);
+      else if (env.NODE_ENV === 'production' && parsed.protocol !== 'https:')
+        issue('WEBAUTHN_ORIGINS', `"${origin}" must use https in production`);
+    }
+    if (env.WEBAUTHN_RP_ID) {
+      const rpId = env.WEBAUTHN_RP_ID.toLowerCase();
+      for (const origin of passkeyOrigins) {
+        let host: string;
+        try {
+          host = new URL(origin).hostname.toLowerCase();
+        } catch {
+          continue;
+        }
+        if (host !== rpId && !host.endsWith(`.${rpId}`))
+          issue('WEBAUTHN_RP_ID', `"${rpId}" is not the host (or a parent domain) of "${origin}"`);
+      }
     }
     if (env.NODE_ENV === 'production' && env.SHIPPING_PROVIDER === 'mock') {
       ctx.addIssue({
