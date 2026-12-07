@@ -9,7 +9,7 @@ import LiveViewerPage from './LiveViewerPage';
 export default function LiveApp() {
   return (
     <Routes>
-      <Route element={<PublicLayout />}>
+      <Route element={<PublicLayout communityTabs />}>
         <Route element={<RequireSignIn />}>
           <Route index element={<LiveListPage />} />
           <Route path="host" element={<LiveHostPage />} />

@@ -79,6 +79,8 @@ export default defineMessages({
     'community.more': 'ไปที่ชุมชน',
     'community.empty': 'ยังไม่มีโพสต์ในชุมชน',
     'community.readMore': 'อ่านต่อ',
+    'teaser.title': 'ชุมชน FARM+',
+    'teaser.text': 'อัปเดตจากเกษตรกร โพสต์ วิดีโอ และไลฟ์',
 
     loadFailed: 'โหลดข้อมูลไม่สำเร็จ: {error}',
     loading: 'กำลังโหลด…',
@@ -165,6 +167,8 @@ export default defineMessages({
     'community.more': 'Go to the community',
     'community.empty': 'No community posts yet',
     'community.readMore': 'Read more',
+    'teaser.title': 'FARM+ community',
+    'teaser.text': 'News from farmers: posts, videos and live streams',
 
     loadFailed: 'Could not load: {error}',
     loading: 'Loading…',

@@ -1,6 +1,7 @@
 import { Outlet } from 'react-router-dom';
 import { RouteErrorBoundary } from '../../components/layout/RouteErrorBoundary';
 import { Container } from '../../components/layout';
+import { CommunityTabs } from '../../components/layout/CommunityTabs';
 import { SiteFooter } from '../../components/layout/SiteFooter';
 import { SiteHeader } from '../../components/layout/SiteHeader';
 import { useT } from '../../i18n';
@@ -21,7 +22,14 @@ import '@fontsource/noto-sans-thai/700.css';
  * styles apply here only. The admin backoffice has its own layout (see ./AdminLayout) and never uses this one.
  * Header and footer follow a storefront structure (top bar, search, categories, account and cart; link columns).
  */
-export function PublicLayout({ wide = false }: { wide?: boolean }) {
+export function PublicLayout({
+  wide = false,
+  communityTabs = false,
+}: {
+  wide?: boolean;
+  /** Community, videos and live: show the phone-only section tabs above the page. */
+  communityTabs?: boolean;
+}) {
   const t = useT('layout');
   return (
     <InboxProvider>
@@ -37,6 +45,7 @@ export function PublicLayout({ wide = false }: { wide?: boolean }) {
               <Outlet />
             ) : (
               <Container>
+                {communityTabs && <CommunityTabs />}
                 <Outlet />
               </Container>
             )}
