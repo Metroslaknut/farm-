@@ -453,8 +453,10 @@ export function SiteHeader({ community = false }: { community?: boolean } = {}) 
               </span>
             )}
           </NavLink>
+          {/* The phone's menu button: the welcome tour's "Menu" step points here (the bar's own is hidden on phones). */}
           <button
             type="button"
+            data-tour="main-menu-toggle"
             aria-label={menuOpen ? t('header.closeMenu') : t('nav.menu')}
             aria-expanded={menuOpen}
             onClick={() => setMenuFor(menuOpen ? null : pathname)}
