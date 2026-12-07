@@ -274,23 +274,40 @@ describe('community composer live setup', () => {
 
   it('asks for the live title and audience in a popup, then creates a browser session', async () => {
     setLocale('en');
-    request.mockResolvedValue({
-      live: { id: ID(70), mode: 'whip' },
-      ingest: { whipUrl: 'https://mock.invalid/whip' },
+    request.mockImplementation(async (_m: string, path: string) => {
+      if (path === '/live/eligibility') return { canHost: true };
+      if (path === '/videos/limits')
+        return { provider: 'mock', mimeTypes: [], maxUploadBytes: 1, maxDurationSeconds: 1 };
+      return {
+        live: { id: ID(70), mode: 'whip' },
+        ingest: { whipUrl: 'https://mock.invalid/whip' },
+      };
+    });
+    // The popup now opens the camera first (preview), then asks for the title and audience.
+    const track = { kind: 'video', enabled: true, stop: vi.fn() };
+    const stream = {
+      getTracks: () => [track],
+      getAudioTracks: () => [],
+      getVideoTracks: () => [track],
+    };
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      mediaDevices: { getUserMedia: vi.fn(async () => stream) },
     });
 
     const user = userEvent.setup();
     renderAs(<CommunityComposer onSubmit={async () => undefined} />);
     await user.click(screen.getByRole('button', { name: /Go live/i }));
     expect(screen.getByRole('dialog')).toBeTruthy();
-    await user.type(screen.getByLabelText('Title'), 'Morning at the farm');
+    await user.type(await screen.findByLabelText('Title'), 'Morning at the farm');
     await user.selectOptions(screen.getByLabelText('Who can watch'), 'followers');
-    await user.click(screen.getByRole('button', { name: 'Create live stream' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Go live' }));
     await waitFor(() =>
       expect(request).toHaveBeenCalledWith('POST', '/live', {
         body: { title: 'Morning at the farm', access: 'followers', mode: 'whip' },
       }),
     );
+    vi.unstubAllGlobals();
   });
 });
 
@@ -538,7 +555,8 @@ describe('community in Thai', () => {
     expect(screen.getByRole('button', { name: 'เปิดหน้าต่างสร้างโพสต์' })).toBeTruthy();
     expect(screen.getByRole('option', { name: 'คนที่ฉันติดตาม' })).toBeTruthy();
     expect(screen.getByRole('option', { name: 'มาแรงสัปดาห์นี้' })).toBeTruthy();
-    expect(screen.getByText('ผู้ติดตาม', { selector: '.ds-badge, span' })).toBeTruthy();
+    // Who can see it: an icon (as on Facebook) named in Thai.
+    expect(screen.getByRole('img', { name: 'ผู้ติดตาม' })).toBeTruthy();
     expect(screen.getByText('3 ความคิดเห็น')).toBeTruthy();
     expect(screen.getByRole('button', { name: /ถูกใจ · 2/ })).toBeTruthy();
 

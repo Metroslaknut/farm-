@@ -49,7 +49,7 @@ function policy(ctx: AppContext) {
 /** `/api/v1/posts` and `/api/v1/comments`. Every route needs a signed-in, active user. */
 export function postsRouter(ctx: AppContext): Router {
   const router = Router();
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'postsRouter');
   router.get('/public', authenticateOptional(ctx), limits.assistant, async (req, res) => {
     const query = parse(feedQuerySchema, req.query);
     res.json(await listPublicFeed(req.actor ?? null, query));
@@ -164,7 +164,7 @@ export function postsRouter(ctx: AppContext): Router {
 
 export function commentsRouter(ctx: AppContext): Router {
   const router = Router();
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'commentsRouter');
   router.use(authenticate(ctx));
   router.patch('/:id', limits.comment, async (req, res) => {
     const { body } = parse(updateCommentSchema, req.body);
@@ -193,7 +193,7 @@ export function commentsRouter(ctx: AppContext): Router {
 
 /** Mounted inside the users router (which already authenticates). */
 export function mountUserCommunityRoutes(router: Router, ctx: AppContext): void {
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'mountUserCommunityRoutes');
   const handler =
     (fn: (req: Request) => Promise<unknown>): RequestHandler =>
     async (req, res) => {

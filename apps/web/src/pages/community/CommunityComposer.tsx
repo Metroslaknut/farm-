@@ -1,30 +1,19 @@
 import { useContext, useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
 import {
-  LIVE_ACCESS,
   POST_LIMITS,
   POST_VISIBILITIES,
   type CommunityPostVisibility,
-  type LiveDTO,
-  type LiveIngest,
   type PostVisibility,
-  type LiveAccess,
   type VideoDTO,
   type VideoLimitsDTO,
   type VideoUploadTicket,
 } from '@farmplus/shared-types';
-import {
-  createPostSchema,
-  createLiveSchema,
-  createVideoUploadSchema,
-  fieldErrorsFromZod,
-} from '@farmplus/validation';
+import { createPostSchema, createVideoUploadSchema } from '@farmplus/validation';
 import { api } from '../../api';
 import { AuthContext } from '../../auth/AuthContext';
 import { Button, Modal, Select, TextField, Textarea } from '../../components/ui';
 import { useT } from '../../i18n';
 import { errorMessage } from '../../lib/format';
-import { localizeFieldErrors } from './localize';
 import {
   UploadError,
   resolveUploadUrl,
@@ -32,6 +21,7 @@ import {
   type UploadHandle,
 } from '../videos/uploadFile';
 import { validateVideoFile } from '../videos/videoFeed';
+import { LiveSetupDialog } from './LiveSetupDialog';
 import './community-composer.css';
 
 type ComposerMedia = {
@@ -69,14 +59,15 @@ const VISIBILITY_LABEL = {
 export function CommunityComposer({
   onSubmit,
   onLoginRequired,
+  openRef,
 }: {
   onSubmit: (value: CommunityComposerValue) => Promise<void>;
   onLoginRequired?: () => void;
+  /** Lets the page open the composer (e.g. "Write the first post" on an empty feed). */
+  openRef?: { current: (() => void) | null };
 }) {
   const t = useT('community');
   const tv = useT('videos');
-  const tl = useT('live');
-  const navigate = useNavigate();
   const auth = useContext(AuthContext);
   const signedIn = auth?.status === 'authenticated';
   const [open, setOpen] = useState(false);
@@ -93,10 +84,6 @@ export function CommunityComposer({
   const [busy, setBusy] = useState(false);
   const [limits, setLimits] = useState<VideoLimitsDTO>();
   const [liveSetupOpen, setLiveSetupOpen] = useState(false);
-  const [liveTitle, setLiveTitle] = useState('');
-  const [liveAccess, setLiveAccess] = useState<LiveAccess>('public');
-  const [liveBusy, setLiveBusy] = useState(false);
-  const [liveError, setLiveError] = useState('');
   const imageInput = useRef<HTMLInputElement>(null);
   const videoInput = useRef<HTMLInputElement>(null);
   const uploadHandle = useRef<UploadHandle | undefined>(undefined);
@@ -116,7 +103,9 @@ export function CommunityComposer({
   );
 
   const discard = async (item: ComposerMedia) => {
-    setItems((all) => all.filter((x) => x !== item));
+    // Cancel: stop sending the file first.
+    if (item.kind === 'video' && item.state === 'uploading') uploadHandle.current?.abort();
+    setItems((all) => all.filter((x) => x.preview !== item.preview));
     previews.current.delete(item.preview);
     URL.revokeObjectURL(item.preview);
     if (item.photoKey)
@@ -174,6 +163,23 @@ export function CommunityComposer({
     if (!file) return;
     if (items.length) return setError(t('composer.videoOnly'));
     setError(undefined);
+    // Before anything is uploaded: is video switched on, and is this file allowed (type, size)?
+    let rules: VideoLimitsDTO;
+    try {
+      rules = limits ?? (await api.request<VideoLimitsDTO>('GET', '/videos/limits'));
+      setLimits(rules);
+    } catch (e) {
+      return setError(errorMessage(e));
+    }
+    if (rules.provider === 'none') return setError(t('composer.videoNotEnabled'));
+    if (validateVideoFile(file, rules)) {
+      const key = !rules.mimeTypes.includes(file.type)
+        ? 'upload.file.type'
+        : file.size <= 0
+          ? 'upload.file.empty'
+          : 'upload.file.tooLarge';
+      return setError(tv(key, { mb: Math.floor(rules.maxUploadBytes / 1024 / 1024) }));
+    }
     const preview = URL.createObjectURL(file);
     previews.current.add(preview);
     const row: ComposerMedia = {
@@ -185,21 +191,6 @@ export function CommunityComposer({
     };
     setItems([row]);
     try {
-      const rules = limits ?? (await api.request<VideoLimitsDTO>('GET', '/videos/limits'));
-      setLimits(rules);
-      const fileIssue = validateVideoFile(file, rules);
-      if (fileIssue) {
-        const key = !rules.mimeTypes.includes(file.type)
-          ? 'upload.file.type'
-          : file.size <= 0
-            ? 'upload.file.empty'
-            : 'upload.file.tooLarge';
-        setItems((all) =>
-          all.map((item) => (item.preview === preview ? { ...item, state: 'failed' } : item)),
-        );
-        setError(tv(key, { mb: Math.floor(rules.maxUploadBytes / 1024 / 1024) }));
-        return;
-      }
       const input = createVideoUploadSchema.parse({
         title: file.name.slice(0, 120),
         filename: file.name,
@@ -258,11 +249,15 @@ export function CommunityComposer({
         await new Promise((resolve) => setTimeout(resolve, 2500));
       }
     } catch (e) {
+      // Cancelled by the user: the row is already gone, nothing to report.
+      if (e instanceof UploadError && e.uploadCode === 'cancelled') return;
       setItems((all) => all.map((x) => (x.preview === preview ? { ...x, state: 'failed' } : x)));
       setError(
         e instanceof UploadError
           ? tv(`upload.error.${e.uploadCode}`, { status: e.httpStatus ?? '' })
-          : errorMessage(e),
+          : (e as { code?: string }).code === 'VIDEO_NOT_CONFIGURED'
+            ? t('composer.videoNotEnabled')
+            : errorMessage(e),
       );
     }
   };
@@ -344,38 +339,16 @@ export function CommunityComposer({
     setOpen(true);
     return true;
   };
+  useEffect(() => {
+    if (!openRef) return;
+    openRef.current = () => void openComposer();
+    return () => {
+      openRef.current = null;
+    };
+  });
   const openLiveSetup = () => {
     if (!signedIn) return onLoginRequired?.();
-    setLiveError('');
     setLiveSetupOpen(true);
-  };
-  const startLive = async () => {
-    const parsed = createLiveSchema.safeParse({
-      title: liveTitle,
-      access: liveAccess,
-      mode: 'whip',
-    });
-    if (!parsed.success)
-      return setLiveError(
-        Object.values(localizeFieldErrors(fieldErrorsFromZod(parsed.error)))[0] ?? tl('host.title'),
-      );
-    setLiveBusy(true);
-    setLiveError('');
-    try {
-      const created = await api.request<{ live: LiveDTO; ingest: LiveIngest }>('POST', '/live', {
-        body: parsed.data,
-      });
-      setLiveSetupOpen(false);
-      navigate('/live/host', { state: { live: created.live, ingest: created.ingest } });
-    } catch (e) {
-      setLiveError(
-        (e as { code?: string }).code === 'LIVE_HOST_REQUIRED'
-          ? tl('host.notAllowed')
-          : errorMessage(e),
-      );
-    } finally {
-      setLiveBusy(false);
-    }
   };
 
   return (
@@ -389,27 +362,29 @@ export function CommunityComposer({
             {t('composer.placeholder')}
           </button>
         </div>
-        <div className="community-composer-launcher__actions">
-          <Button
+        <div className="community-composer-launcher__actions" data-tour="community-add-media">
+          <button
+            type="button"
             onClick={() => {
               if (openComposer()) imageInput.current?.click();
             }}
           >
-            {t('composer.quickImage')}
-          </Button>
-          <Button
+            <span aria-hidden="true">🖼</span> {t('composer.quickImage')}
+          </button>
+          <button
+            type="button"
             onClick={() => {
               if (openComposer()) videoInput.current?.click();
             }}
           >
-            {t('composer.quickVideo')}
-          </Button>
+            <span aria-hidden="true">🎬</span> {t('composer.quickVideo')}
+          </button>
           <button
             type="button"
             onClick={openLiveSetup}
             className="community-composer-launcher__live"
           >
-            🔴 {t('composer.quickLive')}
+            <span aria-hidden="true">🔴</span> {t('composer.quickLive')}
           </button>
         </div>
       </section>
@@ -435,13 +410,12 @@ export function CommunityComposer({
         onClose={() => void close()}
         title={t('composer.title')}
         className="community-composer-modal"
-        footer={
-          <>
-            <Button onClick={() => void close()}>{t('common.cancel')}</Button>
-            <Button variant="primary" loading={busy} onClick={() => void submit()}>
-              {t('feed.post')}
-            </Button>
-          </>
+        fullscreenOnPhone
+        footer={<Button onClick={() => void close()}>{t('common.cancel')}</Button>}
+        primaryAction={
+          <Button variant="primary" loading={busy} onClick={() => void submit()}>
+            {t('feed.post')}
+          </Button>
         }
       >
         <div className="community-composer">
@@ -457,7 +431,6 @@ export function CommunityComposer({
             value={body}
             onChange={(e) => setBody(e.target.value)}
             placeholder={t('composer.placeholder')}
-            hint={`${body.length}/${POST_LIMITS.body}`}
           />
           <TextField
             label={t('composer.location')}
@@ -480,6 +453,9 @@ export function CommunityComposer({
                     value={item.progress}
                     aria-label={t('composer.uploadProgress')}
                   />
+                  {item.state === 'uploading' && (
+                    <span aria-hidden="true">{Math.round(item.progress * 100)}%</span>
+                  )}
                   <span>
                     {t(
                       item.state === 'processing'
@@ -492,7 +468,7 @@ export function CommunityComposer({
                     )}
                   </span>
                   <Button size="sm" onClick={() => void discard(item)}>
-                    {t('common.remove')}
+                    {item.state === 'uploading' ? t('composer.cancelUpload') : t('common.remove')}
                   </Button>
                 </div>
               </article>
@@ -585,53 +561,7 @@ export function CommunityComposer({
           )}
         </div>
       </Modal>
-      <Modal
-        open={liveSetupOpen}
-        onClose={() => setLiveSetupOpen(false)}
-        title={tl('host.create')}
-        className="community-live-setup-modal"
-        footer={
-          <>
-            <Button onClick={() => setLiveSetupOpen(false)}>{t('common.cancel')}</Button>
-            <Button variant="primary" loading={liveBusy} onClick={() => void startLive()}>
-              {tl('host.create')}
-            </Button>
-          </>
-        }
-      >
-        <p>{t('composer.liveSetupIntro')}</p>
-        {liveError && (
-          <p role="alert" className="community-composer__error">
-            {liveError}
-            {liveError === tl('host.notAllowed') && (
-              <>
-                {' '}
-                <Link to="/farms/owner-request">{tl('host.applyOwner')}</Link>
-                {' · '}
-                <Link to="/farms/seller">{tl('host.applySeller')}</Link>
-              </>
-            )}
-          </p>
-        )}
-        <TextField
-          label={tl('host.title')}
-          value={liveTitle}
-          maxLength={120}
-          onChange={(event) => setLiveTitle(event.target.value)}
-        />
-        <Select
-          label={tl('host.whoCanWatch')}
-          value={liveAccess}
-          onChange={(event) => setLiveAccess(event.target.value as LiveAccess)}
-        >
-          {LIVE_ACCESS.map((access) => (
-            <option key={access} value={access}>
-              {tl(`host.access.${access}`)}
-            </option>
-          ))}
-        </Select>
-        <p>{tl('host.modeBrowser')}</p>
-      </Modal>
+      <LiveSetupDialog open={liveSetupOpen} onClose={() => setLiveSetupOpen(false)} />
     </>
   );
 }

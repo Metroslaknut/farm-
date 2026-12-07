@@ -58,7 +58,8 @@ function usePaged<T>(
       }
       return { items: all, next };
     },
-    [key, cursors.length],
+    [key],
+    { keepDataOn: [cursors.length] },
   );
   const more = () => {
     if (state.data?.next) setPages({ key, cursors: [...cursors, state.data.next] });

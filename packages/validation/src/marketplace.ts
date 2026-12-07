@@ -10,16 +10,15 @@ import {
   SHIPPING_MODES,
   TRANSPORT_REQUIREMENTS,
 } from '@farmplus/shared-types';
+import { CONTROL_CHARS_MESSAGE, noControlChars } from './text';
 
 const objectId = z.string().regex(/^[0-9a-f]{24}$/, 'Invalid id');
-// eslint-disable-next-line no-control-regex
-const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F‪-‮⁦-⁩]/;
 const plain = (max: number) =>
   z
     .string()
     .trim()
     .max(max, `At most ${max} characters`)
-    .refine((v) => !CONTROL.test(v), 'Contains characters that are not allowed');
+    .refine(noControlChars(), CONTROL_CHARS_MESSAGE);
 
 /** Integer satang. Floats, zero, negatives and absurd values are refused (never rounded). */
 export const moneyMinor = z
@@ -86,8 +85,6 @@ export const shippingConfigSchema = z
     )
       ctx.addIssue({ code: 'custom', path: ['provinces'], message: 'A province is listed twice' });
   });
-
-export type ShippingConfigInput = z.infer<typeof shippingConfigSchema>;
 
 const listingFields = {
   title: plain(LISTING_LIMITS.title).min(3, 'Give the listing a title'),

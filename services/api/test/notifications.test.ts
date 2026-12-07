@@ -342,6 +342,8 @@ describe('preferences', () => {
       farm: { inApp: true, locked: false },
       moderation: { inApp: true, locked: true },
       messages: { inApp: true, locked: false },
+      // Community & social (follows, reactions, comments…): on by default, can be switched off.
+      social: { inApp: true, locked: false },
     });
     expect(
       (

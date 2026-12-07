@@ -15,13 +15,15 @@ interface Props {
   label: string;
   items: MenuItem[];
   align?: 'start' | 'end';
+  /** Show this (e.g. "⋯") instead of the text; `label` then names the button for screen readers. */
+  icon?: string;
 }
 
 /**
  * Action menu following the WAI-ARIA menu-button pattern: ArrowDown/Up/Home/End move, Enter/Space select,
  * Escape closes and returns focus to the trigger, Tab or an outside click closes.
  */
-export function DropdownMenu({ label, items, align = 'start' }: Props) {
+export function DropdownMenu({ label, items, align = 'start', icon }: Props) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -78,6 +80,7 @@ export function DropdownMenu({ label, items, align = 'start' }: Props) {
         type="button"
         className={buttonClass()}
         aria-haspopup="menu"
+        aria-label={icon ? label : undefined}
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         onClick={() => setOpen((o) => !o)}
@@ -88,7 +91,13 @@ export function DropdownMenu({ label, items, align = 'start' }: Props) {
           }
         }}
       >
-        {label} <span aria-hidden="true">▾</span>
+        {icon ? (
+          <span aria-hidden="true">{icon}</span>
+        ) : (
+          <>
+            {label} <span aria-hidden="true">▾</span>
+          </>
+        )}
       </button>
       {open && (
         <ul

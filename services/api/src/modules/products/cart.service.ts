@@ -25,7 +25,7 @@ import {
 } from '../../models';
 import { computeFee } from '../finance/commission.service';
 import { invalid, isDuplicateKey } from '../community/shared';
-import { isSellerSide } from '../marketplace/common';
+import { isOnSellingTeam } from '../marketplace/common';
 import { audit, move, newOrderNo, toOrderDTO, type OrderDeps } from '../orders/orders.service';
 import { encryptAddress } from '../orders/address';
 import { getNumberSetting } from '../settings/settings.service';
@@ -207,7 +207,7 @@ export async function setCartItem(
   const cat = p ? await ProductCategory.findOne({ key: p.categoryKey }) : null;
   if (!p || p.status !== 'ACTIVE' || !cat?.salesEnabled || cat.regulation === 'prohibited')
     throw err(404, 'NOT_FOUND', 'This product is not available');
-  if (await isSellerSide(actor.userId, p.farmId))
+  if (await isOnSellingTeam(actor.userId, p.farmId))
     throw err(409, 'OWN_PRODUCT', 'You cannot buy from your own farm');
   if (quantity < p.minOrderQty) throw invalid('quantity', `The minimum order is ${p.minOrderQty}`);
   if (p.maxOrderQty != null && quantity > p.maxOrderQty)

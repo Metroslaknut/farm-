@@ -50,7 +50,8 @@ export default function AnimalListPage() {
         query: { ...params, pageSize: PAGE_SIZE },
         signal,
       }),
-    [farmId, params],
+    [farmId],
+    { keepDataOn: [params] },
   );
 
   const groups =

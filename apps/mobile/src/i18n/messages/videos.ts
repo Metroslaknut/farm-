@@ -68,6 +68,7 @@ export default defineMessages({
     'upload.network': 'อัปโหลดไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ต',
     'upload.cancelled': 'ยกเลิกการอัปโหลดแล้ว',
     'upload.readFailed': 'อ่านไฟล์วิดีโอที่เลือกไม่ได้',
+    'upload.pickFailed': 'เปิดคลังวิดีโอไม่ได้ กรุณาลองใหม่อีกครั้ง',
 
     'visibility.public': 'ทุกคน',
     'visibility.followers': 'ผู้ติดตาม',
@@ -202,6 +203,7 @@ export default defineMessages({
     'upload.network': 'The upload could not be completed. Check your connection.',
     'upload.cancelled': 'Upload cancelled.',
     'upload.readFailed': 'Could not read the selected video.',
+    'upload.pickFailed': 'Couldn’t open your videos. Please try again.',
 
     'visibility.public': 'Everyone',
     'visibility.followers': 'Followers',

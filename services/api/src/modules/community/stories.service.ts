@@ -17,6 +17,7 @@ import { notify } from '../notifications/service';
 import { assertMediaUrlAllowed, type MediaPolicy } from '../animals/animals.service';
 import type { PhotoStorage } from '../animals/photo-storage';
 import { ProviderError, type VideoProvider } from '../media/provider';
+import { cachedAssetPlayback } from '../media/playback-cache';
 import { loadVisiblePost } from './posts.service';
 import { authorOf, authorsById, isDuplicateKey, invalid } from './shared';
 import { claimCommunityStoryPhotos, releaseCommunityStoryPhotos } from './photos.service';
@@ -26,8 +27,7 @@ const MAX_STORY_LIST = 200;
 
 const visibleFilter = async (actor: Actor | null): Promise<Record<string, unknown>> => {
   const now = new Date();
-  if (!actor)
-    return { status: 'published', expiresAt: { $gt: now }, visibility: 'public' };
+  if (!actor) return { status: 'published', expiresAt: { $gt: now }, visibility: 'public' };
 
   const followed = await Follow.find({ followerId: actor.userId })
     .limit(2000)
@@ -57,29 +57,43 @@ async function toStoryDTOs(
   video: VideoProvider,
 ): Promise<StoryDTO[]> {
   if (!stories.length) return [];
-  const ids = stories.map((story) => story._id);
   const videoIds = stories.flatMap((story) =>
     story.items.flatMap((item) => (item.mediaId ? [item.mediaId] : [])),
   );
-  const [authors, views, reactions, videos] = await Promise.all([
-    authorsById(stories.map((story) => story.authorId)),
+  const videos = await Media.find({
+    _id: { $in: videoIds },
+    status: 'published',
+    'processing.state': 'ready',
+  })
+    .select('_id providerAssetId')
+    .lean();
+  const videosById = new Map(videos.map((media) => [String(media._id), media]));
+  const availableStories = stories.filter((story) =>
+    story.items.every(
+      (item) => !item.mediaId || videosById.get(String(item.mediaId))?.providerAssetId,
+    ),
+  );
+  if (!availableStories.length) return [];
+  const availableIds = availableStories.map((story) => story._id);
+  const [authors, views, reactions] = await Promise.all([
+    authorsById(availableStories.map((story) => story.authorId)),
     actor
-      ? StoryView.find({ storyId: { $in: ids }, userId: actor.userId }).select('storyId').lean()
+      ? StoryView.find({ storyId: { $in: availableIds }, userId: actor.userId })
+          .select('storyId')
+          .lean()
       : Promise.resolve([]),
     actor
-      ? StoryReaction.find({ storyId: { $in: ids }, userId: actor.userId })
+      ? StoryReaction.find({ storyId: { $in: availableIds }, userId: actor.userId })
           .select('storyId type')
           .lean()
       : Promise.resolve([]),
-    Media.find({ _id: { $in: videoIds }, status: 'published', 'processing.state': 'ready' })
-      .select('_id providerAssetId')
-      .lean(),
   ]);
   const seen = new Set(views.map((view) => String(view.storyId)));
-  const reactionByStory = new Map(reactions.map((reaction) => [String(reaction.storyId), reaction.type]));
-  const videosById = new Map(videos.map((media) => [String(media._id), media]));
+  const reactionByStory = new Map(
+    reactions.map((reaction) => [String(reaction.storyId), reaction.type]),
+  );
   return Promise.all(
-    stories.map(async (story) => {
+    availableStories.map(async (story) => {
       const isAuthor = Boolean(actor && String(story.authorId) === actor.userId);
       const items = await Promise.all(
         story.items.map(async (item) => {
@@ -87,10 +101,11 @@ async function toStoryDTOs(
           let processingState: 'ready' | undefined;
           if (item.mediaId) {
             const media = videosById.get(String(item.mediaId));
-            if (!media?.providerAssetId) throw notFound('Story video not found');
+            if (!media?.providerAssetId) throw notFound('Story not found');
             try {
-              const playback = await video.signedPlayback(
-                { kind: 'asset', providerId: media.providerAssetId },
+              const playback = await cachedAssetPlayback(
+                video,
+                media.providerAssetId,
                 PLAYBACK_TTL_SECONDS,
               );
               url = playback.url;
@@ -166,7 +181,9 @@ export async function getStory(
   video: VideoProvider,
 ): Promise<{ story: StoryDTO }> {
   const story = await loadVisibleStory(actor, id);
-  return { story: (await toStoryDTOs(actor, [story], video))[0]! };
+  const dto = (await toStoryDTOs(actor, [story], video))[0];
+  if (!dto) throw notFound('Story not found');
+  return { story: dto };
 }
 
 export async function createStory(
@@ -236,7 +253,10 @@ export async function createStory(
       action: 'story.created',
       targetType: 'story',
       targetId: story._id,
-      metadata: { items: story.items.length, mediaTypes: [...new Set(story.items.map((item) => item.kind))] },
+      metadata: {
+        items: story.items.length,
+        mediaTypes: [...new Set(story.items.map((item) => item.kind))],
+      },
       ip: actor.ip,
     });
     return { story: (await toStoryDTOs(actor, [story], video))[0]! };
@@ -247,20 +267,20 @@ export async function createStory(
   }
 }
 
-export async function markStoryViewed(
-  actor: Actor,
-  id: Types.ObjectId,
-): Promise<StoryViewResult> {
+export async function markStoryViewed(actor: Actor, id: Types.ObjectId): Promise<StoryViewResult> {
   const story = await loadVisibleStory(actor, id);
-  if (String(story.authorId) === actor.userId)
-    return { viewed: false, viewCount: story.viewCount };
+  if (String(story.authorId) === actor.userId) return { viewed: false, viewCount: story.viewCount };
   try {
     await StoryView.create({ storyId: id, userId: actor.userId });
   } catch (error) {
     if (!isDuplicateKey(error)) throw error;
     return { viewed: false, viewCount: story.viewCount };
   }
-  const updated = await Story.findByIdAndUpdate(id, { $inc: { viewCount: 1 } }, { returnDocument: 'after' });
+  const updated = await Story.findByIdAndUpdate(
+    id,
+    { $inc: { viewCount: 1 } },
+    { returnDocument: 'after' },
+  );
   return { viewed: true, viewCount: updated?.viewCount ?? story.viewCount + 1 };
 }
 
@@ -284,7 +304,11 @@ export async function reactToStory(
     if (!isDuplicateKey(error)) throw error;
     return { reacted: true, type, reactionCount: story.reactionCount };
   }
-  const updated = await Story.findByIdAndUpdate(id, { $inc: { reactionCount: 1 } }, { returnDocument: 'after' });
+  const updated = await Story.findByIdAndUpdate(
+    id,
+    { $inc: { reactionCount: 1 } },
+    { returnDocument: 'after' },
+  );
   const sender = await User.findById(actor.userId).select('displayName');
   await notify({
     to: [story.authorId],
@@ -383,7 +407,11 @@ export async function replyToStory(
 }
 
 export async function deleteStory(actor: Actor, id: Types.ObjectId): Promise<void> {
-  const story = await Story.findOne({ _id: id, authorId: actor.userId, status: { $ne: 'deleted' } });
+  const story = await Story.findOne({
+    _id: id,
+    authorId: actor.userId,
+    status: { $ne: 'deleted' },
+  });
   if (!story) throw notFound('Story not found');
   story.status = 'deleted';
   story.deletedAt = new Date();

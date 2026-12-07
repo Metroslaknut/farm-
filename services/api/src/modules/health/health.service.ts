@@ -2,6 +2,7 @@
 import type { Types } from 'mongoose';
 import type { HealthRecordDTO, Page } from '@farmplus/shared-types';
 import { createHealthSchema, type CreateHealthInput } from '@farmplus/validation';
+import { escapeRegex } from '@farmplus/shared-utils';
 import { HttpError } from '../../lib/errors';
 import { Animal, HealthRecord, type HealthRecordDoc } from '../../models';
 import { assertFarmActive, requireFarmPermission, type FarmAccess } from '../farms/farm-access';
@@ -21,7 +22,6 @@ import {
 
 const invalid = (path: string, message: string) =>
   new HttpError(400, 'VALIDATION_ERROR', 'Request validation failed', [{ path, message }]);
-const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const EDITABLE = [
   'type',

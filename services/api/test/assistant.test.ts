@@ -272,6 +272,27 @@ describe('POST /api/v1/assistant/ask', () => {
     expect(await AiUsageLog.countDocuments({ feature: { $ne: 'assistant' } })).toBe(0);
   });
 
+  it('parallel questions cannot exceed the daily quota: it is reserved before the model call (L-02)', async () => {
+    await on();
+    await Setting.updateOne(
+      { key: 'assistant.perUserDaily' },
+      { $set: { value: 3 } },
+      { upsert: true },
+    );
+    const me = await createUser(h.app);
+    const calls = h.ai!.calls;
+    const q = { message: 'เพิ่มไก่ยังไง', locale: 'th' };
+    const answers = await Promise.all(Array.from({ length: 8 }, () => ask(q, me.auth)));
+    const ai = answers.filter((r) => r.body.mode === 'ai').length;
+    expect(ai).toBeLessThanOrEqual(3);
+    expect(answers.every((r) => r.body.mode === 'ai' || r.body.reason === 'limit')).toBe(true);
+    expect(h.ai!.calls - calls).toBe(ai);
+    // Exactly one completed usage row per model call; refused reservations leave nothing behind.
+    const rows = await AiUsageLog.find({ feature: 'assistant', userId: me.id }).lean();
+    expect(rows).toHaveLength(ai);
+    expect(rows.every((r) => r.status === 'ok' && r.errorCode === null)).toBe(true);
+  });
+
   it('no matching article: no model call', async () => {
     await on();
     const me = await createUser(h.app);

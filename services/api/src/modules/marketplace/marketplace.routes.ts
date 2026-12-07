@@ -69,7 +69,7 @@ const policy = (ctx: AppContext) => ({
 /** `/api/v1/marketplace` — browsing, favourites, offers (buyer + seller side) and moderation. */
 export function marketplaceRouter(ctx: AppContext): Router {
   const router = Router();
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'marketplaceRouter');
   router.use(authenticate(ctx));
 
   // ---- browse
@@ -203,7 +203,7 @@ const negotiationQuery = pageQuerySchema.extend({
 /** Nested under `/farms/:farmId`: the seller's side. Every lookup includes the farm id (IDOR-safe). */
 export function farmListingsRouter(ctx: AppContext): Router {
   const router = Router({ mergeParams: true });
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'farmListingsRouter');
 
   router.post('/', limits.listing, async (req, res) => {
     const { actor, access } = await farmContext(req);

@@ -35,7 +35,8 @@ function SpendingSummary({ farmId, params }: { farmId: string; params: Record<st
         query: { from: params['from'], to: params['to'], animalId: params['animalId'] },
         signal,
       }),
-    [farmId, params['from'], params['to'], params['animalId']],
+    [farmId],
+    { keepDataOn: [params['from'], params['to'], params['animalId']] },
   );
   if (!data) return null;
   const s = data.summary;
@@ -107,7 +108,8 @@ export default function RecordListPage({ config }: { config: KindConfig }) {
         signal,
       }),
     }),
-    [farmId, params, config.kind, config.path],
+    [farmId, config.kind, config.path],
+    { keepDataOn: [params] },
   );
   // useAsync keeps the previous result while the next one loads: never show one kind's rows with another kind's
   // columns (the routes also remount this page per kind; this is the second guard).

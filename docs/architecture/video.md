@@ -28,12 +28,15 @@ Swapping providers (Mux, …) means writing one adapter.
 3. Processing status (`processing.state`, plus a failure code/message for the creator only) is visible in **My videos** and during upload.
 4. `GET /videos` (cursor feed, newest first; `scope=following`, `creatorId`, `mine=true`), `GET /videos/:id`, `PATCH`, `DELETE` (creator only; deletes the provider asset).
 5. `GET /videos/:id/playback` → short-lived signed URL, only for viewers who may watch (published + ready + visibility). Public community video embeds may use `GET /videos/public/:id/playback`, which is restricted to public, published, ready assets. Clients fetch it for the active slide and
-   its neighbours only, which keeps the feed cheap and tokens short-lived.
+   its neighbours only, which keeps the feed cheap and tokens short-lived. After the authorisation check, the signed asset URL (one-hour token) is re-used for
+   the same asset for its first 45 minutes, so every URL handed out still has at least 15 minutes left and the provider's token API is called about once per asset per
+   instance instead of once per request (stories, `/videos/:id/playback` and the public route share it; `modules/media/playback-cache.ts`). The cache is an LRU of
+   5,000 entries **in memory per API instance**: nothing is shared between instances or survives a restart.
 6. **Views** (`POST /videos/:id/views {watchedSeconds}`): counted once per viewer per 24 h (unique `video_metrics` row + atomic window renewal), only after
    min(3 s, half the duration) of real watch time (client-measured with a watch clock that ignores seeks/loops, validated server-side), never for the creator's own plays. 50 parallel reports → 1 view.
 7. Likes (`reactions`, targetType `video`), comments (`/videos/:id/comments`, same reply/edit/delete rules as posts), creator profile (`/users/:id/profile` now has `videoCount`; feeds filter by creator).
 
-Visibility is decided in `video-access.ts` (creator sees everything of their own; others need published + ready + public/follower rule), exactly like posts.
+Visibility is decided in `video-access.ts` (creator sees everything of their own; others need published + ready + public/follower rule). A video attached to a community post additionally follows that post's access rules: it is excluded from another user's video feed and playback unless that user can view the post. Public playback also requires the attached post to be published, approved, public, and outside a group.
 
 ## Live streaming
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   POST_VISIBILITIES,
@@ -7,7 +7,7 @@ import {
   type ReactionResult,
 } from '@farmplus/shared-types';
 import { api } from '../../api';
-import { Alert, Badge, Button, Card, DropdownMenu, Modal, Select } from '../../components/ui';
+import { Alert, Button, Card, DropdownMenu, Modal, Select } from '../../components/ui';
 import { useT } from '../../i18n';
 import { errorMessage } from '../../lib/format';
 import { useDateFormat } from './localize';
@@ -20,6 +20,12 @@ const VISIBILITY_LABEL = {
   followers: 'visibility.followers',
   private: 'visibility.private',
   custom: 'visibility.custom',
+} as const;
+const VISIBILITY_ICON = {
+  public: '🌐',
+  followers: '👥',
+  private: '🔒',
+  custom: '⚙',
 } as const;
 const POST_VISIBILITY_LABEL = {
   public: 'visibility.public',
@@ -44,7 +50,7 @@ export function PostCard({
   onLoginRequired?: () => void;
 }) {
   const t = useT('community');
-  const { dateTime } = useDateFormat();
+  const { dateTime, relative } = useDateFormat();
   const plural = (n: number) =>
     t(n === 1 ? 'post.commentCount.one' : 'post.commentCount.other', { count: n });
   const [editing, setEditing] = useState(false);
@@ -207,29 +213,51 @@ export function PostCard({
       ];
 
   return (
-    <Card style={{ marginBottom: 'var(--ds-space-4)' }}>
+    <Card className="community-post">
       <article aria-label={t('post.aria', { name: post.author.displayName })}>
-        <header className="ds-row" style={{ justifyContent: 'space-between' }}>
-          <span>
+        <header className="community-post__head">
+          <Link
+            to={`/community/users/${post.author.id}`}
+            className="community-post__avatar"
+            aria-hidden="true"
+            tabIndex={-1}
+          >
+            {post.author.displayName.slice(0, 1)}
+          </Link>
+          <span className="community-post__who">
             <Link to={`/community/users/${post.author.id}`}>
               <strong>{post.author.displayName}</strong>
-            </Link>{' '}
-            <Link to={`/community/posts/${post.id}`} className="ds-field__hint">
-              {dateTime(post.createdAt)}
             </Link>
-            {post.editedAt && <span className="ds-field__hint"> · {t('common.edited')}</span>}{' '}
-            {post.visibility !== 'public' && <Badge>{t(VISIBILITY_LABEL[post.visibility])}</Badge>}
+            <span className="community-post__meta">
+              <Link to={`/community/posts/${post.id}`} title={dateTime(post.createdAt)}>
+                <time dateTime={post.createdAt}>{relative(post.createdAt)}</time>
+              </Link>
+              {post.editedAt && <span> · {t('common.edited')}</span>}
+              <span aria-hidden="true"> · </span>
+              <span
+                role="img"
+                aria-label={t(VISIBILITY_LABEL[post.visibility])}
+                title={t(VISIBILITY_LABEL[post.visibility])}
+              >
+                {VISIBILITY_ICON[post.visibility]}
+              </span>
+            </span>
           </span>
-          <DropdownMenu label={t('post.actions')} items={menu} align="end" />
+          <DropdownMenu label={t('post.actions')} icon="⋯" items={menu} align="end" />
         </header>
 
         {post.moderationNotice && <Alert tone="warning">{post.moderationNotice}</Alert>}
         {post.kind === 'live' && (
           <p>
-            <Link to={post.liveSessionId ? `/live/${post.liveSessionId}` : '/live'}>
-              <Badge tone={post.liveState === 'live' ? 'danger' : 'warning'}>
-                {t(post.liveState === 'live' ? 'post.liveNow' : 'post.liveEnded')}
-              </Badge>
+            <Link
+              to={post.liveSessionId ? `/live/${post.liveSessionId}` : '/live'}
+              className={
+                post.liveState === 'live'
+                  ? 'community-post__live community-post__live--on'
+                  : 'community-post__live'
+              }
+            >
+              {t(post.liveState === 'live' ? 'post.liveNow' : 'post.liveEnded')}
             </Link>
           </p>
         )}
@@ -260,9 +288,7 @@ export function PostCard({
         ) : (
           <>
             {post.body && (
-              <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-                {renderHashtags(post.body)}
-              </p>
+              <ExpandableText expanded={detail}>{renderHashtags(post.body)}</ExpandableText>
             )}
             {post.location && (
               <p className="ds-field__hint">{t('post.location', { name: post.location.name })}</p>
@@ -292,30 +318,49 @@ export function PostCard({
           </>
         )}
 
-        <footer className="ds-row">
-          <Button
-            size="sm"
+        <div className="community-post__counts">
+          <span>
+            <span aria-hidden="true">👍 </span>
+            {post.reactionCount}
+          </span>
+          <span className="community-post__counts-rest">
+            <span>{plural(post.commentCount)}</span>
+            {post.shareCount ? (
+              <span>
+                {t(post.shareCount === 1 ? 'post.shareCount.one' : 'post.shareCount.other', {
+                  count: post.shareCount,
+                })}
+              </span>
+            ) : null}
+          </span>
+        </div>
+        <footer className="community-post__actions">
+          <button
+            type="button"
             aria-pressed={post.viewer.reacted}
+            aria-label={`${post.viewer.reacted ? t('common.liked') : t('common.like')} · ${post.reactionCount}`}
             disabled={post.status !== 'published'}
             onClick={() => void toggleLike()}
-            variant={post.viewer.reacted ? 'primary' : 'secondary'}
           >
-            {post.viewer.reacted ? t('common.liked') : t('common.like')} · {post.reactionCount}
-          </Button>
+            <span aria-hidden="true">👍</span>{' '}
+            {post.viewer.reacted ? t('common.liked') : t('common.like')}
+          </button>
           {detail ? (
-            <span>{plural(post.commentCount)}</span>
+            <a href="#comments">
+              <span aria-hidden="true">💬</span> {t('post.comment')}
+            </a>
           ) : readOnly ? (
-            <Button size="sm" variant="ghost" onClick={onLoginRequired}>
-              {plural(post.commentCount)}
-            </Button>
+            <button type="button" onClick={onLoginRequired}>
+              <span aria-hidden="true">💬</span> {t('post.comment')}
+            </button>
           ) : (
-            <Link to={`/community/posts/${post.id}`}>{plural(post.commentCount)}</Link>
+            <Link to={`/community/posts/${post.id}`}>
+              <span aria-hidden="true">💬</span> {t('post.comment')}
+            </Link>
           )}
-          <Button size="sm" variant="ghost" onClick={() => void share()}>
-            {shared
-              ? t('post.shared')
-              : `${t('post.share')}${post.shareCount ? ` · ${post.shareCount}` : ''}`}
-          </Button>
+          <button type="button" onClick={() => void share()}>
+            <span aria-hidden="true">↗</span> {shared ? t('post.shared') : t('post.share')}
+          </button>
         </footer>
       </article>
 
@@ -323,14 +368,17 @@ export function PostCard({
         open={shareOpen}
         onClose={() => setShareOpen(false)}
         title={t('post.shareTitle')}
+        fullscreenOnPhone
         footer={
           <>
             <Button onClick={() => void copyLink()}>{t('post.copyLink')}</Button>
             <Button onClick={() => setShareOpen(false)}>{t('common.cancel')}</Button>
-            <Button variant="primary" loading={shareBusy} onClick={() => void publishShare()}>
-              {t('post.share')}
-            </Button>
           </>
+        }
+        primaryAction={
+          <Button variant="primary" loading={shareBusy} onClick={() => void publishShare()}>
+            {t('post.share')}
+          </Button>
         }
       >
         <textarea
@@ -483,5 +531,46 @@ function PollDisplay({
         </span>
       </div>
     </section>
+  );
+}
+
+/** Post text: up to 5 lines with "See more" when there is more (the detail page shows it all). */
+function ExpandableText({
+  children,
+  expanded = false,
+}: {
+  children: ReactNode;
+  expanded?: boolean;
+}) {
+  const t = useT('community');
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [open, setOpen] = useState(expanded);
+  const [overflows, setOverflows] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || open) return;
+    const check = () => setOverflows(el.scrollHeight > el.clientHeight + 1);
+    check();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(check);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [open, children]);
+  return (
+    <>
+      <p
+        ref={ref}
+        className={
+          open ? 'community-post__text' : 'community-post__text community-post__text--clamped'
+        }
+      >
+        {children}
+      </p>
+      {!open && overflows && (
+        <button type="button" className="community-post__more" onClick={() => setOpen(true)}>
+          {t('post.seeMore')}
+        </button>
+      )}
+    </>
   );
 }

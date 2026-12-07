@@ -53,10 +53,13 @@ export default ({ config }: ConfigContext): ExpoConfig => {
 
 const buildConfig = (config: ConfigContext['config']): ExpoConfig => ({
   ...(config as ExpoConfig),
-  // Identifier of the EAS project (not a credential). Absent in local development.
-  ...(process.env['EAS_PROJECT_ID']
-    ? { extra: { ...config.extra, eas: { projectId: process.env['EAS_PROJECT_ID'] } } }
-    : {}),
+  extra: {
+    ...config.extra,
+    // Identifier of the EAS project (not a credential). Absent in local development.
+    ...(process.env['EAS_PROJECT_ID'] ? { eas: { projectId: process.env['EAS_PROJECT_ID'] } } : {}),
+    // The only host whose https:// links the app routes (src/lib/deep-links.ts). Public, like the intent filters.
+    ...(HOST ? { linkHost: HOST } : {}),
+  },
   // One runtime per app version: a binary only ever talks to a JS bundle built for it (no OTA updates are configured).
   runtimeVersion: { policy: 'appVersion' },
   name: config.name ?? 'FARM+',

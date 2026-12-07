@@ -48,7 +48,7 @@ export const apiErrors = defineMessages({
     DEVICE_LOCKED:
       'กรอก PIN ผิดหลายครั้ง เครื่องนี้ถูกล็อกชั่วคราว ลองใหม่ภายหลังหรือใช้รหัสผ่านแทน',
     DEVICE_LIMIT: 'ลงทะเบียนเข้าสู่ระบบด่วนครบจำนวนเครื่องแล้ว ลบเครื่องเก่าในหน้าความปลอดภัยก่อน',
-    RECENT_SIGN_IN_REQUIRED: 'กรุณากรอกรหัสผ่านอีกครั้งเพื่อยืนยันตัวตน',
+    RECENT_SIGN_IN_REQUIRED: 'กรุณากรอกรหัสผ่านปัจจุบันเพื่อยืนยันรายการนี้',
     PASSKEY_FAILED: 'ตรวจสอบ Passkey ไม่สำเร็จ กรุณาลองอีกครั้ง',
     PASSKEY_LIMIT: 'มี Passkey ครบจำนวนแล้ว ลบอันเก่าก่อน',
     PASSKEYS_NOT_AVAILABLE: 'เว็บไซต์นี้ยังใช้ Passkey ไม่ได้',
@@ -100,6 +100,8 @@ export const apiErrors = defineMessages({
     MEMBERS_ONLY: 'เฉพาะสมาชิกของฟาร์มเท่านั้นที่ทำการประเมินได้',
     USE_INVITATION: 'กรุณาส่งคำเชิญแทน ผู้ใช้ต้องยอมรับคำเชิญก่อนจึงจะเข้าถึงฟาร์มได้',
     INVITATION_PENDING: 'มีคำเชิญหรือคำขอเข้าร่วมที่รอดำเนินการอยู่แล้ว',
+    JOIN_REQUEST_LIMIT:
+      'คุณมีคำขอเข้าร่วมฟาร์มที่รอการตอบรับครบ 5 รายการแล้ว กรุณารอคำตอบหรือยกเลิกคำขอเดิมก่อน',
     INVITATION_NOT_PENDING: 'คำเชิญนี้ได้รับการตอบกลับไปแล้ว',
     SELF_INVITE: 'คุณเชิญตัวเองไม่ได้',
     PERMISSION_ESCALATION: 'กำหนดสิทธิ์เกินกว่าบทบาทนี้ไม่ได้',
@@ -286,7 +288,7 @@ export const apiErrors = defineMessages({
       'Too many wrong PINs: this device is locked for now. Try again later or use your password.',
     DEVICE_LIMIT:
       'Quick unlock is already set up on the maximum number of devices. Remove an old one under Security first.',
-    RECENT_SIGN_IN_REQUIRED: 'Please enter your password again to confirm it is you.',
+    RECENT_SIGN_IN_REQUIRED: 'Enter your current password to confirm this.',
     PASSKEY_FAILED: 'The passkey could not be checked. Please try again.',
     PASSKEY_LIMIT: 'You already have the maximum number of passkeys. Remove one first.',
     PASSKEYS_NOT_AVAILABLE: 'Passkeys are not available on this site.',
@@ -338,6 +340,8 @@ export const apiErrors = defineMessages({
     USE_INVITATION:
       'Send an invitation instead: the person must accept it before they can access the farm.',
     INVITATION_PENDING: 'There is already an open invitation or join request.',
+    JOIN_REQUEST_LIMIT:
+      'You already have 5 join requests waiting for an answer. Wait for a reply or cancel one first.',
     INVITATION_NOT_PENDING: 'This invitation has already been answered.',
     SELF_INVITE: 'You cannot invite yourself.',
     PERMISSION_ESCALATION: 'You cannot grant permissions above this role.',

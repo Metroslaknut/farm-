@@ -1,8 +1,17 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- request options and payloads are inspected loosely in tests */
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  configure,
+  getConfig,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const request = vi.hoisted(() => vi.fn());
 vi.mock('../src/api', () => ({ api: { request }, refreshSession: vi.fn() }));
@@ -39,6 +48,8 @@ const fake = vi.hoisted(() => {
       resync.clear();
       stateHandlers.clear();
       client.on.mockClear();
+      client.onState.mockClear();
+      client.onResync.mockClear();
       client.join.mockClear();
       client.leave.mockClear();
       client.state = 'connected';
@@ -102,6 +113,7 @@ const prefs = {
     farm: { inApp: true, locked: false },
     moderation: { inApp: true, locked: true },
     messages: { inApp: false, locked: false },
+    social: { inApp: true, locked: false },
   },
 };
 const conv = (over: object = {}) => ({
@@ -138,12 +150,26 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+// Under a full parallel run these pages can take well over the 1 s default to settle (staging QA: flaky inbox-ui).
+// Every findBy/waitFor in this file gets the same, explicit 5 s budget; a real hang still fails.
+const defaultTimeout = getConfig().asyncUtilTimeout;
+beforeAll(() => configure({ asyncUtilTimeout: 5000 }));
+afterAll(() => configure({ asyncUtilTimeout: defaultTimeout }));
+
+/**
+ * The realtime client loads after sign-in (a separate chunk), so a test waits until the page has subscribed to an
+ * event before firing it; otherwise the event could arrive before anyone listens.
+ */
+const subscribed = (event: string) =>
+  waitFor(() => expect(fake.client.on.mock.calls.some((c) => c[0] === event)).toBe(true));
+
 describe('header counters', () => {
   it('shows unread counts from the API, follows live updates, and caps large numbers', async () => {
     request.mockResolvedValue({ notifications: 3, messages: 1, byCategory: {} });
     renderApp(<InboxLinks />);
     expect(await screen.findByRole('link', { name: 'Notifications, 3 unread' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Messages, 1 unread' })).toBeTruthy();
+    await subscribed('unread:update');
     act(() => fake.emit('unread:update', { notifications: 0, messages: 120, byCategory: {} }));
     expect(screen.getByRole('link', { name: 'Notifications, 0 unread' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Messages, 120 unread' }).textContent).toContain('99+');
@@ -153,6 +179,7 @@ describe('header counters', () => {
     request.mockResolvedValue({ notifications: 1, messages: 0, byCategory: {} });
     renderApp(<InboxLinks />);
     await screen.findByRole('link', { name: 'Notifications, 1 unread' });
+    await waitFor(() => expect(fake.client.onResync).toHaveBeenCalled());
     request.mockResolvedValue({ notifications: 4, messages: 0, byCategory: {} });
     act(() => fake.setState('reconnecting'));
     expect(screen.getByRole('status')).toBeTruthy();
@@ -232,6 +259,7 @@ describe('notifications page', () => {
   it('shows a new notification the moment it arrives, once', async () => {
     renderApp(<NotificationsPage />);
     await screen.findByText('Payment received');
+    await subscribed('notification:new');
     act(() =>
       fake.emit(
         'notification:new',
@@ -389,6 +417,7 @@ describe('chat', () => {
         createdAt: '2026-06-15T05:05:00.000Z',
       },
     };
+    await subscribed('message:new');
     act(() => fake.emit('message:new', live));
     act(() => fake.emit('message:new', live));
     expect(await screen.findAllByText('Fresh from the socket')).toHaveLength(1);
@@ -411,6 +440,7 @@ describe('chat', () => {
     );
     renderChat();
     await screen.findByText('Hi! Available.');
+    await subscribed('message:new'); // (subscribed together with the catch-up on resync)
     act(() => fake.resync());
     expect(await screen.findByText('Sent while you were offline')).toBeTruthy();
     expect(
@@ -424,6 +454,7 @@ describe('chat', () => {
     const log = await screen.findByRole('log', { name: 'Messages' });
     await within(log).findByText('Hello');
     expect(log.textContent).toContain('Sent');
+    await subscribed('message:read');
     act(() =>
       fake.emit('message:read', { conversationId: 'c1', readerSide: 'seller', upToSeq: 2 }),
     );
@@ -483,6 +514,7 @@ describe('chat', () => {
     chatRoutes();
     renderChat();
     await screen.findByText('Hi! Available.');
+    await subscribed('conversation:update');
     act(() => fake.emit('conversation:update', { conversationId: 'c1', revoked: true }));
     await waitFor(() => expect(screen.queryByRole('log', { name: 'Messages' })).toBeNull());
     expect((await screen.findByRole('alert')).textContent).toContain('no longer have access');

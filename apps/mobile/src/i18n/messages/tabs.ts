@@ -38,6 +38,9 @@ export default defineMessages({
     'header.notifications': 'การแจ้งเตือน',
     'header.signIn': 'เข้าสู่ระบบ',
     'header.createAccount': 'สร้างบัญชี',
+    'header.unlock': 'เข้าสู่ระบบด้วย PIN',
+    'header.pinSetup': 'ตั้ง PIN',
+    'header.security': 'ความปลอดภัย',
   },
   en: {
     'tab.home': 'Home',
@@ -75,5 +78,8 @@ export default defineMessages({
     'header.notifications': 'Notifications',
     'header.signIn': 'Sign in',
     'header.createAccount': 'Create account',
+    'header.unlock': 'Sign in with PIN',
+    'header.pinSetup': 'Set a PIN',
+    'header.security': 'Security',
   },
 });

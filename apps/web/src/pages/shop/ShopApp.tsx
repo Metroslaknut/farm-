@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router-dom';
 import { PublicLayout } from '../../app/layouts/PublicLayout';
+import NotFoundPage from '../NotFoundPage';
 import RequireSignIn from '../farms/RequireSignIn';
 import ShopBrowsePage from './BrowsePage';
 import CartPage from './CartPage';
@@ -25,6 +26,8 @@ export default function ShopApp() {
           <Route path="sell/:farmId/new" element={<ProductFormPage />} />
           <Route path="sell/:farmId/:id" element={<ProductFormPage />} />
         </Route>
+        {/* Unknown paths in this area: "page not found" (not an empty page under the header). */}
+        <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
   );

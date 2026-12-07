@@ -7,7 +7,7 @@ import { closeDb, register, signIn } from '../helpers';
  */
 test.afterAll(closeDb);
 
-test('a new tab of a signed-in browser is signed in; signing out the first tab leaves the second working', async ({
+test('a new tab of a signed-in browser is signed in; signing out the first tab signs out the second too', async ({
   page,
   request,
 }) => {
@@ -21,11 +21,14 @@ test('a new tab of a signed-in browser is signed in; signing out the first tab l
   await expect(second).toHaveURL(/\/farms\/profile$/);
   await expect(second.locator('dd', { hasText: user.email })).toBeVisible();
 
-  // Each tab has its own session: signing out the first does not sign out the second.
+  // Each tab has its own session, but signing out is for the whole browser: the second tab's session was handed off
+  // from the first, so it ends with it (API), and the sign-out is announced to the other tabs (web).
   await page.getByRole('button', { name: 'My account' }).click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
-  await second.reload();
-  await expect(second.locator('dd', { hasText: user.email })).toBeVisible();
+  await expect(async () => {
+    await second.reload();
+    await expect(second).toHaveURL(/\/farms\/sign-in/, { timeout: 3000 });
+  }).toPass({ timeout: 20_000 });
 });
 
 test('a guest opening a new tab is not kept waiting and sees the sign-in page', async ({

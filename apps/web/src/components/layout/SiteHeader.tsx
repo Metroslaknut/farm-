@@ -28,6 +28,10 @@ const nav = (t: Translate<'layout'>): NavItem[] => [
   { to: '/live', label: t('nav.live') },
 ];
 
+/** Community, videos and live share the phone's "Community" tab. */
+export const inCommunity = (pathname: string): boolean =>
+  /^\/(community|videos|live)(\/|$)/.test(pathname);
+
 /** Shown in the category menu when the shop categories cannot be read (signed out): the platform's own areas. */
 const areas = (t: Translate<'layout'>): { to: string; label: string; icon: IconName }[] => [
   { to: '/shop', label: t('areas.shop'), icon: 'store' },
@@ -52,7 +56,11 @@ type Scope = 'shop' | 'market';
  * section navigation. Works with or without an AuthProvider above it: signed-out visitors get sign-in links and no
  * cart count. Below 768px the navigation collapses behind a menu button.
  */
-export function SiteHeader() {
+/**
+ * `community`: on phones the community, video and live pages show their own bar instead of the site's top bars
+ * (the bottom tab bar stays, and "Menu" still opens the full menu).
+ */
+export function SiteHeader({ community = false }: { community?: boolean } = {}) {
   const auth = useContext(AuthContext);
   const signedIn = auth?.status === 'authenticated';
   const { pathname } = useLocation();
@@ -135,7 +143,9 @@ export function SiteHeader() {
   const items = nav(t);
 
   return (
-    <header className="site-header">
+    <header
+      className={community && !menuOpen ? 'site-header site-header--community' : 'site-header'}
+    >
       <div className="site-topbar">
         <div className="site-container site-topbar__row">
           <p className="site-topbar__note">
@@ -418,14 +428,22 @@ export function SiteHeader() {
             <Icon name="home" size={20} />
             <span>{t('nav.home')}</span>
           </NavLink>
-          <NavLink to="/videos" aria-label={t('nav.videos')}>
-            <Icon name="video" size={20} />
-            <span>{t('nav.videos')}</span>
-          </NavLink>
           <NavLink to="/market" aria-label={t('nav.market')}>
             <Icon name="cow" size={20} />
             <span>{t('nav.market')}</span>
           </NavLink>
+          {/* The main tab: videos and live are part of the community, so they light it up too. */}
+          <Link
+            to="/community"
+            aria-label={t('nav.community')}
+            aria-current={inCommunity(pathname) ? 'page' : undefined}
+            className="site-mobile-tabs__main"
+          >
+            <span className="site-mobile-tabs__main-icon">
+              <Icon name="users" size={22} />
+            </span>
+            <span>{t('nav.community')}</span>
+          </Link>
           <NavLink to="/notifications" aria-label={t('nav.notifications')}>
             <Icon name="bell" size={20} />
             <span>{t('nav.notifications')}</span>
@@ -435,8 +453,10 @@ export function SiteHeader() {
               </span>
             )}
           </NavLink>
+          {/* The phone's menu button: the welcome tour's "Menu" step points here (the bar's own is hidden on phones). */}
           <button
             type="button"
+            data-tour="main-menu-toggle"
             aria-label={menuOpen ? t('header.closeMenu') : t('nav.menu')}
             aria-expanded={menuOpen}
             onClick={() => setMenuFor(menuOpen ? null : pathname)}

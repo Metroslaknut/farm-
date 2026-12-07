@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const api = vi.hoisted(() => ({ request: vi.fn() }));
 const publicApi = vi.hoisted(() => ({ request: vi.fn() }));
@@ -12,6 +12,12 @@ import { setLocale } from '../src/i18n';
 import HelpApp from '../src/pages/help/HelpApp';
 
 /** The "Ask the FARM+ assistant" panel on /help (docs/architecture/assistant.md). */
+// HelpApp loads the panel lazily. Run alone, the first test paid for transforming that module (well over the 1 s
+// findBy budget) and failed — in Thai or English alike — while the full run had it warm from other files. Loading it
+// here makes the tests about the panel, not about how fast the test runner compiles it (code review M-14b).
+beforeAll(async () => {
+  await import('../src/components/assistant/AssistantPanel');
+});
 beforeEach(() => {
   api.request.mockReset();
   publicApi.request.mockReset();

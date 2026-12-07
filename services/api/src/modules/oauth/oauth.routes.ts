@@ -24,7 +24,7 @@ export function oauthRouter(
   providers: ReturnType<typeof createOAuthProviders> = createOAuthProviders(ctx.env),
 ): Router {
   const router = Router();
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'oauthRouter');
   const service = new OAuthService(ctx, auth, providers);
   router.use((_req, res, next) => {
     res.set('Cache-Control', 'no-store');

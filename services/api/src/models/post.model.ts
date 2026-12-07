@@ -8,6 +8,7 @@ import {
   type ContentStatus,
   type PostKind,
   type PostMediaKind,
+  POST_LIMITS,
 } from '@farmplus/shared-types';
 
 export interface ModerationEntryAttrs {
@@ -87,7 +88,7 @@ export const moderationDefinition = {
 const schema = new Schema<PostAttrs>(
   {
     authorId: { type: Schema.Types.ObjectId, required: true, ref: 'User' },
-    body: { type: String, default: '', maxlength: 2000 },
+    body: { type: String, default: '', maxlength: POST_LIMITS.body },
     media: {
       type: [
         {
@@ -96,7 +97,7 @@ const schema = new Schema<PostAttrs>(
           mediaId: { type: Schema.Types.ObjectId, default: null, ref: 'Media' },
           photoKey: { type: String, default: null },
           mimeType: { type: String, default: null },
-          caption: { type: String, default: null },
+          caption: { type: String, default: null, maxlength: POST_LIMITS.caption },
         },
       ],
       default: [],
@@ -111,7 +112,7 @@ const schema = new Schema<PostAttrs>(
     },
     liveSessionId: { type: Schema.Types.ObjectId, ref: 'LiveSession', default: null },
     location: {
-      type: { name: { type: String, required: true, maxlength: 120 }, _id: false },
+      type: { name: { type: String, required: true, maxlength: POST_LIMITS.location }, _id: false },
       default: null,
     },
     taggedUserIds: { type: [Schema.Types.ObjectId], default: [] },
@@ -126,12 +127,12 @@ const schema = new Schema<PostAttrs>(
     },
     poll: {
       type: {
-        question: { type: String, required: true, maxlength: 200 },
+        question: { type: String, required: true, maxlength: POST_LIMITS.pollQuestion },
         options: {
           type: [
             {
               id: { type: String, required: true },
-              text: { type: String, required: true, maxlength: 100 },
+              text: { type: String, required: true, maxlength: POST_LIMITS.pollOption },
               voteCount: { type: Number, default: 0, min: 0 },
               _id: false,
             },
@@ -179,7 +180,27 @@ schema.index({ authorId: 1, status: 1, createdAt: -1, _id: -1 });
 schema.index({ authorId: 1, pinnedAt: -1, status: 1, createdAt: -1 });
 schema.index({ groupId: 1, groupPostState: 1, status: 1, createdAt: -1, _id: -1 });
 schema.index({ hashtags: 1, status: 1, visibility: 1, createdAt: -1, _id: -1 });
+// Superseded by `post_feed_engagement` (createdAt is a range, so it must follow the sort keys: ESR). Kept until the
+// contract release drops it, so a rollback to the previous release still has its index.
 schema.index({ status: 1, visibility: 1, createdAt: -1, engagement: -1, _id: -1 });
+// The community feeds (`listFeed`, `listPublicFeed`): equality on status/publicationState/groupId, then the sort, then
+// the createdAt window and visibility, which the index filters without fetching. Created by migration 0006.
+schema.index(
+  { status: 1, publicationState: 1, groupId: 1, createdAt: -1, _id: -1, visibility: 1 },
+  { name: 'post_feed_recent' },
+);
+schema.index(
+  {
+    status: 1,
+    publicationState: 1,
+    groupId: 1,
+    engagement: -1,
+    _id: -1,
+    createdAt: -1,
+    visibility: 1,
+  },
+  { name: 'post_feed_engagement' },
+);
 schema.index(
   { 'media.mediaId': 1 },
   { unique: true, partialFilterExpression: { 'media.mediaId': { $type: 'objectId' } } },

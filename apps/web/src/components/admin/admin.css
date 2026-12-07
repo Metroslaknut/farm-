@@ -597,3 +597,15 @@
     display: none;
   }
 }
+
+/* Phones: the admin buttons, form fields and language switch are at least --ds-touch-target (44px) tall, as on the
+   user site (code review L-18). Desktop keeps the compact 36px. */
+@media (max-width: 767px) {
+  .adm-btn,
+  .adm-field input,
+  .adm-field select,
+  .adm-field textarea,
+  .adm-root .ds-lang-toggle label {
+    min-height: var(--ds-touch-target);
+  }
+}

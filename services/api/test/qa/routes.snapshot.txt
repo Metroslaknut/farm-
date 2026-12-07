@@ -220,6 +220,7 @@ POST /api/v1/animal-types/:id/rearing-types
 POST /api/v1/assistant/ask
 POST /api/v1/auth/device-login
 POST /api/v1/auth/devices
+POST /api/v1/auth/devices/:id/verify
 POST /api/v1/auth/login
 POST /api/v1/auth/logout
 POST /api/v1/auth/logout-all

@@ -25,7 +25,14 @@ export const VIDEO_UPLOAD_MIME_TYPES = [
   'video/x-m4v',
 ] as const;
 
-export const LIVE_STATES = ['created', 'scheduled', 'live', 'interrupted', 'ended', 'failed'] as const;
+export const LIVE_STATES = [
+  'created',
+  'scheduled',
+  'live',
+  'interrupted',
+  'ended',
+  'failed',
+] as const;
 export type LiveState = (typeof LIVE_STATES)[number];
 export const LIVE_ACCESS = ['public', 'followers'] as const;
 export type LiveAccess = (typeof LIVE_ACCESS)[number];
@@ -120,13 +127,6 @@ export interface LiveCommentDTO {
   liveId: string;
   author: PublicAuthor;
   body: string;
-  createdAt: string;
-}
-
-export interface LiveReactionDTO {
-  liveId: string;
-  userId: string;
-  type: import('./community').ReactionType;
   createdAt: string;
 }
 
