@@ -93,7 +93,7 @@ export function buildHeaders({ html, apiBase, mediaHosts }) {
     '  X-Content-Type-Options: nosniff',
     '  X-Frame-Options: DENY',
     '  Referrer-Policy: no-referrer',
-    '  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+    '  Permissions-Policy: camera=(self), microphone=(self), geolocation=(), payment=(), usb=()',
     '  Cross-Origin-Opener-Policy: same-origin',
     '/assets/*',
     '  Cache-Control: public, max-age=31536000, immutable',

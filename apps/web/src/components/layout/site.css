@@ -727,6 +727,10 @@
 
 /* Phones: every tap target at least --ds-touch-target (44px) tall (staging QA 2026-11-25). Desktop is unchanged. */
 @media (max-width: 767px) {
+  /* The search field fills the box (height: 100%), so the box is what must reach 44px (plus its 1px borders). */
+  .site-search {
+    height: calc(var(--ds-touch-target) + 2px);
+  }
   .site-topbar .ds-theme-toggle label {
     min-height: var(--ds-touch-target);
   }
