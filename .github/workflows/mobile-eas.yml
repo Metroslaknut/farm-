@@ -23,9 +23,9 @@ jobs:
     # `production` builds need a reviewer's approval; the EXPO_TOKEN secret is only available to this environment.
     environment: mobile-${{ inputs.profile }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: pnpm
@@ -34,7 +34,7 @@ jobs:
         run: |
           pnpm --filter @farmplus/mobile typecheck
           pnpm --filter @farmplus/mobile test
-      - uses: expo/expo-github-action@v8
+      - uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # 9.0.2
         with:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }} # a scoped, revocable robot token; store/signing credentials stay inside EAS

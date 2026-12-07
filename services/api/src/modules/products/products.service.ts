@@ -1,5 +1,6 @@
 import { Types } from 'mongoose';
 import { sellerSideUserIds } from '../notifications/events';
+import { SELLER_ROLES, maySell } from '../marketplace/seller-side';
 import { notify } from '../notifications/service';
 import {
   PRODUCT_TRANSITIONS,
@@ -24,7 +25,7 @@ import { recordAudit } from '../../services/audit.service';
 import { assertMediaUrlAllowed, type MediaPolicy } from '../animals/animals.service';
 import { authorOf, authorsById, invalid, isDuplicateKey } from '../community/shared';
 import { assertFarmActive, requireFarmPermission, type FarmAccess } from '../farms/farm-access';
-import { escapeRegex, isModerator, isSellerSide } from '../marketplace/common';
+import { escapeRegex, isModerator, isOnSellingTeam } from '../marketplace/common';
 import { getBooleanSetting } from '../settings/settings.service';
 import { assertCategoryOpen, assertContentAllowed, loadCategory } from './compliance';
 import { recordInitialStock } from './inventory.service';
@@ -76,13 +77,15 @@ export async function toProductDTOs(
     ProductCategory.find({ key: { $in: [...new Set(products.map((p) => p.categoryKey))] } }),
     FarmMember.find({
       userId: actor.userId,
-      role: { $in: ['owner', 'manager'] },
+      role: { $in: SELLER_ROLES },
       farmId: { $in: products.map((p) => p.farmId) },
-    }),
+    }).select('farmId role permissions'),
   ]);
   const names = new Map(cats.map((c) => [c.key, c.name]));
   const namesTh = new Map(cats.map((c) => [c.key, c.nameTh]));
-  const sellerFarms = new Set(members.map((m) => String(m.farmId)));
+  const sellerFarms = new Set(
+    members.filter((m) => maySell(m.role, m.permissions)).map((m) => String(m.farmId)),
+  );
   return products.map((p) => {
     const price = priceNow(p);
     const mine = sellerFarms.has(String(p.farmId));
@@ -553,7 +556,7 @@ async function loadForModeration(actor: Actor, id: Types.ObjectId): Promise<Prod
   const p = await Product.findById(id);
   if (!p) throw notFound('Product not found');
   // Nobody moderates their own farm's products.
-  if (await isSellerSide(actor.userId, p.farmId))
+  if (await isOnSellingTeam(actor.userId, p.farmId))
     throw forbidden('You cannot moderate your own farm’s product', 'SELF_MODERATION');
   return p;
 }

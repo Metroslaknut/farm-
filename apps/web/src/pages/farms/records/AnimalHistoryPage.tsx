@@ -142,7 +142,8 @@ export default function AnimalHistoryPage() {
         `/farms/${farmId}/animals/${animalId}/history`,
         { query: { page, pageSize: 30, ...(type ? { types: type } : {}) }, signal },
       ),
-    [farmId, animalId, type, page],
+    [farmId, animalId],
+    { keepDataOn: [type, page] },
   );
   const lineage = useAsync(
     (signal) =>

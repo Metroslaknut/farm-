@@ -35,7 +35,16 @@ export interface ApiClientOptions {
    * token (e.g. by refreshing) and the request should be retried.
    */
   onUnauthorized?: () => Promise<boolean>;
+  /**
+   * Gives up on a request that has not finished after this many milliseconds (default 30 s; uploads 120 s; 0 = never).
+   * A timed-out request throws `ApiClientError` without a status, like an unreachable API.
+   */
+  timeoutMs?: number;
 }
+
+/** Default request timeout, and the longer one for raw uploads (photos). */
+export const DEFAULT_TIMEOUT_MS = 30_000;
+export const DEFAULT_UPLOAD_TIMEOUT_MS = 120_000;
 
 export type QueryValue = string | number | boolean | null | undefined;
 
@@ -45,6 +54,8 @@ export interface RequestOptions {
   signal?: AbortSignal | undefined;
   /** Extra request headers, e.g. `Idempotency-Key` for money-moving calls. Never `Authorization`. */
   headers?: Record<string, string>;
+  /** Overrides the client's timeout for this call (0 = never). */
+  timeoutMs?: number;
 }
 
 /** Social sign-in providers the API may offer. */
@@ -118,6 +129,46 @@ export class ApiClientError extends Error {
   }
 }
 
+/**
+ * The caller's signal combined with a timeout. Uses `AbortSignal.any`/`AbortSignal.timeout` where the runtime has
+ * them, and a plain controller elsewhere (older React Native).
+ */
+function withTimeout(
+  caller: AbortSignal | undefined,
+  ms: number,
+): { signal: AbortSignal | undefined; timedOut: () => boolean; done: () => void } {
+  if (!(ms > 0)) return { signal: caller, timedOut: () => false, done: () => undefined };
+  const S = AbortSignal as typeof AbortSignal & {
+    any?: (signals: AbortSignal[]) => AbortSignal;
+    timeout?: (ms: number) => AbortSignal;
+  };
+  if (typeof S.any === 'function' && typeof S.timeout === 'function') {
+    const timer = S.timeout(ms);
+    return {
+      signal: caller ? S.any([caller, timer]) : timer,
+      timedOut: () => timer.aborted,
+      done: () => undefined,
+    };
+  }
+  const controller = new AbortController();
+  let expired = false;
+  const onAbort = () => controller.abort(caller?.reason);
+  if (caller?.aborted) controller.abort(caller.reason);
+  else caller?.addEventListener('abort', onAbort, { once: true });
+  const timer = setTimeout(() => {
+    expired = true;
+    controller.abort(new Error('timeout'));
+  }, ms);
+  return {
+    signal: controller.signal,
+    timedOut: () => expired,
+    done: () => {
+      clearTimeout(timer);
+      caller?.removeEventListener('abort', onAbort);
+    },
+  };
+}
+
 export function createApiClient(options: ApiClientOptions): ApiClient {
   const baseUrl = trimTrailingSlashes(options.baseUrl);
   const doFetch = options.fetch ?? globalThis.fetch.bind(globalThis);
@@ -134,6 +185,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       headers?: Record<string, string> | undefined;
       /** Read the body as a file instead of JSON. */
       file?: boolean;
+      timeoutMs?: number | undefined;
     } = {},
   ): Promise<T> {
     const search = new URLSearchParams();
@@ -142,13 +194,24 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     }
     const url = `${baseUrl}${API_PREFIX}${path}${search.size > 0 ? `?${search}` : ''}`;
 
+    const raw = typeof Blob !== 'undefined' && init.body instanceof Blob;
+    const timeoutMs =
+      init.timeoutMs ?? options.timeoutMs ?? (raw ? DEFAULT_UPLOAD_TIMEOUT_MS : DEFAULT_TIMEOUT_MS);
+    const timeoutError = (cause: unknown) =>
+      new ApiClientError('The FARM+ API did not respond in time', undefined, {
+        cause,
+        code: 'TIMEOUT',
+      });
+    let deadline = withTimeout(init.signal, 0); // replaced by each attempt
+
     const attempt = async (): Promise<Response> => {
+      deadline.done();
+      deadline = withTimeout(init.signal, timeoutMs);
       const headers: Record<string, string> = {
         ...init.headers,
         Accept: init.file ? 'text/csv, application/json;q=0.5' : 'application/json',
       };
       // A Blob (e.g. a photo) is sent as raw bytes; everything else as JSON.
-      const raw = typeof Blob !== 'undefined' && init.body instanceof Blob;
       if (init.body !== undefined)
         headers['Content-Type'] = raw
           ? (init.body as Blob).type || 'application/octet-stream'
@@ -164,50 +227,74 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
           ...(init.body !== undefined
             ? { body: raw ? (init.body as Blob) : JSON.stringify(init.body) }
             : {}),
-          ...(init.signal ? { signal: init.signal } : {}),
+          ...(deadline.signal ? { signal: deadline.signal } : {}),
         });
       } catch (cause) {
         if (init.signal?.aborted) throw cause;
+        if (deadline.timedOut()) throw timeoutError(cause);
         throw new ApiClientError('Unable to reach the FARM+ API', undefined, { cause });
       }
     };
 
-    let response = await attempt();
-    if (
-      response.status === 401 &&
-      init.auth &&
-      options.onUnauthorized &&
-      (await options.onUnauthorized())
-    ) {
-      response = await attempt();
+    try {
+      return await receive(await attempt());
+    } finally {
+      deadline.done();
     }
-    if (!response.ok) {
-      const parsed = apiErrorResponseSchema.safeParse(await response.json().catch(() => null));
-      throw new ApiClientError(
-        parsed.success ? parsed.data.error.message : `API responded with HTTP ${response.status}`,
-        response.status,
-        parsed.success ? { code: parsed.data.error.code, details: parsed.data.error.details } : {},
-      );
+
+    /** Reads the body; a body that stops arriving or is not what the API sends becomes an `ApiClientError`. */
+    async function readBody<B>(response: Response, read: () => Promise<B>): Promise<B> {
+      try {
+        return await read();
+      } catch (cause) {
+        if (init.signal?.aborted) throw cause;
+        if (deadline.timedOut()) throw timeoutError(cause);
+        throw new ApiClientError('API returned an unreadable response', response.status, { cause });
+      }
     }
-    if (response.status === 204) return undefined as T;
-    if (init.file) {
-      const disposition = response.headers.get('content-disposition') ?? '';
-      const file: DownloadedFile = {
-        // Decode the bytes ourselves: `response.text()` silently DROPS a leading UTF-8 byte-order mark, and the CSV exports
-        // rely on it so that Excel opens Thai text correctly.
-        text: new TextDecoder('utf-8', { ignoreBOM: true }).decode(await response.arrayBuffer()),
-        filename: /filename="?([^";]+)"?/i.exec(disposition)?.[1] ?? 'export.csv',
-        contentType: response.headers.get('content-type') ?? 'text/csv',
-        truncated: response.headers.get('x-export-truncated') === 'true',
-      };
-      return file as T;
+
+    async function receive(first: Response): Promise<T> {
+      let response = first;
+      if (
+        response.status === 401 &&
+        init.auth &&
+        options.onUnauthorized &&
+        (await options.onUnauthorized())
+      ) {
+        response = await attempt();
+      }
+      if (!response.ok) {
+        const parsed = apiErrorResponseSchema.safeParse(await response.json().catch(() => null));
+        throw new ApiClientError(
+          parsed.success ? parsed.data.error.message : `API responded with HTTP ${response.status}`,
+          response.status,
+          parsed.success
+            ? { code: parsed.data.error.code, details: parsed.data.error.details }
+            : {},
+        );
+      }
+      if (response.status === 204) return undefined as T;
+      if (init.file) {
+        const disposition = response.headers.get('content-disposition') ?? '';
+        const file: DownloadedFile = {
+          // Decode the bytes ourselves: `response.text()` silently DROPS a leading UTF-8 byte-order mark, and the CSV exports
+          // rely on it so that Excel opens Thai text correctly.
+          text: new TextDecoder('utf-8', { ignoreBOM: true }).decode(
+            await readBody(response, () => response.arrayBuffer()),
+          ),
+          filename: /filename="?([^";]+)"?/i.exec(disposition)?.[1] ?? 'export.csv',
+          contentType: response.headers.get('content-type') ?? 'text/csv',
+          truncated: response.headers.get('x-export-truncated') === 'true',
+        };
+        return file as T;
+      }
+      const json: unknown = await readBody(response, () => response.json());
+      if (!schema) return json as T;
+      const parsed = schema.safeParse(json);
+      if (!parsed.success)
+        throw new ApiClientError('API returned an unexpected payload', response.status);
+      return parsed.data;
     }
-    const json: unknown = await response.json();
-    if (!schema) return json as T;
-    const parsed = schema.safeParse(json);
-    if (!parsed.success)
-      throw new ApiClientError('API returned an unexpected payload', response.status);
-    return parsed.data;
   }
 
   return {

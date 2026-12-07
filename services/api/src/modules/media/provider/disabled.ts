@@ -42,6 +42,9 @@ export class DisabledVideoProvider implements VideoProvider {
   signedPlayback(): Promise<SignedPlayback> {
     return Promise.resolve().then(() => this.off());
   }
+  signedLivePlayback(): Promise<SignedPlayback> {
+    return Promise.resolve().then(() => this.off());
+  }
   parseWebhook(): ProviderEvent {
     throw new WebhookAuthError('Video webhooks are not accepted: VIDEO_PROVIDER=none');
   }

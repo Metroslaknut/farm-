@@ -29,6 +29,9 @@ export interface RealtimeClient {
    */
   join(conversationId: string): Promise<{ ok: boolean; error?: string; role?: string }>;
   leave(conversationId: string): void;
+  /** Subscribe to a live session. The server authorizes access before joining and after reconnect. */
+  joinLive(liveId: string): Promise<{ ok: boolean; error?: string }>;
+  leaveLive(liveId: string): void;
   /**
    * Called after every (re)connection that follows a gap. Events are hints, not a log: on resync the UI must refetch
    * what it shows (unread counters, the open conversation from its last message number).
@@ -58,6 +61,7 @@ export function createRealtimeClient(options: RealtimeOptions): RealtimeClient {
   const minDelay = options.minDelayMs ?? 1000;
   const maxDelay = options.maxDelayMs ?? 30_000;
   const rooms = new Set<string>();
+  const liveRooms = new Set<string>();
   const stateHandlers = new Set<(s: RealtimeState) => void>();
   const resyncHandlers = new Set<() => void>();
   const listeners = new Map<string, Set<(p: any) => void>>();
@@ -130,6 +134,19 @@ export function createRealtimeClient(options: RealtimeOptions): RealtimeClient {
         /* the next reconnect retries */
       }
     }
+    for (const id of [...liveRooms]) {
+      try {
+        const res = await socket
+          .timeout(5000)
+          .emitWithAck(REALTIME_EVENTS.joinLive, { liveId: id });
+        if (!res?.ok) {
+          liveRooms.delete(id);
+          emitLocal(REALTIME_EVENTS.liveViewers, { liveId: id, revoked: true });
+        }
+      } catch {
+        /* the next reconnect retries */
+      }
+    }
     if (regained) resyncHandlers.forEach((h) => h());
   });
   socket.on('disconnect', (reason) => {
@@ -190,6 +207,21 @@ export function createRealtimeClient(options: RealtimeOptions): RealtimeClient {
     leave(conversationId) {
       rooms.delete(conversationId);
       if (socket.connected) socket.emit(REALTIME_EVENTS.leaveConversation, { conversationId });
+    },
+    async joinLive(liveId) {
+      liveRooms.add(liveId);
+      if (!socket.connected) return { ok: false, error: 'OFFLINE' };
+      try {
+        const res = await socket.timeout(5000).emitWithAck(REALTIME_EVENTS.joinLive, { liveId });
+        if (!res?.ok) liveRooms.delete(liveId);
+        return res;
+      } catch {
+        return { ok: false, error: 'TIMEOUT' };
+      }
+    },
+    leaveLive(liveId) {
+      liveRooms.delete(liveId);
+      if (socket.connected) socket.emit(REALTIME_EVENTS.leaveLive, { liveId });
     },
     onResync(handler) {
       resyncHandlers.add(handler);

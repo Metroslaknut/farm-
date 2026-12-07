@@ -34,13 +34,15 @@ export default function PostDetailPage() {
         onChange={setOverride}
         onRemoved={() => navigate('/community')}
       />
-      <CommentThread
-        postId={post.id}
-        open={post.status === 'published'}
-        onCountChange={(d) =>
-          setOverride({ ...post, commentCount: Math.max(0, post.commentCount + d) })
-        }
-      />
+      <div id="comments">
+        <CommentThread
+          postId={post.id}
+          open={post.status === 'published'}
+          onCountChange={(d) =>
+            setOverride({ ...post, commentCount: Math.max(0, post.commentCount + d) })
+          }
+        />
+      </div>
     </>
   );
 }

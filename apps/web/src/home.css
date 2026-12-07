@@ -677,3 +677,64 @@
     background: var(--store-green);
   }
 }
+
+/* Phones only (rendered below 768px): the "FARM+ community" card linking to /community. */
+.home-teaser {
+  display: grid;
+  gap: 16px;
+}
+.home-teaser__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.home-teaser__head h2 {
+  margin: 0;
+  color: var(--store-ink);
+  font-size: 1.25rem;
+}
+.home-teaser__head p {
+  margin: 2px 0 0;
+  color: var(--store-body);
+}
+.home-teaser__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--store-green);
+  color: var(--store-on-green);
+}
+.home-teaser__posts {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.home-teaser__posts a {
+  display: grid;
+  gap: 4px;
+  min-height: var(--ds-touch-target);
+  padding: 12px;
+  border: 1px solid var(--store-line);
+  border-radius: var(--store-radius);
+  background: var(--store-paper);
+  color: var(--store-ink);
+  text-decoration: none;
+}
+.home-teaser__excerpt {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+.home-teaser__go {
+  justify-content: center;
+  max-width: none;
+  min-height: var(--ds-touch-target);
+}

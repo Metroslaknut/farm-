@@ -5,16 +5,15 @@ import {
   ORDER_STATUSES,
   SHIPMENT_STATUSES,
 } from '@farmplus/shared-types';
+import { CONTROL_CHARS_MESSAGE, noControlChars } from './text';
 
 const objectId = z.string().regex(/^[0-9a-f]{24}$/, 'Invalid id');
-// eslint-disable-next-line no-control-regex
-const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F‪-‮⁦-⁩]/;
 const text = (max: number) =>
   z
     .string()
     .trim()
     .max(max, `At most ${max} characters`)
-    .refine((v) => !CONTROL.test(v), 'Contains characters that are not allowed');
+    .refine(noControlChars(), CONTROL_CHARS_MESSAGE);
 
 export const destinationSchema = z
   .object({
@@ -88,7 +87,6 @@ export const requoteSchema = z
 export const cancelOrderSchema = z
   .object({ reason: text(ORDER_LIMITS.reason).min(3, 'Give a reason') })
   .strict();
-export const optionalNoteSchema = z.object({ note: text(ORDER_LIMITS.note).optional() }).strict();
 
 export const shipOrderSchema = z
   .object({

@@ -66,6 +66,10 @@ export function formatDateTime(value: string | number | Date, locale: Locale): s
       });
 }
 
-export function formatNumber(value: number, locale: Locale): string {
-  return value.toLocaleString(intlLocale(locale));
+export function formatNumber(
+  value: number,
+  locale: Locale,
+  options?: Intl.NumberFormatOptions,
+): string {
+  return value.toLocaleString(intlLocale(locale), options);
 }

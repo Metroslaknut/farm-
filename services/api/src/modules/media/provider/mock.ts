@@ -84,6 +84,8 @@ export class MockVideoProvider implements VideoProvider {
       providerInputId: id,
       rtmpsUrl: 'rtmps://live.mock.invalid:443/live/',
       streamKey: randomBytes(12).toString('hex'),
+      whipUrl: `https://mock.invalid/${randomBytes(16).toString('hex')}/webRTC/publish`,
+      whepUrl: `https://mock.invalid/${id}/webRTC/play`,
     };
     this.inputs.set(id, created);
     return created;
@@ -93,6 +95,16 @@ export class MockVideoProvider implements VideoProvider {
   }
   async deleteLiveInput(id: string): Promise<void> {
     this.inputs.delete(id);
+  }
+
+  async signedLivePlayback(providerInputId: string, ttlSeconds: number): Promise<SignedPlayback> {
+    const input = this.inputs.get(providerInputId);
+    if (!input?.whepUrl) throw new ProviderError('Unknown mock live input', 404);
+    const expiresAt = new Date(Date.now() + ttlSeconds * 1000);
+    const token = this.token('whep', providerInputId, Math.floor(expiresAt.getTime() / 1000));
+    const url = new URL(input.whepUrl);
+    url.searchParams.set('token', token);
+    return { url: url.toString(), expiresAt };
   }
 
   private token(kind: string, id: string, exp: number): string {

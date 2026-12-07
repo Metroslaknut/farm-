@@ -61,6 +61,21 @@ describe('post draft', () => {
       ),
     ).toEqual({});
   });
+
+  it('keeps uploaded photo claims in the post payload without sending a device URL', () => {
+    const uploadedPhoto = {
+      kind: 'image' as const,
+      url: '',
+      caption: '',
+      photoKey: 'a'.repeat(48),
+    };
+    expect(toPostPayload(draft({ body: '', media: [uploadedPhoto] }))).toEqual({
+      body: '',
+      visibility: 'public',
+      media: [{ kind: 'image', photoKey: 'a'.repeat(48) }],
+    });
+    expect(validatePostDraft(draft({ body: '', media: [uploadedPhoto] }))).toEqual({});
+  });
 });
 
 describe('cursor paging', () => {

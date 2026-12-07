@@ -1,12 +1,15 @@
 import express from 'express';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Types } from 'mongoose';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PERMISSION_KEYS } from '@farmplus/shared-types';
 import { currentStep, totpAt } from '../src/lib/totp';
 import { errorHandler } from '../src/middleware/error-handler';
 import { authenticate } from '../src/middleware/authenticate';
 import { requireOwnerOrPermission, requirePermission } from '../src/middleware/authorize';
-import { AuditLog, Role, User } from '../src/models';
+import { AuditLog, Role, User, UserRole } from '../src/models';
+import { revokeRole } from '../src/services/role.service';
+import type { Actor } from '../src/context';
 import { ROLE_DEFINITIONS } from '../src/rbac/definitions';
 import { ROLE_KEYS } from '@farmplus/shared-types';
 import { PASSWORD, createStaff, createUser, startHarness, type TestHarness } from './helpers';
@@ -316,6 +319,32 @@ describe('privilege escalation is prevented', () => {
     expect([200, 409]).toContain(ra.status);
     expect([200, 409]).toContain(rb.status);
   });
+
+  it('removing the last super admin is refused even when the pre-check raced (act, then verify)', async () => {
+    const role = (await Role.findOne({ key: 'super_admin' }))!;
+    const target = await createStaff(h.app, ['super_admin']);
+    // Only the target holds super_admin now; the actor below is a stand-in that passes the role checks.
+    await UserRole.deleteMany({ roleId: role._id, userId: { $ne: new Types.ObjectId(target.id) } });
+    const actor = {
+      userId: String(new Types.ObjectId()),
+      sessionId: String(new Types.ObjectId()),
+      mfaVerified: true,
+      access: { roleKeys: ['super_admin'], permissions: new Set<string>(PERMISSION_KEYS) },
+    } as unknown as Actor;
+    // Simulate the stale read of a concurrent request: the pre-check believes someone else is left.
+    const count = vi.spyOn(UserRole, 'countDocuments').mockResolvedValueOnce(2);
+    try {
+      await expect(
+        revokeRole(actor, new Types.ObjectId(target.id), 'super_admin'),
+      ).rejects.toMatchObject({ code: 'LAST_SUPER_ADMIN' });
+    } finally {
+      count.mockRestore();
+    }
+    expect(await UserRole.countDocuments({ roleId: role._id })).toBe(1);
+    expect(
+      await UserRole.exists({ roleId: role._id, userId: new Types.ObjectId(target.id) }),
+    ).toBeTruthy();
+  });
 });
 
 describe('role → permission management', () => {
@@ -539,6 +568,39 @@ describe('ownership', () => {
         targetId: target.id,
       }),
     ).toBe(1);
+  });
+
+  it('only a super admin may edit the profile of an admin or super admin', async () => {
+    const admin = await createStaff(h.app, ['admin']);
+    const root = await createStaff(h.app, ['super_admin']);
+    const peerAdmin = await createStaff(h.app, ['admin']);
+    const blocked = await api()
+      .patch(`/api/v1/users/${root.id}`)
+      .set(admin.auth)
+      .send({ displayName: 'Not the boss' });
+    expect(blocked.status).toBe(403);
+    expect((await User.findById(root.id))?.displayName).not.toBe('Not the boss');
+    expect(
+      (
+        await api()
+          .patch(`/api/v1/users/${peerAdmin.id}`)
+          .set(admin.auth)
+          .send({ displayName: 'Peer edit' })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await api()
+          .patch(`/api/v1/users/${peerAdmin.id}`)
+          .set(root.auth)
+          .send({ displayName: 'Edited by root' })
+      ).status,
+    ).toBe(200);
+    // Editing yourself is unaffected.
+    expect(
+      (await api().patch(`/api/v1/users/${admin.id}`).set(admin.auth).send({ displayName: 'Me' }))
+        .status,
+    ).toBe(200);
   });
 
   it('malformed and unknown ids are 404, and responses never expose secrets', async () => {

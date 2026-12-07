@@ -5,6 +5,7 @@
  *  - Real process environment always wins (production: set variables on the host).
  *  - In development/test, `.env` files at the repo root fill in gaps, most specific first:
  *    `.env.<NODE_ENV>.local` > `.env.<NODE_ENV>` > `.env.local` > `.env`
+ *    With NODE_ENV=production no file is read: a stray `.env` on a host must not configure production.
  *  - Everything is validated once at startup with Zod; invalid config aborts startup.
  */
 import { existsSync } from 'node:fs';
@@ -23,9 +24,10 @@ export function findRepoRoot(start: string = process.cwd()): string {
   }
 }
 
-export function loadEnvFiles(env: NodeJS.ProcessEnv = process.env): void {
+export function loadEnvFiles(env: NodeJS.ProcessEnv = process.env, root = findRepoRoot()): void {
   const nodeEnv = env['NODE_ENV'] ?? 'development';
-  const root = findRepoRoot();
+  // Production (and staging) is configured by the host's environment only.
+  if (nodeEnv === 'production') return;
   const files = [`.env.${nodeEnv}.local`, `.env.${nodeEnv}`, '.env.local', '.env']
     .map((name) => join(root, name))
     .filter((file) => existsSync(file));
@@ -107,6 +109,8 @@ function productionIssues(
     RATE_LIMIT_ENABLED: boolean;
     AUTH_REQUIRE_VERIFICATION?: boolean | undefined;
     LOG_LEVEL: string;
+    AI_BASE_URL?: string | undefined;
+    API_PUBLIC_URL?: string | undefined;
   },
   ctx: z.RefinementCtx,
 ): void {
@@ -114,6 +118,12 @@ function productionIssues(
     ctx.addIssue({ code: 'custom', path: [path], message });
 
   mongoUriIssues(env.MONGODB_URI).forEach((message) => add('MONGODB_URI', message));
+
+  // The AI key and the OAuth redirect URIs travel over these: never in plaintext.
+  for (const key of ['AI_BASE_URL', 'API_PUBLIC_URL'] as const) {
+    const url = env[key];
+    if (url && !url.startsWith('https://')) add(key, 'must use https in production');
+  }
 
   for (const origin of env.CORS_ORIGINS) {
     let parsed: URL | null = null;
@@ -202,6 +212,8 @@ const apiEnvObject = baseServerEnvSchema.extend({
   JWT_ACCESS_SECRET: z.string().min(32, 'must be at least 32 characters'),
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(30),
+  /** Absolute session lifetime from sign-in: refreshing never extends a session past it. */
+  SESSION_MAX_AGE_DAYS: z.coerce.number().int().min(1).max(365).default(90),
   MFA_ENCRYPTION_KEY: aes256Key,
   MFA_ISSUER: z.string().min(1).default('FARM+'),
   /** Hosts animal photos/documents may be linked from (comma-separated). Required in production for media links. */
@@ -274,6 +286,23 @@ const apiEnvObject = baseServerEnvSchema.extend({
   /** Server-side only. */
   OAUTH_FACEBOOK_APP_SECRET: z.string().min(1).optional(),
   /** The exact URLs a social sign-in may return to (web callback page, mobile deep link), comma-separated. */
+  /**
+   * Passkeys (WebAuthn) on the web. Origins where passkeys may be used (default: CORS_ORIGINS) and the RP ID they are
+   * bound to (default: the host of the first origin). Development without origins accepts localhost only.
+   */
+  WEBAUTHN_ORIGINS: z
+    .string()
+    .default('')
+    .transform((value) =>
+      value
+        .split(',')
+        .map((origin) => origin.trim())
+        .filter(Boolean),
+    ),
+  WEBAUTHN_RP_ID: z
+    .string()
+    .regex(/^[a-z0-9.-]+$/i, 'a host name, e.g. farmplus.example (no scheme or port)')
+    .optional(),
   OAUTH_RETURN_URLS: z
     .string()
     .default('')
@@ -326,6 +355,33 @@ export const apiEnvSchema = apiEnvObject
       if (env.NODE_ENV === 'production' && parsed.protocol === 'http:')
         issue('OAUTH_RETURN_URLS', `"${url}" must use https in production`);
       if (parsed.hash) issue('OAUTH_RETURN_URLS', `"${url}" must not contain a #fragment`);
+    }
+    // Passkeys: exact origins; in production https, and the RP ID must be each origin's host or a parent domain.
+    const passkeyOrigins = env.WEBAUTHN_ORIGINS.length ? env.WEBAUTHN_ORIGINS : env.CORS_ORIGINS;
+    for (const origin of env.WEBAUTHN_ORIGINS) {
+      let parsed: URL | null = null;
+      try {
+        parsed = new URL(origin);
+      } catch {
+        /* reported below */
+      }
+      if (!parsed || parsed.origin !== origin)
+        issue('WEBAUTHN_ORIGINS', `"${origin}" must be an exact origin (scheme://host[:port])`);
+      else if (env.NODE_ENV === 'production' && parsed.protocol !== 'https:')
+        issue('WEBAUTHN_ORIGINS', `"${origin}" must use https in production`);
+    }
+    if (env.WEBAUTHN_RP_ID) {
+      const rpId = env.WEBAUTHN_RP_ID.toLowerCase();
+      for (const origin of passkeyOrigins) {
+        let host: string;
+        try {
+          host = new URL(origin).hostname.toLowerCase();
+        } catch {
+          continue;
+        }
+        if (host !== rpId && !host.endsWith(`.${rpId}`))
+          issue('WEBAUTHN_RP_ID', `"${rpId}" is not the host (or a parent domain) of "${origin}"`);
+      }
     }
     if (env.NODE_ENV === 'production' && env.SHIPPING_PROVIDER === 'mock') {
       ctx.addIssue({

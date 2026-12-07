@@ -60,6 +60,32 @@
   overflow-x: auto;
   margin: 0.75rem 0;
 }
+.an-mobile-cards {
+  display: none;
+}
+.an-mobile-card {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  margin: 0.5rem 0;
+  border: 1px solid var(--an-border);
+  border-radius: 0.625rem;
+  background: var(--an-surface);
+}
+.an-mobile-card > div {
+  display: grid;
+  grid-template-columns: minmax(6rem, 0.7fr) minmax(0, 1.3fr);
+  gap: 0.75rem;
+}
+.an-mobile-card strong {
+  color: var(--an-muted);
+  font-weight: 500;
+}
+.an-mobile-card span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
 .an-table {
   border-collapse: collapse;
   width: 100%;
@@ -100,6 +126,14 @@
   padding: 0.4rem 0.75rem;
   margin: 0.4rem 0;
   background: var(--an-surface);
+}
+@media (max-width: 767px) {
+  .an-table-wrap--farm > .an-table {
+    display: none;
+  }
+  .an-table-wrap--farm > .an-mobile-cards {
+    display: block;
+  }
 }
 .an-alert--serious {
   border-left-color: #b3261e;

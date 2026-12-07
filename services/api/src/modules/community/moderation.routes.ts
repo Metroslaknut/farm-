@@ -42,7 +42,7 @@ export function moderationRouter(ctx: AppContext): Router {
   });
   // Housekeeping for stuck/expired uploads and stale live sessions (also runs on a timer in the API process).
   router.post('/media/cleanup', async (_req, res) => {
-    res.json(await runMediaCleanup({ env: ctx.env, video: ctx.video }));
+    res.json(await runMediaCleanup({ env: ctx.env, video: ctx.video, photos: ctx.photos }));
   });
   router.get('/:targetType/:id/history', async (req, res) => {
     const type = parse(moderationTargetSchema, req.params['targetType']);

@@ -24,7 +24,8 @@ export default function MyInvitationsPage() {
   const { data, loading, error, reload } = useAsync(
     (signal) =>
       api.request<{ invitations: FarmInvitationDTO[] }>('GET', '/farm-invitations', { signal }),
-    [version],
+    [],
+    { keepDataOn: [version] },
   );
   const [farmLink, setFarmLink] = useState(search.get('join') ?? '');
   const [message, setMessage] = useState('');

@@ -57,6 +57,8 @@ test('WF-UI-C01 a member publishes a post in the browser; another member sees it
   const author = await register(request, 'Post Author');
   const text = `Morning milking went well ${randomBytes(3).toString('hex')}`;
   await signIn(page, author, '/community');
+  // The feed shows a "What's on your farm?" button; the post form opens in a popup.
+  await page.getByRole('button', { name: 'Open post composer' }).click();
   await page.getByLabel('Share with the community').fill(text);
   await page.getByRole('button', { name: 'Post', exact: true }).click();
   await expect(page.getByText(text)).toBeVisible();

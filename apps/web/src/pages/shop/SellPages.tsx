@@ -22,6 +22,7 @@ import {
   Card,
   Checkbox,
   Select,
+  TableScroll,
   TextField,
   Textarea,
 } from '../../components/ui';
@@ -117,7 +118,8 @@ export function SellProductsPage() {
         signal,
         query: { pageSize: 50, ...(status ? { status } : {}) },
       }),
-    [farmId, status],
+    [farmId],
+    { keepDataOn: [status] },
   );
   return (
     <>
@@ -141,46 +143,48 @@ export function SellProductsPage() {
       {list.error && <Alert tone="danger">{list.error}</Alert>}
       {list.loading && !list.data && <p role="status">{t('loading')}</p>}
       {list.data?.items.length === 0 && <p>{t('sell.noProducts')}</p>}
-      <table className="ds-table" aria-label={t('sell.tableAria')}>
-        <thead>
-          <tr>
-            <th scope="col">{t('sell.colProduct')}</th>
-            <th scope="col">{t('sell.colPrice')}</th>
-            <th scope="col">{t('sell.colStock')}</th>
-            <th scope="col">{t('sell.colStatus')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {list.data?.items.map((p) => (
-            <tr key={p.id}>
-              <td>
-                <Link to={`/shop/sell/${farmId}/${p.id}`}>{p.title}</Link>
-                <div className="ds-field__hint">{productCategoryLabel(p, locale)}</div>
-              </td>
-              <td>{formatBaht(p.effectivePriceMinor)}</td>
-              <td>
-                {p.inventory
-                  ? t('sell.stockHeld', {
-                      stock: p.inventory.stock,
-                      reserved: p.inventory.reserved,
-                    })
-                  : '—'}
-                {p.inventory &&
-                  p.inventory.lowStockThreshold != null &&
-                  p.inventory.stock - p.inventory.reserved <= p.inventory.lowStockThreshold && (
-                    <>
-                      {' '}
-                      <Badge tone="warning">{t('sell.low')}</Badge>
-                    </>
-                  )}
-              </td>
-              <td>
-                <ProductStatusBadge status={p.status} />
-              </td>
+      <TableScroll label={t('sell.tableAria')}>
+        <table className="ds-table" aria-label={t('sell.tableAria')}>
+          <thead>
+            <tr>
+              <th scope="col">{t('sell.colProduct')}</th>
+              <th scope="col">{t('sell.colPrice')}</th>
+              <th scope="col">{t('sell.colStock')}</th>
+              <th scope="col">{t('sell.colStatus')}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {list.data?.items.map((p) => (
+              <tr key={p.id}>
+                <td>
+                  <Link to={`/shop/sell/${farmId}/${p.id}`}>{p.title}</Link>
+                  <div className="ds-field__hint">{productCategoryLabel(p, locale)}</div>
+                </td>
+                <td>{formatBaht(p.effectivePriceMinor)}</td>
+                <td>
+                  {p.inventory
+                    ? t('sell.stockHeld', {
+                        stock: p.inventory.stock,
+                        reserved: p.inventory.reserved,
+                      })
+                    : '—'}
+                  {p.inventory &&
+                    p.inventory.lowStockThreshold != null &&
+                    p.inventory.stock - p.inventory.reserved <= p.inventory.lowStockThreshold && (
+                      <>
+                        {' '}
+                        <Badge tone="warning">{t('sell.low')}</Badge>
+                      </>
+                    )}
+                </td>
+                <td>
+                  <ProductStatusBadge status={p.status} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TableScroll>
     </>
   );
 }
@@ -265,7 +269,8 @@ export function ProductFormPage() {
             { signal },
           )
         : null,
-    [farmId, id, version],
+    [farmId, id],
+    { keepDataOn: [version] },
   );
   const cats = useAsync(
     (signal) =>
@@ -783,7 +788,8 @@ function StockPanel({
         `/farms/${farmId}/products/${product.id}/movements`,
         { signal, query: { limit: 10 } },
       ),
-    [product.id, product.inventory?.stock, product.inventory?.reserved],
+    [product.id],
+    { keepDataOn: [product.inventory?.stock, product.inventory?.reserved] },
   );
   const inv = product.inventory;
 

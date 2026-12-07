@@ -119,7 +119,11 @@ describe('AUDIT2-W2: a rejected withdrawal is never replayed by the next request
   };
   const keys = () =>
     calls('POST', '/wallet/withdrawals').map((c) => c[2].headers['Idempotency-Key']);
-  const submit = () => userEvent.click(screen.getByRole('button', { name: 'Request withdrawal' }));
+  // The password (step-up) is cleared after every attempt, so each attempt types it again.
+  const submit = async () => {
+    await userEvent.type(screen.getByLabelText('Current password'), 'my secret password');
+    await userEvent.click(screen.getByRole('button', { name: 'Request withdrawal' }));
+  };
 
   it('uses a new key after the server answered with a 4xx, even for the same amount', async () => {
     const post = vi

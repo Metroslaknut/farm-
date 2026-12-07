@@ -21,8 +21,9 @@ describe('required navigation structure', () => {
     'app/(auth)/sign-in.tsx',
     'app/(tabs)/_layout.tsx',
     'app/(tabs)/index.tsx',
-    'app/(tabs)/videos.tsx',
     'app/(tabs)/market.tsx',
+    'app/(tabs)/community.tsx',
+    'app/videos/index.tsx',
     'app/(tabs)/my-farm.tsx',
     'app/(tabs)/profile.tsx',
     'app/farm/new.tsx',
@@ -47,9 +48,10 @@ describe('required navigation structure', () => {
   it('has exactly the five main tabs, in order', () => {
     const layout = read(join(root, 'app/(tabs)/_layout.tsx'));
     const titles = [...layout.matchAll(/title: '([^']+)'/g)].map((m) => m[1]);
-    expect(titles).toEqual(['Home', 'Videos', 'Market', 'My Farm', 'Profile']);
+    // As on the web: Community is the main tab in the middle; videos and live are inside it.
+    expect(titles).toEqual(['Home', 'Market', 'Community', 'My Farm', 'Profile']);
     const names = [...layout.matchAll(/name: '([^']+)'/g)].map((m) => m[1]);
-    expect(names).toEqual(['index', 'videos', 'market', 'my-farm', 'profile']);
+    expect(names).toEqual(['index', 'market', 'community', 'my-farm', 'profile']);
     for (const n of names) expect(existsSync(join(root, `app/(tabs)/${n}.tsx`)), n).toBe(true);
   });
 
@@ -68,7 +70,7 @@ describe('required navigation structure', () => {
       'app/chat/[id].tsx',
       'app/notifications/index.tsx',
       // Part 10: every video/live endpoint requires an account
-      'app/(tabs)/videos.tsx',
+      'app/videos/index.tsx',
       'app/videos/upload.tsx',
       'app/videos/mine.tsx',
       'app/videos/[id].tsx',
@@ -84,6 +86,9 @@ describe('required navigation structure', () => {
       'app/orders/index.tsx',
       'app/orders/[id].tsx',
       'app/checkout/[negotiationId].tsx',
+      // Device quick unlock: setting a PIN and managing security need the signed-in account
+      'app/pin-setup.tsx',
+      'app/security.tsx',
     ];
     for (const f of needsAuth) expect(read(join(root, f)), f).toContain('<RequireAuth>');
     for (const f of ['app/product/[id].tsx']) {
@@ -148,18 +153,23 @@ describe('security & platform rules', () => {
     expect(rel(offenders)).toEqual([]);
   });
 
-  it('declares camera, microphone and photo permission strings (Thai + English) and uses only the system picker for media', () => {
+  // Native camera/microphone use (live hosting) is deferred, so their permissions must not be declared: unused
+  // CAMERA / RECORD_AUDIO entries draw store-review questions. Add them back with the feature that needs them.
+  it('declares only the photo permission string (Thai + English) and uses only the system picker for media', () => {
     const cfg = JSON.parse(read(join(root, 'app.json'))).expo;
     const plugin = (name: string) =>
-      (cfg.plugins as unknown[]).find((p) => Array.isArray(p) && p[0] === name) as [
-        string,
-        Record<string, unknown>,
-      ];
-    const camera = plugin('expo-camera')[1];
-    expect(camera['cameraPermission']).toMatch(/กล้อง.*camera/s);
-    expect(camera['microphonePermission']).toMatch(/ไมโครโฟน.*microphone/s);
-    expect(camera['recordAudioAndroidPermission']).toBe(true);
-    expect(String(plugin('expo-image-picker')[1]['photosPermission'])).toMatch(/รูปภาพ.*photos/s);
+      (cfg.plugins as unknown[]).find((p) => Array.isArray(p) && p[0] === name) as
+        [string, Record<string, unknown>] | undefined;
+    expect(plugin('expo-camera')).toBeUndefined();
+    expect(cfg.plugins).not.toContain('expo-camera');
+    const picker = plugin('expo-image-picker')![1];
+    expect(String(picker['photosPermission'])).toMatch(/รูปภาพ.*photos/s);
+    // `false` makes the picker plugin block android.permission.CAMERA / RECORD_AUDIO from every library's manifest.
+    expect(picker['cameraPermission']).toBe(false);
+    expect(picker['microphonePermission']).toBe(false);
+    expect(
+      sources.filter((f) => /launchCameraAsync|requestMediaLibraryPermissionsAsync/.test(read(f))),
+    ).toEqual([]);
     expect(cfg.android.blockedPermissions).toEqual(
       expect.arrayContaining([
         'android.permission.READ_EXTERNAL_STORAGE',

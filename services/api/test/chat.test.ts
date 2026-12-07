@@ -550,6 +550,13 @@ describe('reporting and moderation', () => {
       ).toBe(403);
     }
     expect((await request(h.app).get(`${API}/admin/chat/reports`)).status).toBe(401);
+    // A moderator whose session has not passed MFA is told so, like every other staff area (I-06).
+    const noMfa = await createStaffWithPermissions(h.app, admin, ['content.moderate'], {
+      enrollMfa: false,
+    });
+    const noMfaRes = await get(noMfa, '/admin/chat/reports');
+    expect(noMfaRes.status).toBe(403);
+    expect(noMfaRes.body.error.code).toBe('MFA_REQUIRED');
     const list = (await get(moderator, '/admin/chat/reports?status=open')).body;
     expect(list.items.some((r: any) => r.id === rep)).toBe(true);
     const one = (await get(moderator, `/admin/chat/reports/${rep}`)).body.report;

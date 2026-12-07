@@ -17,8 +17,8 @@ export interface ContentReportAttrs {
   targetId: Types.ObjectId;
   /** The post itself, or the post a reported comment belongs to. */
   postId: Types.ObjectId;
-  /** What `postId` refers to (a post, a video or a live session). */
-  containerType: 'post' | 'video' | 'live';
+  /** What `postId` refers to (a post, a video, a live session or a story). */
+  containerType: 'post' | 'video' | 'live' | 'story';
   targetAuthorId: Types.ObjectId;
   reason: ReportReason;
   details?: string | null;
@@ -38,7 +38,7 @@ const schema = new Schema<ContentReportAttrs>(
     targetType: { type: String, enum: REPORT_TARGETS, required: true },
     targetId: { type: Schema.Types.ObjectId, required: true },
     postId: { type: Schema.Types.ObjectId, required: true },
-    containerType: { type: String, enum: ['post', 'video', 'live'], default: 'post' },
+    containerType: { type: String, enum: ['post', 'video', 'live', 'story'], default: 'post' },
     targetAuthorId: { type: Schema.Types.ObjectId, required: true },
     reason: { type: String, enum: REPORT_REASONS, required: true },
     details: { type: String, default: null, maxlength: 500 },

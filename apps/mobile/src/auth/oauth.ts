@@ -12,7 +12,6 @@ import type { SecureStoreLike } from './token-storage';
  * the API redirects to farmplus://oauth-callback?ticket=… (or ?error=…) → exchange ticket + verifier for a session.
  */
 
-export const OAUTH_RETURN_URL = 'farmplus://oauth-callback';
 export const OAUTH_PROVIDERS: readonly OAuthProviderId[] = ['google', 'facebook'];
 
 /** Error codes the API puts on the return URL (never any detail). */
@@ -194,6 +193,7 @@ export async function completeOAuthCallback(
 
 export async function signInWithProvider(
   provider: OAuthProviderId,
+  redirectUrl: string,
   deps: OAuthDeps,
 ): Promise<OAuthOutcome> {
   const verifier = createVerifier(deps.randomBytes);
@@ -202,8 +202,8 @@ export async function signInWithProvider(
   let result: { type: string; url?: string };
   try {
     result = await deps.openAuthSession(
-      deps.api.oauthStartUrl(provider, OAUTH_RETURN_URL, challenge),
-      OAUTH_RETURN_URL,
+      deps.api.oauthStartUrl(provider, redirectUrl, challenge),
+      redirectUrl,
     );
   } catch {
     await deps.pending.clear();

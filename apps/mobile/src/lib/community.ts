@@ -12,6 +12,7 @@ export interface MediaDraft {
   kind: 'image' | 'video';
   url: string;
   caption: string;
+  photoKey?: string;
 }
 export interface PostDraft {
   body: string;
@@ -25,10 +26,10 @@ export function toPostPayload(draft: PostDraft) {
     body: draft.body.trim(),
     visibility: draft.visibility,
     media: draft.media
-      .filter((m) => m.url.trim())
+      .filter((m) => m.url.trim() || m.photoKey)
       .map((m) => ({
         kind: m.kind,
-        url: m.url.trim(),
+        ...(m.photoKey ? { photoKey: m.photoKey } : { url: m.url.trim() }),
         ...(m.caption.trim() ? { caption: m.caption.trim() } : {}),
       })),
   };

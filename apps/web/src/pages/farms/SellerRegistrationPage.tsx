@@ -53,10 +53,9 @@ export default function SellerRegistrationPage() {
   const t = useFarmsT();
   const [version, setVersion] = useState(0);
   const [notice, setNotice] = useState<string>();
-  const { data, loading, error, reload } = useAsync(
-    (signal) => loadMyRegistrations(signal),
-    [version],
-  );
+  const { data, loading, error, reload } = useAsync((signal) => loadMyRegistrations(signal), [], {
+    keepDataOn: [version],
+  });
   const submitted = (type: RegistrationType) => {
     setNotice(t(type === 'seller' ? 'seller.submitted' : 'seller.identitySubmitted'));
     // Seller state shown elsewhere (sell forms) may have been read before this: drop cached copies.
@@ -142,7 +141,8 @@ export function FarmOwnerRequestPage() {
       ]);
       return { registrations: mine.registrations, canCreateFarm: setup.canCreateFarm };
     },
-    [version],
+    [],
+    { keepDataOn: [version] },
   );
   const submitted = () => {
     setNotice(t('ownerRequest.submitted'));

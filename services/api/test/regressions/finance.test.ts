@@ -17,6 +17,7 @@ import {
   type Session,
   type Staff,
   type TestHarness,
+  PASSWORD,
 } from '../helpers';
 import { createWorld, type World } from '../commerce-fixtures';
 import { API, key, payOrder, providerEvent, send, startPayment } from '../finance-helpers';
@@ -136,13 +137,14 @@ describe('AUDIT2-F4: a withdrawal idempotency key cannot be replayed for a diffe
       bankCode: 'KBANK',
       accountNumber: '1234567890',
       accountName: 'Somchai Jaidee',
+      currentPassword: PASSWORD,
     });
     const wd = (amountMinor: number, k: string) =>
       request(h.app)
         .post(`${API}/wallet/withdrawals`)
         .set(seller.auth)
         .set({ 'idempotency-key': k })
-        .send({ amountMinor });
+        .send({ amountMinor, currentPassword: PASSWORD });
     const k = key('wd');
     const tooMuch = await wd(999_000_000, k);
     expect(tooMuch.body.error.code).toBe('INSUFFICIENT_FUNDS');
