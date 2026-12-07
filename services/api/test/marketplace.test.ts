@@ -10,6 +10,7 @@ import {
   ListingFavorite,
   Negotiation,
   Role,
+  User,
   UserRole,
 } from '../src/models';
 import { runMarketplaceCleanup } from '../src/modules/marketplace/cleanup.service';
@@ -112,13 +113,85 @@ const neg = async (buyer: Session, listing: string, amountMinor: number) => {
   return res.body.negotiation as any;
 };
 
+describe('public browsing (signed out)', () => {
+  const anon = (p: string) => request(h.app).get(`${API}${p}`);
+
+  it('a visitor sees the published listings of every seller, never drafts or pending ones', async () => {
+    const a = await shop();
+    const b = await shop({}, 'Chiang Mai');
+    const la = await activate(a);
+    const lb = await activate(b);
+    const c = await shop();
+    const pending = await draft(c);
+    await call('post', c.seller, `/farms/${c.farmId}/listings/${pending.id}/submit`);
+    const res = await anon('/marketplace/listings?limit=50');
+    expect(res.status).toBe(200);
+    const ids = res.body.items.map((i: any) => i.id);
+    expect(ids).toEqual(expect.arrayContaining([la.id, lb.id]));
+    expect(ids).not.toContain(pending.id);
+    // Personal fields are off for a visitor, and the answer may be cached publicly for a minute.
+    for (const item of res.body.items) {
+      expect(item.viewer).toEqual({ isSellerSide: false, favorited: false });
+      expect(item).not.toHaveProperty('minOfferMinor');
+    }
+    expect(res.headers['cache-control']).toBe('public, max-age=60');
+    expect(res.headers['vary']).toMatch(/Authorization/);
+    // The detail page too; a listing that is not published is 404 for a visitor.
+    expect((await anon(`/marketplace/listings/${la.id}`)).body.listing.id).toBe(la.id);
+    expect((await anon(`/marketplace/listings/${pending.id}`)).status).toBe(404);
+    // No phone, e-mail or exact address of the sellers in what a visitor gets.
+    const sellers = await User.find({ _id: { $in: [a.seller.id, b.seller.id] } }).lean();
+    const text = JSON.stringify(res.body);
+    for (const u of sellers) {
+      expect(text).not.toContain(u.email);
+      if (u.phone) expect(text).not.toContain(u.phone);
+    }
+  });
+
+  it('a signed-in member gets their own fields and a private answer', async () => {
+    const s = await shop();
+    const l = await activate(s);
+    const buyer = await createUser(h.app);
+    await call('post', buyer, `/marketplace/listings/${l.id}/favorite`);
+    const res = await get(buyer, `/marketplace/listings/${l.id}`);
+    expect(res.body.listing.viewer.favorited).toBe(true);
+    expect(res.headers['cache-control']).toBe('private, no-store');
+  });
+
+  it('everything else still needs an account, and a bad or expired token is 401, not a visitor', async () => {
+    const s = await shop();
+    const l = await activate(s);
+    for (const [method, path] of [
+      ['get', '/marketplace/favorites'],
+      ['get', '/marketplace/negotiations'],
+      ['get', '/marketplace/sell-eligibility'],
+      ['post', `/marketplace/listings/${l.id}/favorite`],
+      ['post', `/marketplace/listings/${l.id}/negotiations`],
+    ] as const)
+      expect((await request(h.app)[method](`${API}${path}`)).status, path).toBe(401);
+    const bad = await request(h.app)
+      .get(`${API}/marketplace/listings`)
+      .set('Authorization', 'Bearer not-a-real-token');
+    expect(bad.status).toBe(401);
+  });
+
+  it('the animal types are public too; inactive ones still need the manage permission', async () => {
+    const res = await anon('/animal-types');
+    expect(res.status).toBe(200);
+    expect(res.body.animalTypes.length).toBeGreaterThan(0);
+    expect((await anon('/animal-types?includeInactive=true')).status).toBe(401);
+    expect((await request(h.app).post(`${API}/animal-types`).send({})).status).toBe(401);
+  });
+});
+
 describe('who may list animals', () => {
   it('requires authentication', async () => {
     const s = await shop();
     expect(
       (await request(h.app).post(`${API}/farms/${s.farmId}/listings`).send(body(s.animal))).status,
     ).toBe(401);
-    expect((await request(h.app).get(`${API}/marketplace/listings`)).status).toBe(401);
+    // Browsing is public (see "public browsing"); acting on a listing is not.
+    expect((await request(h.app).get(`${API}/marketplace/favorites`)).status).toBe(401);
   });
 
   it('only approved sellers (seller role) with a manage-capable farm role can list', async () => {
