@@ -1,9 +1,5 @@
 import { Router } from 'express';
-import {
-  createStorySchema,
-  reactionSchema,
-  storyReplySchema,
-} from '@farmplus/validation';
+import { createStorySchema, reactionSchema, storyReplySchema } from '@farmplus/validation';
 import type { AppContext } from '../../context';
 import { parse, requireActor } from '../../lib/http';
 import { parseObjectId } from '../../lib/object-id';
@@ -25,7 +21,7 @@ const id = (req: { params: Record<string, unknown> }) => parseObjectId(req.param
 
 export function storiesRouter(ctx: AppContext): Router {
   const router = Router();
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'storiesRouter');
   const policy = {
     allowedHosts: ctx.env.MEDIA_ALLOWED_HOSTS,
     production: ctx.env.NODE_ENV === 'production',
@@ -40,15 +36,17 @@ export function storiesRouter(ctx: AppContext): Router {
     res.json(await listStories(requireActor(req), ctx.video));
   });
   router.post('/', limits.post, async (req, res) => {
-    res.status(201).json(
-      await createStory(
-        requireActor(req),
-        parse(createStorySchema, req.body),
-        policy,
-        ctx.photos,
-        ctx.video,
-      ),
-    );
+    res
+      .status(201)
+      .json(
+        await createStory(
+          requireActor(req),
+          parse(createStorySchema, req.body),
+          policy,
+          ctx.photos,
+          ctx.video,
+        ),
+      );
   });
   router.get('/:id/viewers', async (req, res) => {
     res.json(await listStoryViewers(requireActor(req), id(req)));
@@ -64,9 +62,9 @@ export function storiesRouter(ctx: AppContext): Router {
     res.json(await unreactToStory(requireActor(req), id(req)));
   });
   router.post('/:id/replies', limits.comment, async (req, res) => {
-    res.status(201).json(
-      await replyToStory(requireActor(req), id(req), parse(storyReplySchema, req.body)),
-    );
+    res
+      .status(201)
+      .json(await replyToStory(requireActor(req), id(req), parse(storyReplySchema, req.body)));
   });
   router.get('/:id', async (req, res) => {
     res.json(await getStory(requireActor(req), id(req), ctx.video));

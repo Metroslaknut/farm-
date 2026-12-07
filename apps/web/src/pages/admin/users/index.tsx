@@ -62,7 +62,8 @@ export default function UsersPage() {
         query: { ...params, pageSize: 20 },
         signal,
       }),
-    [params],
+    [],
+    { keepDataOn: [params] },
   );
   const columns: Column<AdminUser>[] = [
     {

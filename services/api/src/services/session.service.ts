@@ -2,15 +2,27 @@ import type { Types } from 'mongoose';
 import type { SessionInfo } from '@farmplus/shared-types';
 import { RefreshToken, Session, UserDevice } from '../models';
 
+/** Ends a session and every tab hand-off created from it. */
 export async function revokeSession(
   sessionId: Types.ObjectId | string,
   reason: string,
 ): Promise<void> {
+  const now = new Date();
   await Session.updateOne(
     { _id: sessionId, revokedAt: null },
-    { $set: { revokedAt: new Date(), revokedReason: reason } },
+    { $set: { revokedAt: now, revokedReason: reason } },
   );
   await RefreshToken.deleteMany({ sessionId });
+  const children = await Session.find({ parentSessionId: sessionId, revokedAt: null }).select(
+    '_id',
+  );
+  if (children.length === 0) return;
+  const ids = children.map((c) => c._id);
+  await Session.updateMany(
+    { _id: { $in: ids }, revokedAt: null },
+    { $set: { revokedAt: now, revokedReason: `parent_${reason}` } },
+  );
+  await RefreshToken.deleteMany({ sessionId: { $in: ids } });
 }
 
 export async function revokeAllSessions(

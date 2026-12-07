@@ -85,7 +85,10 @@ never invents a carrier rate. Shop orders cannot be re-quoted (cancel and check 
 ## Reviews
 
 Only a buyer whose order containing the product was **DELIVERED** can review it, once (1–5 stars, text); sellers cannot review their own products. Moderators (`content.moderate`) can hide/restore a review; the product's
-average is kept in step. A buyer can delete their own review (and write another).
+average is kept in step. A buyer can delete their own review (and write another) unless a moderator hid it
+(`409 REVIEW_HIDDEN`): a review is deleted for real and allowed once per product, so deleting a hidden one would
+let its author replace it with a fresh, visible one. Community comments differ on purpose: they are soft-deleted
+(the record stays for moderation) and not limited to one, so their author may delete a hidden one.
 
 ## Search
 

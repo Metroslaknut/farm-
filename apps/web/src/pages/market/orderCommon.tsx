@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import type { OrderDTO, OrderStatus } from '@farmplus/shared-types';
 import { formatBaht } from '@farmplus/shared-utils';
-import { Badge, Card, type Tone } from '../../components/ui';
+import { Badge, Card, TableScroll, type Tone } from '../../components/ui';
 import { useDateTime, useMarketT, type MarketT } from './common';
 
 export const ORDER_TONE: Record<OrderStatus, Tone> = {
@@ -30,46 +30,48 @@ export function TotalsTable({
   const t = useMarketT();
   const totals = order.totals;
   return (
-    <table className="ds-table" aria-label={t('totals.aria')}>
-      <tbody>
-        <tr>
-          <th scope="row">{order.kind === 'product' ? t('totals.items') : t('totals.animal')}</th>
-          <td style={{ textAlign: 'right' }}>{formatBaht(totals.itemsMinor)}</td>
-        </tr>
-        <tr>
-          <th scope="row">
-            {order.shipping?.isEstimate ? t('totals.shippingEstimate') : t('totals.shipping')}
-          </th>
-          <td style={{ textAlign: 'right' }}>
-            {order.fulfillment === 'pickup'
-              ? t('totals.pickupFree')
-              : formatBaht(totals.shippingMinor)}
-          </td>
-        </tr>
-        <tr>
-          <th scope="row">
-            <strong>{t('totals.total')}</strong>
-          </th>
-          <td style={{ textAlign: 'right' }}>
-            <strong>{formatBaht(totals.grandTotalMinor)}</strong>
-          </td>
-        </tr>
-        {party === 'seller' && (
-          <>
-            <tr>
-              <th scope="row">{t('totals.fee')}</th>
-              <td style={{ textAlign: 'right' }}>−{formatBaht(totals.platformFeeMinor)}</td>
-            </tr>
-            <tr>
-              <th scope="row">
-                {order.kind === 'product' ? t('totals.payoutItems') : t('totals.payoutAnimal')}
-              </th>
-              <td style={{ textAlign: 'right' }}>{formatBaht(totals.sellerPayoutMinor)}</td>
-            </tr>
-          </>
-        )}
-      </tbody>
-    </table>
+    <TableScroll label={t('totals.aria')}>
+      <table className="ds-table" aria-label={t('totals.aria')}>
+        <tbody>
+          <tr>
+            <th scope="row">{order.kind === 'product' ? t('totals.items') : t('totals.animal')}</th>
+            <td style={{ textAlign: 'right' }}>{formatBaht(totals.itemsMinor)}</td>
+          </tr>
+          <tr>
+            <th scope="row">
+              {order.shipping?.isEstimate ? t('totals.shippingEstimate') : t('totals.shipping')}
+            </th>
+            <td style={{ textAlign: 'right' }}>
+              {order.fulfillment === 'pickup'
+                ? t('totals.pickupFree')
+                : formatBaht(totals.shippingMinor)}
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">
+              <strong>{t('totals.total')}</strong>
+            </th>
+            <td style={{ textAlign: 'right' }}>
+              <strong>{formatBaht(totals.grandTotalMinor)}</strong>
+            </td>
+          </tr>
+          {party === 'seller' && (
+            <>
+              <tr>
+                <th scope="row">{t('totals.fee')}</th>
+                <td style={{ textAlign: 'right' }}>−{formatBaht(totals.platformFeeMinor)}</td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  {order.kind === 'product' ? t('totals.payoutItems') : t('totals.payoutAnimal')}
+                </th>
+                <td style={{ textAlign: 'right' }}>{formatBaht(totals.sellerPayoutMinor)}</td>
+              </tr>
+            </>
+          )}
+        </tbody>
+      </table>
+    </TableScroll>
   );
 }
 

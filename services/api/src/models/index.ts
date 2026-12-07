@@ -107,3 +107,4 @@ export {
   type AssistantTipStateAttrs,
   type AssistantTipStateDoc,
 } from './assistant-tip-state.model';
+export { RateLimitCounter, type RateLimitCounterAttrs } from './rate-limit-counter.model';

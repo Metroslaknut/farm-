@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- response bodies are inspected loosely in tests */
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AuditLog, Media, Post, VideoMetric } from '../src/models';
 import { runMediaCleanup } from '../src/modules/media/cleanup.service';
 import {
@@ -310,6 +310,36 @@ describe('visibility and the vertical feed', () => {
     expect(publicPlayback.headers['cache-control']).toBe('no-store');
   });
 
+  it('re-uses one signed playback per asset instead of asking the provider on every request', async () => {
+    const owner = await createUser(h.app);
+    const viewer = await createUser(h.app);
+    const videoId = await readyVideo(h.app, owner);
+    expect(
+      (
+        await send('post', owner, '/posts', {
+          body: 'Cached playback',
+          media: [{ kind: 'video', mediaId: videoId }],
+        })
+      ).status,
+    ).toBe(201);
+    const sign = vi.spyOn(p, 'signedPlayback');
+    try {
+      const urls: string[] = [];
+      for (let i = 0; i < 5; i++) {
+        const res = await request(h.app).get(`${API}/videos/public/${videoId}/playback`);
+        expect(res.status).toBe(200);
+        urls.push(pathOf(res.body.url));
+      }
+      const signed = await get(viewer, `/videos/${videoId}/playback`);
+      expect(signed.status).toBe(200);
+      expect(new Set(urls).size).toBe(1);
+      expect(sign).toHaveBeenCalledTimes(1);
+      expect(Date.parse(signed.body.expiresAt)).toBeGreaterThan(Date.now() + 15 * 60_000);
+    } finally {
+      sign.mockRestore();
+    }
+  });
+
   it('shows only ready + published videos according to visibility; processing and failed stay private to the creator', async () => {
     const creator = await createUser(h.app);
     const follower = await createUser(h.app);
@@ -339,6 +369,58 @@ describe('visibility and the vertical feed', () => {
     // unfollowing removes access immediately
     await send('delete', follower, `/users/${creator.id}/follow`);
     expect((await get(follower, `/videos/${fol}`)).status).toBe(404);
+  });
+
+  it('keeps videos attached to non-public posts out of other users’ feeds and playback', async () => {
+    const creator = await createUser(h.app);
+    const outsider = await createUser(h.app);
+    const follower = await createUser(h.app);
+    await follow(follower, creator);
+    const privatePostVideo = await readyVideo(h.app, creator, { title: 'private post video' });
+    const privatePost = await send('post', creator, '/posts', {
+      body: 'Private video post',
+      visibility: 'private',
+      media: [{ kind: 'video', mediaId: privatePostVideo }],
+    });
+    expect(privatePost.status).toBe(201);
+    const followersPostVideo = await readyVideo(h.app, creator, { title: 'followers post video' });
+    const followersPost = await send('post', creator, '/posts', {
+      body: 'Followers-only video post',
+      visibility: 'followers',
+      media: [{ kind: 'video', mediaId: followersPostVideo }],
+    });
+    expect(followersPost.status).toBe(201);
+
+    const group = await send('post', creator, '/groups', {
+      name: `Private video group ${Math.random().toString(36).slice(2, 8)}`,
+      description: '',
+      visibility: 'private',
+    });
+    expect(group.status).toBe(201);
+    const groupVideo = await readyVideo(h.app, creator, { title: 'private group video' });
+    const groupPost = await send('post', creator, `/groups/${group.body.group.id}/posts`, {
+      body: 'Private group video post',
+      media: [{ kind: 'video', mediaId: groupVideo }],
+    });
+    expect(groupPost.status).toBe(201);
+
+    const feed = await get(outsider, '/videos?limit=30');
+    const feedIds = feed.body.items.map((item: { id: string }) => item.id);
+    expect(feedIds).not.toContain(privatePostVideo);
+    expect(feedIds).not.toContain(followersPostVideo);
+    expect(feedIds).not.toContain(groupVideo);
+
+    for (const id of [privatePostVideo, followersPostVideo, groupVideo]) {
+      expect((await request(h.app).get(`${API}/videos/public/${id}/playback`)).status).toBe(404);
+      expect((await get(outsider, `/videos/${id}/playback`)).status).toBe(404);
+    }
+    expect((await get(creator, `/videos/${privatePostVideo}/playback`)).status).toBe(200);
+    expect((await get(creator, `/videos/${groupVideo}/playback`)).status).toBe(200);
+    expect((await get(follower, `/videos/${followersPostVideo}/playback`)).status).toBe(200);
+    const followerFeedIds = (await get(follower, '/videos?limit=30')).body.items.map(
+      (item: { id: string }) => item.id,
+    );
+    expect(followerFeedIds).toContain(followersPostVideo);
   });
 
   it('pages newest-first by cursor without duplicates; forged cursors are 400', async () => {

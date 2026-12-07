@@ -16,7 +16,6 @@ import {
   type MediaDraft,
 } from '@/lib/community';
 import { errorText } from '@/lib/messages';
-import { openAppSettings, requestMediaLibrary } from '@/lib/permissions';
 import { communityPhotoMimeType, uploadCommunityPhoto } from '@/lib/community-photo-upload';
 import { theme } from '@/theme';
 
@@ -33,23 +32,22 @@ function NewPost() {
   const update = (i: number, patch: Partial<MediaDraft>) =>
     setMedia((all) => all.map((m, j) => (j === i ? { ...m, ...patch } : m)));
 
+  // The system photo picker needs no photo-library permission, so none is requested; picker failures are reported.
   const pickPhotos = async () => {
-    const permission = await requestMediaLibrary();
-    if (permission !== 'granted') {
-      Alert.alert(t('new.permissionTitle'), t('new.permissionBody'), [
-        { text: t('new.permissionLater'), style: 'cancel' },
-        { text: t('new.openSettings'), onPress: () => void openAppSettings() },
-      ]);
-      return;
-    }
     const remaining = POST_LIMITS.media - media.length - photos.length;
     if (remaining < 1) return;
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsMultipleSelection: true,
-      selectionLimit: remaining,
-      quality: 0.9,
-    });
+    let result: ImagePicker.ImagePickerResult;
+    try {
+      result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsMultipleSelection: true,
+        selectionLimit: remaining,
+        quality: 0.9,
+      });
+    } catch {
+      Alert.alert(t('new.pickerFailedTitle'), t('new.pickerFailedBody'));
+      return;
+    }
     if (!result.canceled) {
       const supported = result.assets.filter(
         (asset) =>

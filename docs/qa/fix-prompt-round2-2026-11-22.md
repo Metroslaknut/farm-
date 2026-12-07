@@ -5,6 +5,7 @@
 ---
 
 ## PR 1 — หน้าสมัครเป็นผู้ขายบนเว็บ (`feat/seller-registration-page`)
+
 อ่านก่อน: `docs/architecture/admin.md`, `docs/architecture/auth.md`, `e2e/tests/registration-approval.spec.ts`
 
 - API มีอยู่แล้ว: `POST /api/v1/registrations`, `GET /api/v1/registrations/mine` (ฝั่งแอดมินอนุมัติ/ปฏิเสธ/ระงับมีครบ) — ห้ามเปลี่ยน API ถ้าไม่จำเป็น ใช้ schema ใน `packages/validation` และ `@farmplus/api-client`
@@ -17,6 +18,7 @@
 - เทสต์: unit test ของหน้า (ทุกสถานะ) + ขยาย `e2e/tests/registration-approval.spec.ts` ให้ผู้ใช้สมัครผ่าน UI → แอดมินอนุมัติ → ผู้ใช้ลงประกาศได้
 
 ## PR 2 — ชื่อภาษาไทยของหมวดสินค้า (`feat/product-category-name-th`)
+
 อ่านก่อน: `docs/architecture/products.md`, `docs/ops/migrations.md`
 
 - ได้รับอนุมัติให้ **เพิ่ม** ฟิลด์ใหม่แบบไม่บังคับ `nameTh?: string` ใน `services/api/src/models/product-category.model.ts` (ห้ามเปลี่ยนชื่อหรือลบฟิลด์ `name` เดิม)
@@ -27,6 +29,7 @@
 - เทสต์: model registry test, migration test (idempotent, ไม่แตะหมวดที่มีค่าแล้ว), API test สร้าง/แก้หมวดพร้อม `nameTh`, unit test ของ BrowsePage ทั้งไทยและอังกฤษ
 
 ## PR 3 — ความครอบคลุมของเทสต์สำหรับสิ่งที่แก้ในรอบแรก (`test/staging-qa-coverage`)
+
 - เพิ่ม e2e (Playwright, in-memory MongoDB) ครอบคลุมฟอร์มที่แก้ในรอบแรก:
   - `/farms/new`: เลือกจังหวัด → อำเภอ → ตำบลได้ และแผนที่โหลด (ตรวจว่าไม่มี CSP violation ใน console)
   - growth: บันทึก 1.85 กก. แล้วแสดง 1.85 (ไม่ใช่ 1.9) และส่วนต่างตามจริง
@@ -38,6 +41,7 @@
 - ถ้าพบว่าสิ่งที่แก้ในรอบแรกยังไม่ทำงานจริง ให้แก้ใน PR นี้และระบุในรายงาน
 
 ## PR 4 — วันที่ไทย/UTC ให้สม่ำเสมอ (`fix/thai-dates`)
+
 อ่านก่อน: `packages/validation/src/dates.ts` (`thaiToday`, `THAILAND_OFFSET_MS`), PR #1 ที่ปิดไป (บทเรียน: แก้แค่ test helper ทำให้เทสต์อื่นล้ม 3 ตัว)
 
 - ปัญหา: validation "ห้ามเป็นวันในอนาคต" ใช้วันที่ไทย แต่ test helpers (`services/api/test/helpers.ts` `daysAgo`/`daysAhead`) และหลาย service ใช้ `toISOString().slice(0, 10)` (UTC) → ระหว่าง 00:00–07:00 น. เวลาไทย เทสต์ล้มและผู้ใช้อาจเห็นวันที่คลาดไป 1 วัน
@@ -47,6 +51,7 @@
 - เกณฑ์ผ่าน: `services/api` ทั้งชุดผ่านเมื่อ fake เวลาเป็น 00:30 น. ไทย และเวลาปกติ
 
 ## PR 5 — หน้าแอดมิน ฟาร์ม / คำสั่งซื้อ / รายงาน (วางแผนก่อน ยังไม่ต้องเขียนโค้ด)
+
 อ่านก่อน: `docs/architecture/admin.md`, `farms.md`, `orders.md`, `finance.md`, `analytics.md`, `services/api/src/rbac/definitions.ts`
 
 - ตอนนี้ `apps/web/src/pages/admin/{farms,orders,reports}` เป็น placeholder ("ยังไม่ได้พัฒนา") และ API ฝั่งแอดมินยังไม่มี endpoint รายการฟาร์ม/คำสั่งซื้อ
@@ -56,6 +61,7 @@
 ---
 
 ## หลัง merge แต่ละ PR และ Release staging — ตรวจบน https://farmplus-web-staging.metroslak-nut-en.workers.dev
+
 - CSP header มี `frame-src https://www.openstreetmap.org` และ connect-src ของข้อมูลที่อยู่ (หรือข้อมูลที่อยู่เสิร์ฟจาก 'self')
 - `/farms/new`: เลือกจังหวัด/อำเภอ/ตำบลได้ แผนที่ขึ้น ปักหมุดได้
 - ตัวกรองตลาดและร้านค้าแสดงชื่อไทยในโหมดไทย (หลัง PR 2 รวมหมวดสินค้า)
@@ -64,4 +70,5 @@
 - staging ใช้ฐาน `farmplus` ร่วมกับ dev — ถ้า PR ใดมี migration ต้องรัน `pnpm --filter @farmplus/api db migrate --apply --confirm-db farmplus` ก่อน Release (Render แผน free ไม่รัน migration ให้) และอย่ารัน Release ช่วง 00:00–07:00 น. จนกว่า PR 4 จะ merge
 
 ## รายงานเมื่อเสร็จแต่ละ PR (ตาม CLAUDE.md ข้อ 8)
+
 สรุปการแก้ไข, ไฟล์ที่แก้, รายละเอียดสำคัญ, migration ที่เพิ่ม (ถ้ามี), เทสต์ที่รันและผล, สิ่งที่ยังค้าง/ข้อจำกัด และลิงก์ PR

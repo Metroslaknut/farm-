@@ -61,7 +61,7 @@ const policy = (ctx: AppContext) => ({
 /** `/api/v1/shop` — browse, cart, checkout, reviews, and (permissioned) moderation and category compliance. */
 export function shopRouter(ctx: AppContext): Router {
   const router = Router();
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'shopRouter');
   router.use(authenticate(ctx));
 
   router.get('/categories', async (_req, res) => {
@@ -198,7 +198,7 @@ export function shopRouter(ctx: AppContext): Router {
 /** Nested under `/farms/:farmId/products`: the seller side. Every lookup includes the farm id (IDOR-safe). */
 export function farmProductsRouter(ctx: AppContext): Router {
   const router = Router({ mergeParams: true });
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'farmProductsRouter');
 
   router.post('/', limits.listing, async (req, res) => {
     const { actor, access } = await farmContext(req);

@@ -29,7 +29,7 @@ Identity: package `com.farmplus.app`. Needed before the first release:
 - **Target API level** must meet Google's current requirement (updated yearly; Expo SDK builds target it — check at each submission).
 - **Data safety form**: declare what is collected (account info, email/phone, farm/animal records, photos/videos, financial info for orders, user-generated content, messages, approximate/precise location only if used) and that data is encrypted in transit; describe deletion.
 - **Privacy policy URL** (public page) and, if the app has accounts, a way to **request account and data deletion** (in-app and a web URL).
-- **Permissions**: the app declares camera, microphone and photo access with Thai/English purpose strings (`app.json`); storage permissions are explicitly blocked. Review the merged manifest in the bundle (`bundletool` or the Play pre-launch report) for unexpected permissions.
+- **Permissions**: the app declares only photo-library access, with a Thai/English purpose string (`app.json`); `CAMERA`, `RECORD_AUDIO` and the legacy storage permissions are explicitly blocked. Review the merged manifest in the bundle (`bundletool` or the Play pre-launch report) for unexpected permissions.
 - Content rating questionnaire; target audience (not for children); ads declaration (none); app category.
 - **Testing tracks**: internal → closed → production staged rollout (start at 5–20 %). New personal developer accounts may have to run a closed test with a minimum number of testers for a minimum period before production — check the current rule.
 - Deep links: host `/.well-known/assetlinks.json` on `FARMPLUS_LINK_HOST` (fingerprint of the Play signing key) so `autoVerify` works.
@@ -41,7 +41,7 @@ Identity: bundle id `com.farmplus.app`. Needed:
 
 - Apple Developer Program membership (organisation enrolment needs a D-U-N-S number), App Store Connect app record.
 - **Privacy**: App Privacy ("nutrition label") answers, privacy policy URL, and **in-app account deletion** (Apple requires apps that let people create an account to let them delete it in the app).
-- Permission usage strings are present (camera, microphone, photo library); `ITSAppUsesNonExemptEncryption: false` is declared because the app only uses standard HTTPS/OS encryption — confirm this stays true.
+- The photo-library usage string is present (no camera or microphone strings: the app does not use them); `ITSAppUsesNonExemptEncryption: false` is declared because the app only uses standard HTTPS/OS encryption — confirm this stays true.
 - **App Review**: provide a working demo account (no MFA prompt blocking reviewers, or a reviewer-specific path) and notes explaining roles, live streaming and marketplace moderation. Apps with user-generated content need **reporting, blocking and moderation** (present: community reports, chat reports/blocks, moderator queue) and a way to contact support.
 - Physical goods and livestock sold through the app are outside In-App Purchase rules; payments for digital content would not be. Re-check the guidelines when payments launch, and Apple's/Google's rules on regulated goods (live animals, medicines, feed additives are policy-sensitive: keep the prohibited-product controls, Part 14).
 - **TestFlight**: internal testers immediately, external testers after beta review. Release with phased release enabled.

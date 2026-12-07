@@ -1,4 +1,4 @@
-import { Types } from 'mongoose';
+import type { Types } from 'mongoose';
 import type { Actor } from '../../context';
 import { notFound, forbidden } from '../../lib/errors';
 import { Group, GroupMember, type GroupDoc, type GroupMemberDoc } from '../../models';

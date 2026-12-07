@@ -9,7 +9,13 @@ import {
 } from 'react';
 import type { AuthTokens, LoginResponse, PublicUser } from '@farmplus/shared-types';
 import { api, publicApi, refreshSession } from '../api';
-import { answerOtherTabs, requestSessionFromOtherTab, setSignedInHint } from './tabHandoff';
+import {
+  announceSignOut,
+  answerOtherTabs,
+  onSignOutElsewhere,
+  requestSessionFromOtherTab,
+  setSignedInHint,
+} from './tabHandoff';
 import { tokenStore } from './tokens';
 
 export interface AuthState {
@@ -111,6 +117,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     );
   }, [state.status]);
 
+  // Another tab signed out: end this tab's own session too (each tab has its own) and show the signed-out site.
+  useEffect(() => {
+    if (state.status !== 'authenticated') return;
+    return onSignOutElsewhere(() => {
+      // This tab's own sign-out also arrives here (another channel object of the same tab): it already cleared.
+      if (!tokenStore.getRefresh()) return;
+      void api
+        .logout()
+        .catch(() => undefined)
+        .finally(() => {
+          tokenStore.clear();
+          setState(ANONYMOUS);
+        });
+    });
+  }, [state.status]);
+
   const actions = useMemo(() => {
     const completeSignIn = async (res: LoginResponse) => {
       if (res.status === 'mfa_required') {
@@ -142,6 +164,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         tokenStore.clear();
         setSignedInHint(false);
         setState(ANONYMOUS);
+        announceSignOut();
       },
       reload: load,
     };

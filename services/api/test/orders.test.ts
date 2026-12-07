@@ -3,6 +3,7 @@ import { Types } from 'mongoose';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  FARM_ROLE_PERMISSIONS,
   ORDER_STATUSES,
   ORDER_TRANSITIONS,
   SHIPMENT_STATUSES,
@@ -11,6 +12,7 @@ import {
 import {
   Animal,
   AuditLog,
+  FarmMember,
   Listing,
   Negotiation,
   Order,
@@ -722,6 +724,52 @@ describe('personal data and access', () => {
     expect((await get(d.buyer, '/orders/not-an-id')).status).toBe(404);
     expect((await request(h.app).get(`${API}/orders/${o.id}`)).status).toBe(401);
     expect((await get(d.seller, `/farms/${d.farmId}/orders?status=BOGUS`)).status).toBe(400);
+  });
+
+  it("a manager whose 'listings.manage' the owner switched off is off the seller side: no orders, addresses or offers (C-01)", async () => {
+    const d = await deal();
+    const o = await checkout(d);
+    const member = (await FarmMember.findOne({ farmId: d.farmId, userId: d.manager.id }))!;
+    const narrow = (permissions: string[] | null) =>
+      request(h.app)
+        .put(`${API}/farms/${d.farmId}/members/${member._id}/permissions`)
+        .set(d.seller.auth)
+        .send({ permissions });
+    // Every manager permission except selling.
+    const res = await narrow(
+      FARM_ROLE_PERMISSIONS.manager.filter((p) => p !== 'listings.manage' && p !== 'farm.read'),
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+
+    expect((await get(d.manager, `/orders/${o.id}`)).status).toBe(404);
+    expect((await get(d.manager, `/farms/${d.farmId}/orders`)).status).toBe(404);
+    expect((await get(d.manager, `/farms/${d.farmId}/negotiations`)).status).toBe(404);
+    expect((await get(d.manager, `/marketplace/negotiations/${d.negotiationId}`)).status).toBe(404);
+    expect((await get(d.manager, '/orders')).body.items.map((i: any) => i.id)).not.toContain(o.id);
+    for (const [path, body] of [
+      ['cancel', { reason: 'abc' }],
+      ['process', {}],
+      ['ship', { carrier: 'X Y' }],
+    ] as const)
+      expect((await call('post', d.manager, `/orders/${o.id}/${path}`, body)).status, path).toBe(
+        404,
+      );
+    // The buyer's address was never decrypted for them.
+    expect(
+      await AuditLog.countDocuments({ action: 'order.address_viewed', actorId: d.manager.id }),
+    ).toBe(0);
+    // Still on the farm's team for conflict-of-interest rules: no buying from their own farm.
+    const own = await call('post', d.manager, '/shipping/quotes', {
+      listingId: d.listingId,
+      destination: { province: 'Bangkok' },
+    });
+    expect(own.status).toBe(409);
+    expect(own.body.error.code).toBe('OWN_LISTING');
+
+    // Back to the role's defaults: the seller side again.
+    expect((await narrow(null)).status).toBe(200);
+    expect((await get(d.manager, `/orders/${o.id}`)).status).toBe(200);
+    expect((await get(d.manager, `/farms/${d.farmId}/orders`)).status).toBe(200);
   });
 
   it('role-limited actions: the buyer cannot process or ship; the seller cannot confirm delivery or re-quote', async () => {

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PERMISSION_KEYS, USER_STATUSES } from '@farmplus/shared-types';
+import { PERMISSION_KEYS, PROFILE_LIMITS, USER_STATUSES } from '@farmplus/shared-types';
 
 const email = z.string().trim().toLowerCase().pipe(z.email().max(254));
 /** E.164, e.g. +66812345678. Clients must normalise before sending. */
@@ -20,7 +20,7 @@ export const registerSchema = z
     email: email.optional(),
     phone: phone.optional(),
     password: passwordSchema,
-    displayName: z.string().trim().min(1).max(80),
+    displayName: z.string().trim().min(1).max(PROFILE_LIMITS.displayName),
   })
   .strict()
   .refine((v) => v.email || v.phone, {
@@ -64,7 +64,7 @@ export const verifyPhoneConfirmSchema = z.object({ phone, code: otpCode }).stric
 
 export const updateProfileSchema = z
   .object({
-    displayName: z.string().trim().min(1).max(80).optional(),
+    displayName: z.string().trim().min(1).max(PROFILE_LIMITS.displayName).optional(),
     avatarUrl: z
       .url({ protocol: /^https$/ })
       .max(500)

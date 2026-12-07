@@ -15,7 +15,7 @@ import {
   type Session,
   type TestHarness,
 } from '../helpers';
-import { PUBLIC_ANONYMOUS, SELF_SERVICE, WEBHOOKS } from './authz-allowlists';
+import { PUBLIC_ANONYMOUS, SELF_SERVICE, SELF_SERVICE_REASONS, WEBHOOKS } from './authz-allowlists';
 import { call, isSuccess, label } from './matrix';
 import { collectRoutes, installRouteRecorder, type RouteInfo } from './route-inventory';
 
@@ -107,6 +107,25 @@ describe('a signed-in user with no role and no farm', () => {
         reached.push(`${res.status} ${label(r)}`);
     }
     expect(reached).toEqual([]);
+  });
+
+  it('really reaches every reviewed self-service route (an unused allow-list entry would hide a regression)', async () => {
+    // A fresh account, so the shared-token loop above (which also calls DELETE routes) cannot change the answers.
+    const fresh = await createUser(h.app);
+    const unreachable: string[] = [];
+    for (const key of SELF_SERVICE) {
+      expect(SELF_SERVICE_REASONS[key]?.trim().length ?? 0, `reason for ${key}`).toBeGreaterThan(
+        10,
+      );
+      const r = routes.find((x) => label(x) === key);
+      if (!r) continue; // reported by "every reviewed public route still exists"
+      const res = await call(h.app, r, { token: fresh.accessToken });
+      if (res.status >= 400) unreachable.push(`${res.status} ${key}`);
+    }
+    expect(
+      unreachable,
+      'These SELF_SERVICE entries are refused for a plain signed-in user, so the list does not need them: remove them',
+    ).toEqual([]);
   });
 
   it('is refused (403, never 2xx) on every administrative route', async () => {

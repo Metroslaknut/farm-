@@ -38,7 +38,7 @@ const postId = (req: { params: Record<string, unknown> }) => parseObjectId(req.p
 
 export function groupsRouter(ctx: AppContext): Router {
   const router = Router();
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'groupsRouter');
   const policy = {
     allowedHosts: ctx.env.MEDIA_ALLOWED_HOSTS,
     production: ctx.env.NODE_ENV === 'production',

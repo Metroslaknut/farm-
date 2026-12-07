@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { publicApi } from '@/api/public';
 import { useAuth } from '@/auth/AuthProvider';
 import { supportedProviders } from '@/auth/oauth';
-import { Text } from '@/components/ui';
+import { Button, Text } from '@/components/ui';
 import { useT } from '@/i18n';
 import { theme } from '@/theme';
 
@@ -14,9 +14,9 @@ const LABEL = {
 } as const satisfies Record<OAuthProviderId, string>;
 
 /**
- * "or" divider + one button per provider the API has configured. If discovery is unreachable, keep Google
- * available as a fallback: the sign-in endpoint can still work when only the discovery route is unavailable.
- * Outcomes go back to the screen; errors are shown here.
+ * "or" divider + one button per provider the API has configured. If discovery is unreachable the API is most
+ * likely down, so no provider button is offered (it would open a browser error page): the offline message is
+ * shown with a retry instead. Outcomes go back to the screen; errors are shown here.
  */
 export function SocialSignIn({
   onAuthenticated,
@@ -29,7 +29,10 @@ export function SocialSignIn({
 }) {
   const { signInWithProvider } = useAuth();
   const t = useT('auth');
+  const tc = useT('common');
   const [providers, setProviders] = useState<OAuthProviderId[]>([]);
+  const [offline, setOffline] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState<OAuthProviderId | null>(null);
   const [error, setError] = useState<string>();
 
@@ -38,9 +41,36 @@ export function SocialSignIn({
     publicApi
       .oauthProviders(ctrl.signal)
       .then((list) => setProviders(supportedProviders(list)))
-      .catch(() => setProviders(['google'])); // discovery can fail while the Google sign-in route remains available
+      .catch(() => {
+        if (ctrl.signal.aborted) return;
+        setProviders([]);
+        setOffline(true);
+      });
     return () => ctrl.abort();
-  }, []);
+  }, [attempt]);
+
+  if (offline)
+    return (
+      <View style={styles.wrap}>
+        <Text
+          variant="caption"
+          color={theme.colors.error.fg}
+          accessibilityLiveRegion="polite"
+          accessibilityRole="alert"
+        >
+          {`⚠ ${t('oauth.offline')}`}
+        </Text>
+        <Button
+          title={tc('tryAgain')}
+          variant="secondary"
+          disabled={disabled}
+          onPress={() => {
+            setOffline(false);
+            setAttempt((n) => n + 1);
+          }}
+        />
+      </View>
+    );
 
   if (providers.length === 0) return null;
 

@@ -55,6 +55,8 @@ People get into a farm only with both sides agreeing. Statuses: `PENDING → APP
   `POST /farm-invitations/:id/accept|decline`; the owner may withdraw it (`…/invitations/:id/cancel`).
 - **Join request** (person → farm): `POST /farm-invitations/requests {farmId, message?}`; the owner answers with
   `POST /farms/:farmId/invitations/:id/approve {role, permissions?}` or `…/reject`; the requester may withdraw (`/farm-invitations/:id/cancel`).
+  A person may have at most 5 unanswered join requests (`409 JOIN_REQUEST_LIMIT`, checked before the farm is looked
+  up, and re-counted after the insert so parallel requests cannot exceed it).
 - `GET /farms/:farmId/invitations?status=` (owner) and `GET /farm-invitations?status=` (the caller's own).
 - **No access while PENDING**: the `farm_members` row is created only when the invitation becomes `APPROVED`. Every transition is a
   compare-and-set on `status: PENDING`, and a unique partial index allows one open invitation/request per farm and person, so parallel
@@ -177,6 +179,9 @@ Web keeps list state in the URL; Mobile uses infinite scroll with de-duplication
   managed at `/admin/animal-types`. Mobile has no staff/invitation screens.
 - Mobile registers, edits (`/animal/edit/:id`, shared `AnimalForm`), archives/restores animals and records growth (`/animal/growth/:id`); it cannot manage media, and has no pedigree or trades screens (web only).
 - No ownership transfer. Role ceilings are fixed in code; per-member sets can only narrow them.
-- Notification recipients for seller-side events (`sellerSideUserIds`) honour per-member `listings.manage`.
+- The seller side honours per-member `listings.manage` everywhere (`modules/marketplace/seller-side.ts`): notification
+  recipients (`sellerSideUserIds`) and access (`isSellerSide`: farm orders and buyer addresses, offers, shipping and
+  cancelling, unpublished listings/products). Conflict-of-interest guards (no buying, offering on, reviewing,
+  moderating or approving refunds for your own farm) use `isOnSellingTeam`, which ignores narrowing.
 - No file upload, no animal import.
 - Existing databases need `animal_types.manage` granted to the admin role by hand (new installs get it); starter types are seeded on API start.

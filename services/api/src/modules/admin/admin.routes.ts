@@ -14,9 +14,10 @@ import { adminController as c } from './admin.controller';
  * its own specific permission (no endpoint relies on "being an admin"). Admin permissions only become
  * effective in an MFA-verified session (see rbac/access.ts).
  *
- * Payments, refunds, withdrawals, wallet, commissions, farms, listings, orders and products are NOT
- * routed here yet: those business modules do not exist, and money movement must not be re-implemented
- * as ad-hoc admin database updates. They plug in here when their modules land.
+ * Business areas with their own admin routers are mounted beside this one in routes/v1.ts (`/admin/finance`,
+ * `/admin/chat`, `/admin/ai`, `/admin/analytics`; listings, products and orders under their modules), so money
+ * movement stays in the finance module rather than ad-hoc admin database updates. Admin farm, order and report
+ * screens are planned in docs/architecture/admin-farms-orders-reports.md and have no backend yet.
  */
 export function adminModuleRouter(ctx: AppContext): Router {
   const router = Router();

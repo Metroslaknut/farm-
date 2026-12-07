@@ -153,11 +153,25 @@ export async function revokeRole(
   if (!(await User.exists({ _id: targetId }))) throw notFound('User not found');
   const role = await requireRole(roleKey);
   await assertMayChangeRole(actor, targetId, role);
-  const remove = async () => {
-    if (role.key === 'super_admin' && (await UserRole.countDocuments({ roleId: role._id })) <= 1) {
-      throw conflict('Cannot remove the last super admin', 'LAST_SUPER_ADMIN');
+  const lastSuperAdmin = () => conflict('Cannot remove the last super admin', 'LAST_SUPER_ADMIN');
+  const remove = async (): Promise<{ deletedCount: number }> => {
+    if (role.key !== 'super_admin')
+      return UserRole.deleteOne({ userId: targetId, roleId: role._id });
+    if ((await UserRole.countDocuments({ roleId: role._id })) <= 1) throw lastSuperAdmin();
+    // Act, then verify: the lock below serialises normal traffic, but it is a lease and a check-then-delete could
+    // still race. Deleting first and putting the link back when nobody is left keeps at least one super admin
+    // whatever the interleaving (two removals that both see zero both undo, and both are told to retry).
+    const removed = await UserRole.findOneAndDelete({ userId: targetId, roleId: role._id });
+    if (!removed) return { deletedCount: 0 };
+    if ((await UserRole.countDocuments({ roleId: role._id })) === 0) {
+      await UserRole.updateOne(
+        { userId: targetId, roleId: role._id },
+        { $setOnInsert: { grantedBy: removed.grantedBy, grantedAt: removed.grantedAt } },
+        { upsert: true },
+      );
+      throw lastSuperAdmin();
     }
-    return UserRole.deleteOne({ userId: targetId, roleId: role._id });
+    return { deletedCount: 1 };
   };
   const res =
     role.key === 'super_admin' ? await withRoleMutationLock(role._id, remove) : await remove();

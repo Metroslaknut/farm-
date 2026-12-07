@@ -162,13 +162,14 @@ describe('F. payment callbacks in the wrong currency', () => {
         bankCode: 'KBANK',
         accountNumber: '1234567890',
         accountName: 'Somchai Jaidee',
+        currentPassword: PASSWORD,
       });
       const created = (
         await request(h.app)
           .post(`${API}/wallet/withdrawals`)
           .set(d.seller.auth)
           .set('idempotency-key', key('wd'))
-          .send({ amountMinor: 1_000_000 })
+          .send({ amountMinor: 1_000_000, currentPassword: PASSWORD })
       ).body.withdrawal;
       expect(
         (

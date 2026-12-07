@@ -13,7 +13,7 @@ import * as invitations from './invitations.service';
  */
 export function myFarmInvitationsRouter(ctx: AppContext): Router {
   const router = Router();
-  const limit = rateLimits(ctx.env);
+  const limit = rateLimits(ctx.env, 'myFarmInvitationsRouter');
   router.use(authenticate(ctx));
   const answer =
     (fn: typeof invitations.acceptInvitation): RequestHandler =>

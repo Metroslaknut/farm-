@@ -32,6 +32,7 @@ moderators keep the evidence and every status change is appended to `moderation[
   Moderated content is locked for the author (`409 CONTENT_LOCKED`); the author can still delete it. A moderator can never resurrect something the author deleted.
 - **No mass assignment**: strict schemas reject `authorId`, `status`, counters, etc.
 - **Media**: legacy external `https` URLs still use `MEDIA_ALLOWED_HOSTS`. Community photos are magic-byte checked, temporarily stored through existing photo storage, claimed by one author/post, then cleaned up if abandoned. Videos reference an owned `mediaId`, may be attached once, and expose no provider asset identifier; clients request short-lived playback URLs only when needed. A post with a processing video is visible only to its author until ready. FARM+ never stores video bytes.
+- **Story videos**: stories referencing a missing, hidden, removed, deleted, or not-ready video are omitted from feeds and return `404` on direct reads, without preventing other stories from loading.
 - **Reactions are idempotent**: the unique index decides; the counter only moves when a row was really inserted/removed (30 parallel likes → 1 row, count 1).
 - **Follows**: idempotent; not yourself; target must be an active user. `GET /users/:id/profile` shows counts of _public_ posts only.
 - **Notifications**: post reactions, comments, comment replies and new followers create in-app notifications and realtime notification events; actor-triggered self-notifications are excluded.
@@ -46,6 +47,11 @@ moderators keep the evidence and every status change is appended to `moderation[
 `GET /api/v1/posts?scope=all|following|videos|saved&sort=recent|trending|relevant|recommended&authorId&hashtag&q&limit&cursor`
 returns `{ items, nextCursor? }`. Hashtags are extracted from post text and normalized; body search escapes user input
 before matching. Trending hashtags include only public, published posts from the last 30 days.
+Search (`q`) is an unanchored, case-insensitive match, so it is bounded: the query may run for at most 2 s (`503 TIMEOUT`
+after that), and on the public feed (`/posts/public`, open to guests) a term shorter than 2 characters returns no posts.
+The per-user lists that feed `$in` / `$nin` are capped to the newest 2,000 follows, 1,000 saved posts (the `saved` scope
+shows only those) and 1,000 hidden posts. The feeds are served by the `post_feed_recent` / `post_feed_engagement`
+indexes (migration `0006`; `test/qa/query-plans.test.ts` fails on a COLLSCAN or in-memory SORT).
 
 Poll ballots are stored once per `(postId, userId)` with selected option IDs. Existing single-option vote records are
 backfilled by migration `0005-poll-one-ballot-per-user`; review the migration dry run and apply database migrations

@@ -398,7 +398,12 @@ describe('admin: AI assessments', () => {
     await userEvent.type(form.getByLabelText(/Animal type key/), 'buffalo');
     await userEvent.type(form.getByLabelText(/Minimum weight/), '400');
     await userEvent.click(form.getByRole('button', { name: 'Save new version' }));
-    expect(await form.findByText(/Say where these numbers come from/)).toBeTruthy();
+    const sourceError = await form.findByText(/Say where these numbers come from/);
+    // L-19: the field is marked invalid and points at its message (what lib/focusFirstInvalid looks for).
+    const source = form.getByLabelText(/Where do these numbers come from/);
+    expect(source.getAttribute('aria-invalid')).toBe('true');
+    expect(source.getAttribute('aria-describedby')).toBe(sourceError.id);
+    expect(form.getByLabelText(/Animal type key/).getAttribute('aria-invalid')).toBeNull();
     await userEvent.type(
       form.getByLabelText(/Where do these numbers come from/),
       'Farm cooperative policy',
@@ -435,7 +440,10 @@ describe('admin: AI assessments', () => {
     await userEvent.type(form.getByLabelText('Observed on'), '2026-02-01');
     await userEvent.type(form.getByLabelText('Source'), 'Provincial report');
     await userEvent.click(form.getByRole('button', { name: 'Add price' }));
-    expect(await form.findByText(/State why FARM\+ is allowed/)).toBeTruthy();
+    const authError = await form.findByText(/State why FARM\+ is allowed/);
+    const auth = form.getByLabelText(/Why may FARM\+ use this data/);
+    expect(auth.getAttribute('aria-invalid')).toBe('true');
+    expect(auth.getAttribute('aria-describedby')).toBe(authError.id);
     expect(calls('POST', '/admin/ai/market-data')).toHaveLength(0);
     await userEvent.type(form.getByLabelText(/Why may FARM\+ use this data/), 'Open-data licence');
     await userEvent.click(form.getByRole('button', { name: 'Add price' }));

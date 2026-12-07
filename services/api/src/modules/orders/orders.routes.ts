@@ -40,7 +40,7 @@ const deps = (ctx: AppContext): OrderDeps => ({ masterKey: ctx.mfaKey });
 /** `/api/v1/orders` — the buyer's and the seller side's view of an order. Every route resolves the caller's party first. */
 export function ordersRouter(ctx: AppContext): Router {
   const router = Router();
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'ordersRouter');
   const d = deps(ctx);
   router.use(authenticate(ctx));
 
@@ -99,7 +99,7 @@ export function ordersRouter(ctx: AppContext): Router {
 /** `/api/v1/shipping` — quotes. */
 export function shippingRouter(ctx: AppContext): Router {
   const router = Router();
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'shippingRouter');
   router.use(authenticate(ctx));
   router.post('/quotes', limits.quote, async (req, res) => {
     res.status(201).json({

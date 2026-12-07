@@ -25,7 +25,8 @@ export default function UserDetail() {
   const [roleError, setRoleError] = useState<string>();
   const { data, loading, error, reload } = useAsync(
     (signal) => api.request<AdminUserDetail>('GET', `/admin/users/${id}`, { signal }),
-    [id, version],
+    [id],
+    { keepDataOn: [version] },
   );
   const roles = useAsync(
     (signal) =>

@@ -27,7 +27,8 @@ export default function NegotiationPage() {
       api.request<{ negotiation: NegotiationDTO }>('GET', `/marketplace/negotiations/${id}`, {
         signal,
       }),
-    [id, version],
+    [id],
+    { keepDataOn: [version] },
   );
   const [amount, setAmount] = useState('');
   const [message, setMessage] = useState('');

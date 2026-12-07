@@ -1361,8 +1361,15 @@ describe('the complete history of one animal', () => {
       ),
     );
     expect(keys.size).toBe(6);
-    for (const bad of ['types=cancer', 'pageSize=500', 'from=x', 'includeVoided=maybe'])
-      expect((await hist(bad)).status, bad).toBe(400);
+    for (const bad of [
+      'types=cancer',
+      `types=${'weight,'.repeat(80)}weight`, // longer than 500 characters
+      `types=${Array(20).fill('weight').join(',')}`, // more entries than there are event types
+      'pageSize=500',
+      'from=x',
+      'includeVoided=maybe',
+    ])
+      expect((await hist(bad)).status, bad.slice(0, 40)).toBe(400);
   });
 
   it('costs are only shown to people who may see money', async () => {

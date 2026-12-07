@@ -1,26 +1,23 @@
 import { intlLocale, type Locale } from '@farmplus/i18n';
 import type { MetricUnit, TableData } from '@farmplus/shared-types';
+import { formatBaht } from '@farmplus/shared-utils';
 import { getLocale, t } from '../../i18n';
 
 // Formatters per language (both use Latin digits and comma grouping; only the unit words differ).
-const formatters = new Map<Locale, { number: Intl.NumberFormat; baht: Intl.NumberFormat }>();
+const formatters = new Map<Locale, Intl.NumberFormat>();
 function fmt() {
   const locale = getLocale();
   let f = formatters.get(locale);
   if (!f) {
-    const tag = intlLocale(locale);
-    f = {
-      number: new Intl.NumberFormat(tag, { maximumFractionDigits: 1 }),
-      baht: new Intl.NumberFormat(tag, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-    };
+    f = new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: 1 });
     formatters.set(locale, f);
   }
   return f;
 }
-const number = { format: (value: number) => fmt().number.format(value) };
+const number = { format: (value: number) => fmt().format(value) };
 
-/** Money arrives as integer satang; people read baht. */
-export const formatBaht = (minor: number): string => `฿${fmt().baht.format(minor / 100)}`;
+/** Money arrives as integer satang; people read baht (the one shared formatter, also used by the shop and market). */
+export { formatBaht };
 
 export function formatMetric(value: number | null | undefined, unit: MetricUnit): string {
   if (value === null || value === undefined) return '—';

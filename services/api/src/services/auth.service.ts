@@ -8,6 +8,7 @@ import type {
 import type { LoginInput, RegisterInput } from '@farmplus/validation';
 import type { Actor, AppContext, RequestMeta } from '../context';
 import { randomToken, sha256Hex } from '../lib/crypto';
+import { reportError } from '../lib/error-reporter';
 import { conflict, forbidden, unauthorized } from '../lib/errors';
 import { hashPassword, verifyAgainstDummy, verifyPassword } from '../lib/password';
 import {
@@ -35,6 +36,19 @@ interface SessionOriginInfo {
 }
 
 const INVALID_CREDENTIALS = () => unauthorized('Invalid credentials', 'INVALID_CREDENTIALS');
+/**
+ * `forgot-password` always takes at least this long, and the reset message is sent in the background: the response
+ * time must not tell whether the account exists (token write + delivery happen only when it does).
+ */
+export const FORGOT_PASSWORD_RESPONSE_MS = 300;
+/** Active tab hand-offs one signed-in session may have; opening another ends the least recently used one. */
+export const MAX_HANDOFFS_PER_SESSION = 5;
+/**
+ * Two refreshes with the same token at the same moment (two tabs, a retried request) are not theft: a token rotated
+ * this recently may be exchanged ONE more time. Later re-use, or a second extra use, still revokes the session.
+ */
+export const REFRESH_REUSE_GRACE_MS = 10_000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 function isDuplicateKey(error: unknown): boolean {
   return (
@@ -241,8 +255,21 @@ export class AuthService {
     return token;
   }
 
-  private refreshExpiry(): Date {
-    return new Date(Date.now() + this.ctx.env.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000);
+  /** The sliding expiry of a refresh, never past the session's absolute end. */
+  private refreshExpiry(absoluteExpiresAt: Date): Date {
+    const sliding = Date.now() + this.ctx.env.REFRESH_TOKEN_TTL_DAYS * DAY_MS;
+    return new Date(Math.min(sliding, absoluteExpiresAt.getTime()));
+  }
+
+  /** Hard end of a session; sessions from before the field existed count from their creation. */
+  private absoluteExpiryOf(session: {
+    createdAt: Date;
+    absoluteExpiresAt?: Date | undefined;
+  }): Date {
+    return (
+      session.absoluteExpiresAt ??
+      new Date(session.createdAt.getTime() + this.ctx.env.SESSION_MAX_AGE_DAYS * DAY_MS)
+    );
   }
 
   private async createSession(
@@ -250,14 +277,20 @@ export class AuthService {
     mfaVerified: boolean,
     meta: RequestMeta,
     origin: SessionOriginInfo,
+    handoff?: { parentSessionId: Types.ObjectId; absoluteExpiresAt: Date },
   ): Promise<AuthTokens> {
-    const expiresAt = this.refreshExpiry();
+    const absoluteExpiresAt =
+      handoff?.absoluteExpiresAt ??
+      new Date(Date.now() + this.ctx.env.SESSION_MAX_AGE_DAYS * DAY_MS);
+    const expiresAt = this.refreshExpiry(absoluteExpiresAt);
     const session = await Session.create({
       userId,
       mfaVerified,
       via: origin.via,
       deviceId: origin.deviceId ?? null,
       expiresAt,
+      absoluteExpiresAt,
+      ...(handoff ? { parentSessionId: handoff.parentSessionId } : {}),
       ...(meta.ip ? { ip: meta.ip } : {}),
       ...(meta.userAgent ? { userAgent: meta.userAgent.slice(0, 300) } : {}),
     });
@@ -284,7 +317,10 @@ export class AuthService {
     };
   }
 
-  /** Single-use rotation. Re-presenting a used token means it leaked: the whole session is revoked. */
+  /**
+   * Single-use rotation. Re-presenting a used token means it leaked and the whole session is revoked, except once
+   * within REFRESH_REUSE_GRACE_MS of its rotation (simultaneous refreshes from the same client).
+   */
   async refresh(refreshToken: string, meta: RequestMeta): Promise<AuthTokens> {
     const invalid = () => unauthorized('Invalid or expired refresh token', 'INVALID_REFRESH_TOKEN');
     const now = new Date();
@@ -292,6 +328,11 @@ export class AuthService {
     if (!doc) throw invalid();
     const session = await Session.findById(doc.sessionId);
     if (!session || session.revokedAt || session.expiresAt <= now) throw invalid();
+    const absoluteExpiresAt = this.absoluteExpiryOf(session);
+    if (absoluteExpiresAt <= now) {
+      await revokeSession(session._id, 'max_age');
+      throw invalid();
+    }
 
     const claimed = doc.rotatedAt
       ? null
@@ -299,7 +340,26 @@ export class AuthService {
           { _id: doc._id, rotatedAt: null },
           { $set: { rotatedAt: now } },
         );
-    if (!claimed) {
+    // Lost a race with a simultaneous refresh of the same token: one extra exchange, atomically, inside the window.
+    const graced = claimed
+      ? null
+      : await RefreshToken.findOneAndUpdate(
+          {
+            _id: doc._id,
+            rotatedAt: { $gte: new Date(now.getTime() - REFRESH_REUSE_GRACE_MS) },
+            graceUsedAt: null,
+          },
+          { $set: { graceUsedAt: now } },
+        );
+    if (graced)
+      await recordAudit({
+        actorId: session.userId,
+        action: 'auth.refresh_concurrent',
+        targetType: 'session',
+        targetId: session._id,
+        ip: meta.ip,
+      });
+    if (!claimed && !graced) {
       await revokeSession(session._id, 'refresh_token_reuse');
       await recordAudit({
         actorId: session.userId,
@@ -317,7 +377,7 @@ export class AuthService {
       await revokeSession(session._id, 'account_inactive');
       throw invalid();
     }
-    const expiresAt = this.refreshExpiry();
+    const expiresAt = this.refreshExpiry(absoluteExpiresAt);
     await Session.updateOne(
       { _id: session._id },
       { $set: { lastUsedAt: now, expiresAt, ...(meta.ip ? { ip: meta.ip } : {}) } },
@@ -344,11 +404,37 @@ export class AuthService {
    * A separate session for another browser tab of the same person (the tab hand-off, QA #14). Refresh tokens are
    * single-use, so a tab cannot share its own: the new tab gets a new session with the same second-factor state, which
    * can be listed and revoked like any other.
+   *
+   * The new session is bound to the signed-in session it came from (M-03): it ends no later than that session's
+   * absolute end, revoking or signing out of that session revokes it, and at most MAX_HANDOFFS_PER_SESSION are active
+   * (the least recently used beyond that are ended). A hand-off of a hand-off belongs to the same root session.
    */
   async handoffSession(actor: Actor, meta: RequestMeta): Promise<AuthTokens> {
     const user = await User.findById(actor.userId);
     if (!user || user.status !== 'active') throw unauthorized('Account is not active');
-    const tokens = await this.createSession(user._id, actor.mfaVerified, meta, { via: 'handoff' });
+    const current = await Session.findOne({
+      _id: actor.sessionId,
+      userId: user._id,
+      revokedAt: null,
+    });
+    if (!current) throw unauthorized('Session is not active');
+    const rootId = current.parentSessionId ?? current._id;
+    const root =
+      rootId === current._id
+        ? current
+        : await Session.findOne({ _id: rootId, userId: user._id, revokedAt: null });
+    if (!root) throw unauthorized('Session is not active');
+    const tokens = await this.createSession(
+      user._id,
+      actor.mfaVerified,
+      meta,
+      { via: 'handoff' },
+      {
+        parentSessionId: root._id,
+        absoluteExpiresAt: this.absoluteExpiryOf(root),
+      },
+    );
+    await this.trimHandoffs(root._id);
     await recordAudit({
       actorId: actor.userId,
       action: 'auth.session_handoff',
@@ -358,6 +444,19 @@ export class AuthService {
       metadata: { mfa: actor.mfaVerified },
     });
     return tokens;
+  }
+
+  /** Keeps the newest MAX_HANDOFFS_PER_SESSION active hand-offs of a session; also settles parallel hand-offs. */
+  private async trimHandoffs(parentSessionId: Types.ObjectId): Promise<void> {
+    const extra = await Session.find({
+      parentSessionId,
+      revokedAt: null,
+      expiresAt: { $gt: new Date() },
+    })
+      .sort({ lastUsedAt: -1, _id: -1 })
+      .skip(MAX_HANDOFFS_PER_SESSION)
+      .select('_id');
+    for (const session of extra) await revokeSession(session._id, 'handoff_limit');
   }
 
   async logoutAll(actor: Actor): Promise<void> {
@@ -372,10 +471,17 @@ export class AuthService {
   }
 
   async forgotPassword(identifier: string): Promise<void> {
+    const started = Date.now();
     const id = identifier.trim();
     const user = await User.findOne(id.includes('@') ? { email: id.toLowerCase() } : { phone: id });
-    // Same response and similar work whether or not the account exists (no enumeration).
-    if (user && user.status !== 'deactivated') await this.verification.sendPasswordReset(user);
+    // Same response in the same time whether or not the account exists (no enumeration): the message is sent in the
+    // background and the answer is padded to a constant floor.
+    if (user && user.status !== 'deactivated')
+      void this.verification
+        .sendPasswordReset(user)
+        .catch((error: unknown) => reportError(error, { source: 'job' }));
+    const wait = FORGOT_PASSWORD_RESPONSE_MS - (Date.now() - started);
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
   }
 
   /** Always silent: never reveals whether the account exists or is already verified. */
