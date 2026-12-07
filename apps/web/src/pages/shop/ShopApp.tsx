@@ -13,13 +13,12 @@ export default function ShopApp() {
     <Routes>
       {/* Browse uses the full screen width; the other shop pages keep the reading width. */}
       <Route element={<PublicLayout wide />}>
-        <Route element={<RequireSignIn />}>
-          <Route index element={<ShopBrowsePage />} />
-        </Route>
+        {/* Public: anyone may browse (actions open a "sign in to continue" pop-up). */}
+        <Route index element={<ShopBrowsePage />} />
       </Route>
       <Route element={<PublicLayout />}>
+        <Route path="product/:id" element={<ProductPage />} />
         <Route element={<RequireSignIn />}>
-          <Route path="product/:id" element={<ProductPage />} />
           <Route path="cart" element={<CartPage />} />
           <Route path="sell" element={<SellFarmsPage />} />
           <Route path="sell/:farmId" element={<SellProductsPage />} />

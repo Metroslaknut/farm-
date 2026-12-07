@@ -35,6 +35,7 @@ beforeEach(() => {
     if (path === '/posts' || path === '/posts/public')
       return Promise.resolve({ items: [post, { ...post, id: 'post2' }, { ...post, id: 'post3' }] });
     if (path === '/shop/cart') return Promise.resolve({ cart: { itemCount: 0, groups: [] } });
+    if (path === '/shop/categories') return Promise.resolve({ categories: [] });
     return Promise.resolve({ items: [] });
   });
 });

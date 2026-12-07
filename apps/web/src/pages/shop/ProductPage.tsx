@@ -9,6 +9,8 @@ import { formatDate, validationMessage } from '@farmplus/i18n';
 import { useLocale } from '../../i18n';
 import { errorMessage } from '../../lib/format';
 import { useAsync } from '../../lib/useAsync';
+import { usePageMeta } from '../../lib/usePageMeta';
+import { useSignInGate } from '../../components/auth/SignInPrompt';
 import {
   Price,
   ProductStatusBadge,
@@ -42,6 +44,8 @@ export default function ProductPage() {
   const [qty, setQty] = useState('1');
   const [msg, setMsg] = useState<{ tone: 'danger' | 'success'; text: string }>();
   const [busy, setBusy] = useState(false);
+  const gate = useSignInGate();
+  usePageMeta(product.data?.product.title, product.data?.product.description ?? undefined);
 
   if (product.error) return <Alert tone="danger">{product.error}</Alert>;
   if (product.loading && !product.data) return <p role="status">{t('loading')}</p>;
@@ -52,6 +56,7 @@ export default function ProductPage() {
 
   const add = async (event: FormEvent) => {
     event.preventDefault();
+    if (!gate.requireSignIn()) return;
     const adding = Number(qty);
     if (!Number.isInteger(adding) || adding < 1)
       return setMsg({ tone: 'danger', text: t('product.errQty') });
@@ -80,6 +85,7 @@ export default function ProductPage() {
 
   return (
     <>
+      {gate.prompt}
       <p>
         <Link to="/shop">{t('backToShop')}</Link>
       </p>
@@ -179,7 +185,9 @@ export default function ProductPage() {
                   <Button type="submit" variant="primary" loading={busy}>
                     {t('product.addToCart')}
                   </Button>
-                  <Button onClick={() => navigate('/shop/cart')}>{t('product.goToCart')}</Button>
+                  <Button onClick={() => gate.requireSignIn() && navigate('/shop/cart')}>
+                    {t('product.goToCart')}
+                  </Button>
                 </div>
                 <p className="ds-field__hint">{t('product.chargeHint')}</p>
               </Card>
@@ -210,6 +218,7 @@ export default function ProductPage() {
       {reviews.data && (
         <ReviewForm
           productId={p.id}
+          signedIn={gate.signedIn}
           eligibility={reviews.data.eligibility}
           onDone={() => setVersion((v) => v + 1)}
         />
@@ -250,10 +259,12 @@ export default function ProductPage() {
 
 function ReviewForm({
   productId,
+  signedIn,
   eligibility,
   onDone,
 }: {
   productId: string;
+  signedIn: boolean;
   eligibility: ReviewPage['eligibility'];
   onDone: () => void;
 }) {
@@ -264,6 +275,7 @@ function ReviewForm({
   const [body, setBody] = useState('');
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  if (!signedIn) return <p className="ds-field__hint">{t('review.signIn')}</p>;
   if (!eligibility.eligible)
     return (
       <p className="ds-field__hint">
