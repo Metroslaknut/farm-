@@ -97,6 +97,9 @@ No token is written to `localStorage` or cookies; a `farmplus.signedInTab` hint 
 page skip waiting (400 ms) for an answer that will not come. Anything that could read `sessionStorage` (same-origin
 script) could already use the session, so the channel adds no new exposure.
 
+Signing out in one tab signs out every FARM+ tab of the browser: the tab announces it on a separate channel
+(`farmplus.auth.signout`) and each other signed-in tab ends its own session with the API.
+
 ## Audit
 
 `audit_logs` records registration, login/failed login/lock, logout, password reset/change, MFA enable/disable,
