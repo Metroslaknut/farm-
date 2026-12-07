@@ -11,11 +11,16 @@ const isDuplicateKey = (error: unknown): boolean =>
  */
 export class MongoRateLimitStore implements Store {
   readonly localKeys = false;
-  readonly prefix: string;
   private windowMs = 60_000;
+  private name: string | undefined;
 
-  constructor(private readonly name: string) {
-    this.prefix = `${name}:`;
+  /** Set once, before the first request (`rateLimits`): the counters of two limiters must never mix. */
+  setName(name: string): void {
+    this.name = name;
+  }
+
+  get prefix(): string {
+    return `${this.name ?? ''}:`;
   }
 
   init(options: Options): void {
@@ -23,6 +28,8 @@ export class MongoRateLimitStore implements Store {
   }
 
   private id(key: string): string {
+    if (!this.name)
+      throw new Error('Rate limiter used without a name (create it through rateLimits)');
     return sha256Hex(`${this.name}\n${key}`);
   }
 
