@@ -377,8 +377,8 @@ export async function requestToJoin(
   const farmId = new Types.ObjectId(input.farmId);
   const myPending = {
     userId: new Types.ObjectId(actor.userId),
-    direction: 'request',
-    status: 'PENDING',
+    direction: 'request' as const,
+    status: 'PENDING' as const,
   };
   // Checked before the farm is looked up, so a person at the limit learns nothing about other farm ids.
   if ((await FarmInvitation.countDocuments(myPending)) >= MAX_PENDING_JOIN_REQUESTS)
