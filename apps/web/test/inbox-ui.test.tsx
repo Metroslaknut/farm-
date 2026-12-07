@@ -102,6 +102,7 @@ const prefs = {
     farm: { inApp: true, locked: false },
     moderation: { inApp: true, locked: true },
     messages: { inApp: false, locked: false },
+    social: { inApp: true, locked: false },
   },
 };
 const conv = (over: object = {}) => ({

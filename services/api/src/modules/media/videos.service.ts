@@ -26,6 +26,7 @@ import {
   isDuplicateKey,
   reactedSet,
 } from '../community/shared';
+import { loadVisiblePost } from '../community/posts.service';
 import { ProviderError, type ProviderAsset, type VideoProvider } from './provider';
 import { loadVisibleVideo } from './video-access';
 
@@ -396,6 +397,18 @@ export interface VideoFeedQuery {
   mine?: boolean | undefined;
 }
 
+async function mayViewAttachedPost(actor: Actor, videoId: Types.ObjectId): Promise<boolean> {
+  const post = await Post.findOne({ 'media.mediaId': videoId }).select('_id');
+  if (!post) return true;
+  try {
+    await loadVisiblePost(actor, post._id);
+    return true;
+  } catch (error) {
+    if (error instanceof HttpError && error.status === 404) return false;
+    throw error;
+  }
+}
+
 export async function listVideos(
   actor: Actor,
   query: VideoFeedQuery,
@@ -443,12 +456,24 @@ export async function listVideos(
     .sort({ createdAt: -1, _id: -1 })
     .limit(query.limit + 1);
   const page = rows.slice(0, query.limit);
+  const visiblePage = (
+    await Promise.all(
+      page.map(async (video) =>
+        String(video.ownerId) === actor.userId || (await mayViewAttachedPost(actor, video._id))
+          ? video
+          : null,
+      ),
+    )
+  ).filter((video): video is MediaDoc => video !== null);
   const last = page[page.length - 1];
   const nextCursor =
     rows.length > query.limit && last
       ? encodeCursor(last.createdAt.getTime(), last._id)
       : undefined;
-  return { items: await toVideoDTOs(actor, page), ...(nextCursor ? { nextCursor } : {}) };
+  return {
+    items: await toVideoDTOs(actor, visiblePage),
+    ...(nextCursor ? { nextCursor } : {}),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -494,6 +519,18 @@ export async function publicVideoPlayback(
     providerAssetId: { $type: 'string' },
   }).select('providerAssetId');
   if (!video?.providerAssetId) throw notFound('Video not found');
+  const attachedPost = await Post.findOne({ 'media.mediaId': id }).select(
+    'status visibility publicationState groupId groupPostState',
+  );
+  if (
+    attachedPost &&
+    (attachedPost.status !== 'published' ||
+      attachedPost.publicationState !== 'published' ||
+      attachedPost.groupId ||
+      attachedPost.groupPostState !== 'approved' ||
+      attachedPost.visibility !== 'public')
+  )
+    throw notFound('Video not found');
   try {
     const playback = await deps.video.signedPlayback(
       { kind: 'asset', providerId: video.providerAssetId },
