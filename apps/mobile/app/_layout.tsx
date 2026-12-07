@@ -59,6 +59,7 @@ function Navigator() {
       <Stack.Screen name="live/[id]" options={detail(t('header.live'))} />
       <Stack.Screen name="marketplace/[id]" options={detail(t('header.listing'))} />
       <Stack.Screen name="orders/index" options={detail(t('header.myOrders'))} />
+      <Stack.Screen name="pin-setup" options={detail(t('header.pinSetup'))} />
       <Stack.Screen name="orders/[id]" options={detail(t('header.order'))} />
       <Stack.Screen name="checkout/[negotiationId]" options={detail(t('header.checkout'))} />
       <Stack.Screen name="marketplace/favorites" options={detail(t('header.savedAnimals'))} />

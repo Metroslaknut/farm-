@@ -11,6 +11,13 @@ export default defineMessages({
     verified: 'ยืนยันตัวตนแล้ว',
     notVerified: 'ยังไม่ยืนยันตัวตน',
     signOut: 'ออกจากระบบ',
+    'quickUnlock.title': 'เข้าสู่ระบบด้วย PIN',
+    'quickUnlock.on': 'เปิดใช้บนเครื่องนี้แล้ว',
+    'quickUnlock.off': 'ยังไม่ได้ตั้ง PIN บนเครื่องนี้',
+    'quickUnlock.setup': 'ตั้ง PIN',
+    'quickUnlock.turnOff': 'ปิดการใช้ PIN',
+    'quickUnlock.turnOffConfirm':
+      'ปิดการเข้าสู่ระบบด้วย PIN บนเครื่องนี้? ครั้งหน้าต้องใช้รหัสผ่าน',
     'role.super_admin': 'ผู้ดูแลระบบสูงสุด',
     'role.admin': 'ผู้ดูแลระบบ',
     'role.registration_admin': 'ผู้ดูแลการลงทะเบียน',
@@ -31,6 +38,13 @@ export default defineMessages({
     verified: 'Verified',
     notVerified: 'Not verified',
     signOut: 'Sign out',
+    'quickUnlock.title': 'Sign in with a PIN',
+    'quickUnlock.on': 'On for this device',
+    'quickUnlock.off': 'No PIN set on this device',
+    'quickUnlock.setup': 'Set a PIN',
+    'quickUnlock.turnOff': 'Turn off PIN',
+    'quickUnlock.turnOffConfirm':
+      'Turn off PIN sign-in on this device? You will need your password next time.',
     // English shows the role keys exactly as before.
     'role.super_admin': 'super_admin',
     'role.admin': 'admin',

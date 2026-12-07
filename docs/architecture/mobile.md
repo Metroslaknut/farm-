@@ -50,6 +50,25 @@ Expo reads env files from `apps/mobile/` (not the repo-root `.env`).
   stored token. Sign-out revokes the session server-side first, then wipes the device.
 - Splash stays up until the saved session has been checked (no signed-out flash).
 
+## Quick unlock with a PIN
+
+Design, API and threat model: [auth.md, "Device quick unlock"](auth.md). On the phone (`src/auth/quick-unlock.ts`, Expo
+bindings in `quick-unlock-native.ts`):
+
+- After a sign-in (password, Google/Facebook, or with MFA), the user is offered once per account on this phone to
+  set a 6-digit PIN (`/pin-setup?offer=1`, "Not now" possible). Profile → "Sign in with a PIN" sets it up or turns it
+  off later. The PIN is typed twice and easy PINs are refused (`checkNewPin`, the API checks again).
+- Stored on the phone: the device id and a random 32-byte device key, in the Keychain / Keystore with
+  `WHEN_UNLOCKED_THIS_DEVICE_ONLY` (keys `farmplus.device`, `farmplus.device.pin_key`). **Never the PIN.**
+- When a PIN is set up, the sign-in screen opens the PIN screen (`/unlock`) instead, with "Use password instead" and
+  "Forgot PIN?" (forgets the device key here, back to the password). An account with MFA continues with the
+  authenticator code after the PIN.
+- The PIN screen shows how many tries are left, or until when the device is locked. When the API no longer accepts the
+  device (removed, password changed, signed out everywhere, too many wrong PINs) the key is forgotten here and the
+  user signs in with the password.
+- Turning it off removes the device on the server (best effort) and forgets the key; the current session stays.
+- Not yet: Face ID / fingerprint, locking the app after time in the background, the device list (next PR).
+
 ## Loading / offline / error
 
 `useAsync` aborts stale requests and refetches on reconnect; `StateView` (loading · empty · error + retry); `OfflineBanner` appears app-wide

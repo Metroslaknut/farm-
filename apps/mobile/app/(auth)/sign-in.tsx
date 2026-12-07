@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '@/auth/AuthProvider';
 import { toViewError } from '@/api/errors';
 import { SocialSignIn } from '@/components/auth/SocialSignIn';
@@ -11,15 +11,22 @@ import { parseIdentifier } from '@/lib/phone';
 import { theme } from '@/theme';
 
 export default function SignInScreen() {
-  const { signIn, verifyMfa } = useAuth();
+  const { signIn, verifyMfa, quickUnlock, shouldOfferQuickUnlock } = useAuth();
   const router = useRouter();
   const t = useT('auth');
-  const { redirect, notice, mfa } = useLocalSearchParams<{
+  const {
+    redirect,
+    notice,
+    mfa,
+    password: passwordParam,
+  } = useLocalSearchParams<{
     redirect?: string;
     /** A notice to show by code (`verify_email`), so it is in the reader's language. */
     notice?: string;
     /** Set when a social sign-in needs the authenticator code (the MFA token is held by AuthProvider). */
     mfa?: string;
+    /** "Use password instead" from the PIN screen: stay here even though a PIN is set up. */
+    password?: string;
   }>();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -27,6 +34,20 @@ export default function SignInScreen() {
   const [needsCode, setNeedsCode] = useState(mfa === '1');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+
+  // A PIN is set up on this phone: sign in with it instead (the PIN screen links back here).
+  useEffect(() => {
+    if (quickUnlock.device && passwordParam !== '1' && mfa !== '1')
+      router.replace({ pathname: '/unlock', params: redirect ? { redirect } : {} });
+  }, [quickUnlock.device, passwordParam, mfa, redirect, router]);
+
+  /** Signed in: once per account, offer a PIN for next time; otherwise go where the user was heading. */
+  const done = async () => {
+    const target = safeRedirect(redirect);
+    if (await shouldOfferQuickUnlock().catch(() => false))
+      router.replace({ pathname: '/pin-setup', params: { offer: '1', redirect: target } });
+    else router.replace(target as '/');
+  };
 
   const submit = async () => {
     setBusy(true);
@@ -39,7 +60,7 @@ export default function SignInScreen() {
         'mfa_required'
       )
         return setNeedsCode(true);
-      router.replace(safeRedirect(redirect) as '/');
+      await done();
     } catch (e) {
       setError(toViewError(e).kind === 'offline' ? toViewError(e).message : errorText(e));
     } finally {
@@ -93,7 +114,7 @@ export default function SignInScreen() {
       {!needsCode && (
         <SocialSignIn
           disabled={busy}
-          onAuthenticated={() => router.replace(safeRedirect(redirect) as '/')}
+          onAuthenticated={() => void done()}
           onMfaRequired={() => {
             setError(undefined);
             setNeedsCode(true);
