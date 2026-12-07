@@ -18,6 +18,7 @@ import {
   User,
   UserRole,
   VerificationToken,
+  type SessionOrigin,
   type UserDoc,
 } from '../models';
 import { DEFAULT_ROLE_KEY } from '../rbac/definitions';
@@ -29,6 +30,11 @@ import { VerificationService } from './verification.service';
 
 const MAX_FAILED_LOGINS = 10;
 const LOCK_MS = 15 * 60 * 1000;
+interface SessionOriginInfo {
+  via: SessionOrigin;
+  deviceId?: Types.ObjectId;
+}
+
 const INVALID_CREDENTIALS = () => unauthorized('Invalid credentials', 'INVALID_CREDENTIALS');
 /**
  * `forgot-password` always takes at least this long, and the reset message is sent in the background: the response
@@ -145,6 +151,22 @@ export class AuthService {
     return this.finishLogin(user, false, meta);
   }
 
+  /**
+   * Quick unlock on a registered device (the device and its PIN or Face ID were already checked): the same account
+   * checks as any sign-in, and MFA still applies, because the PIN or the face only stands in for the password.
+   */
+  async loginFromDevice(
+    user: UserDoc,
+    deviceId: Types.ObjectId,
+    meta: RequestMeta,
+  ): Promise<LoginResponse> {
+    this.assertCanAuthenticate(user);
+    if (user.mfa.enabled) {
+      return { status: 'mfa_required', mfaToken: await this.ctx.signer.signMfa(String(user._id)) };
+    }
+    return this.finishLogin(user, false, meta, { via: 'device', deviceId });
+  }
+
   async completeMfaLogin(
     mfaToken: string,
     code: string,
@@ -205,19 +227,20 @@ export class AuthService {
     user: UserDoc,
     mfaVerified: boolean,
     meta: RequestMeta,
+    origin: SessionOriginInfo = { via: 'login' },
   ): Promise<AuthenticatedResponse> {
     await User.updateOne(
       { _id: user._id },
       { $set: { failedLoginCount: 0, lockedUntil: null, lastLoginAt: new Date() } },
     );
-    const tokens = await this.createSession(user._id, mfaVerified, meta);
+    const tokens = await this.createSession(user._id, mfaVerified, meta, origin);
     await recordAudit({
       actorId: user._id,
       action: 'auth.login',
       targetType: 'user',
       targetId: user._id,
       ip: meta.ip,
-      metadata: { mfa: mfaVerified },
+      metadata: { mfa: mfaVerified, via: origin.via },
     });
     return { status: 'authenticated', user: await loadPublicUser(user), tokens };
   }
@@ -253,6 +276,7 @@ export class AuthService {
     userId: Types.ObjectId,
     mfaVerified: boolean,
     meta: RequestMeta,
+    origin: SessionOriginInfo,
     handoff?: { parentSessionId: Types.ObjectId; absoluteExpiresAt: Date },
   ): Promise<AuthTokens> {
     const absoluteExpiresAt =
@@ -262,6 +286,8 @@ export class AuthService {
     const session = await Session.create({
       userId,
       mfaVerified,
+      via: origin.via,
+      deviceId: origin.deviceId ?? null,
       expiresAt,
       absoluteExpiresAt,
       ...(handoff ? { parentSessionId: handoff.parentSessionId } : {}),
@@ -398,10 +424,16 @@ export class AuthService {
         ? current
         : await Session.findOne({ _id: rootId, userId: user._id, revokedAt: null });
     if (!root) throw unauthorized('Session is not active');
-    const tokens = await this.createSession(user._id, actor.mfaVerified, meta, {
-      parentSessionId: root._id,
-      absoluteExpiresAt: this.absoluteExpiryOf(root),
-    });
+    const tokens = await this.createSession(
+      user._id,
+      actor.mfaVerified,
+      meta,
+      { via: 'handoff' },
+      {
+        parentSessionId: root._id,
+        absoluteExpiresAt: this.absoluteExpiryOf(root),
+      },
+    );
     await this.trimHandoffs(root._id);
     await recordAudit({
       actorId: actor.userId,

@@ -44,6 +44,10 @@ export const apiErrors = defineMessages({
     INVALID_REFRESH_TOKEN: 'เซสชันหมดอายุแล้ว กรุณาเข้าสู่ระบบใหม่',
     SESSION_REVOKED: 'เซสชันนี้ใช้ไม่ได้แล้ว กรุณาเข้าสู่ระบบใหม่',
     INVALID_CREDENTIALS: 'ข้อมูลเข้าสู่ระบบหรือรหัสผ่านไม่ถูกต้อง',
+    INVALID_PIN: 'PIN ไม่ถูกต้อง',
+    DEVICE_LOCKED:
+      'กรอก PIN ผิดหลายครั้ง เครื่องนี้ถูกล็อกชั่วคราว ลองใหม่ภายหลังหรือใช้รหัสผ่านแทน',
+    DEVICE_LIMIT: 'ลงทะเบียนเข้าสู่ระบบด่วนครบจำนวนเครื่องแล้ว ลบเครื่องเก่าในหน้าความปลอดภัยก่อน',
     RECENT_SIGN_IN_REQUIRED: 'กรุณากรอกรหัสผ่านปัจจุบันเพื่อยืนยันรายการนี้',
     INVALID_RESET_TOKEN: 'ลิงก์ตั้งรหัสผ่านใหม่ไม่ถูกต้องหรือหมดอายุแล้ว',
     INVALID_VERIFICATION: 'รหัสหรือลิงก์ยืนยันไม่ถูกต้องหรือหมดอายุแล้ว',
@@ -276,6 +280,11 @@ export const apiErrors = defineMessages({
     INVALID_REFRESH_TOKEN: 'Your session has expired. Please sign in again.',
     SESSION_REVOKED: 'This session is no longer valid. Please sign in again.',
     INVALID_CREDENTIALS: 'The sign-in details or password are incorrect.',
+    INVALID_PIN: 'The PIN is incorrect.',
+    DEVICE_LOCKED:
+      'Too many wrong PINs: this device is locked for now. Try again later or use your password.',
+    DEVICE_LIMIT:
+      'Quick unlock is already set up on the maximum number of devices. Remove an old one under Security first.',
     RECENT_SIGN_IN_REQUIRED: 'Enter your current password to confirm this.',
     INVALID_RESET_TOKEN: 'This password reset link is invalid or has expired.',
     INVALID_VERIFICATION: 'This verification code or link is invalid or has expired.',
@@ -491,6 +500,10 @@ export function apiErrorMessage(locale: Locale, code: string | undefined): strin
 export const validationMessages: Record<string, string> = {
   // --- packages/validation: shared ---
   'Invalid id': 'รหัสอ้างอิงไม่ถูกต้อง',
+  'Invalid device key': 'ข้อมูลเครื่องไม่ถูกต้อง กรุณาตั้งค่าเข้าสู่ระบบด่วนใหม่',
+  'The PIN must be 6 digits': 'PIN ต้องเป็นตัวเลข 6 หลัก',
+  'This PIN is too easy to guess': 'PIN นี้เดาง่ายเกินไป เลี่ยงเลขเรียงหรือเลขซ้ำ',
+  'Use a different key for Face ID': 'ต้องใช้คีย์แยกสำหรับการสแกนใบหน้า',
   'Invalid tip': 'คำแนะนำไม่ถูกต้อง',
   'Invalid cursor': 'ตำแหน่งหน้าข้อมูลไม่ถูกต้อง กรุณาโหลดใหม่',
   'Invalid filter': 'ตัวกรองไม่ถูกต้อง',

@@ -100,6 +100,49 @@ script) could already use the session, so the channel adds no new exposure.
 Signing out in one tab signs out every FARM+ tab of the browser: the tab announces it on a separate channel
 (`farmplus.auth.signout`) and each other signed-in tab ends its own session with the API.
 
+## Device quick unlock (mobile app: PIN or Face ID / fingerprint)
+
+A 6-digit PIN, or the phone's own Face ID / Touch ID / Android BiometricPrompt, unlocks **a phone that was set up after a
+normal sign-in**. It replaces the password on that phone only; it is not a new credential for the account.
+
+- **Set up** (`POST /auth/devices`, signed in): needs a real sign-in (password, Google, …, or device + TOTP) at most
+  5 minutes old, or the password in the body. A tab hand-off or another quick unlock does not count (`sessions.via`).
+  The app sends two random 32-byte keys: `pinSecret` (sent with the PIN) and, if the user turns it on,
+  `biometricSecret` (kept by the phone behind its biometric check, `requireAuthentication`). The server stores
+  SHA-256 of both keys and an scrypt hash of the PIN in `user_devices`; nothing readable. At most 5 active devices.
+  Easy PINs (repeats, runs, repeated pairs/triples) are refused (`isWeakPin` in `@farmplus/validation`).
+- **Unlock** (`POST /auth/device-login`, public): `{ method: 'pin', deviceId, secret, pin }` or
+  `{ method: 'biometric', deviceId, secret }`. A wrong or unknown device key answers `INVALID_CREDENTIALS` (same
+  timing as a PIN check) and is **not** counted against the PIN. Wrong PINs are counted on the server: `INVALID_PIN`
+  with `remainingAttempts`; 5 in a row lock the device for 15 minutes (`DEVICE_LOCKED`, 429); 10 since the last
+  success switch quick unlock off on that device. Own rate limits per address and per device, never shared with
+  `/login`. The answer is the same `LoginResponse` as `/login`: an account with MFA gets `mfa_required`, and the
+  session starts with `mfaVerified=false`, so admin permissions stay withheld until TOTP.
+- **Manage** (signed in, own devices only, others are 404): `GET /auth/devices`, `PATCH /auth/devices/:id` (rename;
+  a new PIN or turning Face ID on needs `currentPin` or `password`; a wrong `currentPin` counts as a wrong PIN),
+  `DELETE /auth/devices/:id` (also ends the other sessions running on that phone, `sessions.deviceId`; the one asking stays).
+- **Ends with the sessions:** everything that calls `revokeAllSessions` (password change/reset, sign out everywhere,
+  suspension, MFA switched off, admin role changes) also revokes every device.
+- **Audit:** `auth.device_registered`, `auth.device_login` (method, success), `auth.device_locked`,
+  `auth.device_revoked`, `auth.device_updated`. Never the PIN, keys or hashes.
+- Quick unlock gives no extra rights: actions that ask for the password (change password, switch MFA off) still ask
+  for it, and so do withdrawals and payout-account changes (see "Password step-up for money").
+
+Threat model:
+
+| Threat                                   | Mitigation                                                                                                 |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Guessing the PIN                         | Needs the device key first; counted server-side (lock after 5, off after 10); own rate limits              |
+| PIN seen over a shoulder, no phone       | Useless without the device key (Keychain/Keystore, `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, not in backups)       |
+| PIN key extracted from the phone         | Still needs the PIN; it cannot be used for a "biometric" unlock, which needs the separate biometric key    |
+| Database leak                            | Only SHA-256 of 256-bit random keys and scrypt of the PIN; no biometric data exists on the server (PDPA)   |
+| Stolen access token used to add a device | Needs a real sign-in within 5 minutes or the password; hand-off and quick-unlock sessions do not qualify   |
+| Lost phone                               | Remove it under Security (ends its sessions too), or sign out everywhere / change the password             |
+| Skipping MFA                             | Device unlock replaces the password only: `mfa_required` as for `/login`, admin rights withheld until TOTP |
+
+A key pair in the Secure Enclave / Android Keystore (challenge–response, nothing secret ever sent) would be stronger,
+but needs a native module Expo Go does not have; it can replace the device keys later without changing the PIN rules.
+
 ## Audit
 
 `audit_logs` records registration, login/failed login/lock, logout, password reset/change, MFA enable/disable,
