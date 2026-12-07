@@ -11,18 +11,19 @@ digit-based parsing (no `19.99 * 100` float trap). Only `THB` is supported; the 
 
 ## Who may do what
 
-| Action                                                                             | Required                                                                                                                                                                              |
-| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Create / edit / submit / pause / cancel / sell a listing, answer offers for a farm | farm role **owner or manager** (`listings.manage`) **and** the **`seller` role** (setting `marketplace.requireSellerRole`, default on). Platform staff never sell on a farm's behalf. |
-| Browse, search, favourite, make offers                                             | any signed-in user (not the farm's own owners/managers)                                                                                                                               |
-| Review / reject / suspend / restore listings, read negotiations                    | platform permission `listings.moderate` (MFA-protected like every staff permission); a moderator cannot moderate a farm they belong to                                                |
-| See a negotiation                                                                  | its buyer, the farm's owners/managers, and — read-only — moderators. Anyone else: `404`                                                                                               |
+| Action                                                                                        | Required                                                                                                                                                                                                                                                                                                                                 |
+| --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Create / edit / submit / pause / cancel / sell a listing, counter or accept offers for a farm | farm role **owner or manager** (`listings.manage`) **and** the **`seller` role** (setting `marketplace.requireSellerRole`, default on). Platform staff never sell on a farm's behalf. Rejecting an offer or cancelling a reservation needs only the farm side, so an account that lost the `seller` role can still wind its offers down. |
+| Browse, search, favourite, make offers                                                        | any signed-in user (not the farm's own owners/managers)                                                                                                                                                                                                                                                                                  |
+| Review / reject / suspend / restore listings, read negotiations                               | platform permission `listings.moderate` (MFA-protected like every staff permission); a moderator cannot moderate a farm they belong to                                                                                                                                                                                                   |
+| See a negotiation                                                                             | its buyer, the farm's owners/managers, and — read-only — moderators. Anyone else: `404`                                                                                                                                                                                                                                                  |
 
 `GET /marketplace/sell-eligibility` (any signed-in user, about the caller only) answers `{ canSell, reason? }` with the
 same rule, so the listing and shop product forms can say up front that the account is not an approved seller (and
 disable saving) instead of failing with `SELLER_REQUIRED` after the form is filled in.
 
-Every seller-side lookup includes the farm id (IDOR-safe). A listing that is not public (draft, pending, rejected, paused, …) is `404` for everyone except its seller side and moderators.
+Every seller-side lookup includes the farm id (IDOR-safe) and honours the owner's per-member narrowing of
+`listings.manage` (see farms.md). A listing that is not public (draft, pending, rejected, paused, …) is `404` for everyone except its seller side and moderators.
 
 ## Listing status machine
 
