@@ -250,7 +250,7 @@ export function PostCard({
         {post.kind === 'live' && (
           <p>
             <Link
-              to={post.liveSessionId ? `/live/${post.liveSessionId}` : '/live'}
+              to={post.liveSessionId ? `/live/${post.liveSessionId}` : '/community'}
               className={
                 post.liveState === 'live'
                   ? 'community-post__live community-post__live--on'

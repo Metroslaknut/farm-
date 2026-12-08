@@ -31,8 +31,6 @@ const areas = (t: T): { to: string; label: string; icon: IconName }[] => [
   { to: '/market', label: t('areas.market'), icon: 'cow' },
   { to: '/farms', label: t('areas.farms'), icon: 'home' },
   { to: '/community', label: t('areas.community'), icon: 'users' },
-  { to: '/videos', label: t('areas.videos'), icon: 'video' },
-  { to: '/live', label: t('areas.live'), icon: 'live' },
 ];
 
 const FEATURES: { icon: IconName; key: 'price' | 'payment' | 'delivery' | 'chat' }[] = [

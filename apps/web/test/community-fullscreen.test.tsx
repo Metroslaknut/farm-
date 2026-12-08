@@ -174,7 +174,7 @@ describe('feed page', () => {
     expect(screen.getByRole('dialog').classList.contains('ds-modal--sheet')).toBe(true);
   });
 
-  it('side menu (feed, groups, videos, live, my profile) and people to follow from the feed', async () => {
+  it('side menu (feed, groups, my profile, saved posts) and people to follow from the feed', async () => {
     request.mockImplementation((_m: string, path: string) =>
       Promise.resolve(
         path === '/posts'
@@ -194,7 +194,7 @@ describe('feed page', () => {
       within(menu)
         .getAllByRole('link')
         .map((a) => a.textContent?.trim()),
-    ).toEqual(['📰 Feed', '👥 Groups', '🎬 Videos', '🔴 Live', '🙂 My profile', '🔖 Saved posts']);
+    ).toEqual(['📰 Feed', '👥 Groups', '🙂 My profile', '🔖 Saved posts']);
     expect(within(menu).getByRole('link', { name: /Feed/ }).getAttribute('aria-current')).toBe(
       'page',
     );

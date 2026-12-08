@@ -153,13 +153,14 @@ describe('community section tabs', () => {
     ['/community', 'Feed'],
     ['/community/posts/p1', 'Feed'],
     ['/community/groups/g1', 'Groups'],
-    ['/videos/upload', 'Videos'],
-    ['/live', 'Live'],
+    // Videos and live have no menu of their own any more: they are part of the feed.
+    ['/videos/upload', 'Feed'],
+    ['/live/host', 'Feed'],
   ])('on %s the %s tab is current', (route, current) => {
     renderAs(<CommunityTabs />, { route });
     const nav = screen.getByRole('navigation', { name: 'Community sections' });
     const links = within(nav).getAllByRole('link');
-    expect(links.map((a) => a.textContent)).toEqual(['Feed', 'Videos', 'Live', 'Groups']);
+    expect(links.map((a) => a.textContent)).toEqual(['Feed', 'Groups']);
     expect(
       links.filter((a) => a.getAttribute('aria-current') === 'page').map((a) => a.textContent),
     ).toEqual([current]);
@@ -173,6 +174,6 @@ describe('community section tabs', () => {
       within(nav)
         .getAllByRole('link')
         .map((a) => a.textContent),
-    ).toEqual(['ฟีด', 'วิดีโอ', 'ไลฟ์', 'กลุ่ม']);
+    ).toEqual(['ฟีด', 'กลุ่ม']);
   });
 });

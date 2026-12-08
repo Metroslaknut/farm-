@@ -15,7 +15,7 @@ export default defineMessages({
     'common.upload': 'อัปโหลด',
     'common.myVideos': 'วิดีโอของฉัน',
     'common.watch': 'ดู',
-    'common.backToVideos': '← วิดีโอ',
+    'common.backToCommunity': '← ชุมชน',
     'common.reported': 'ขอบคุณ — ทีมผู้ดูแลจะตรวจสอบให้โดยเร็ว',
 
     'visibility.public': 'สาธารณะ',
@@ -129,7 +129,7 @@ export default defineMessages({
     'common.upload': 'Upload',
     'common.myVideos': 'My videos',
     'common.watch': 'Watch',
-    'common.backToVideos': '← Videos',
+    'common.backToCommunity': '← Community',
     'common.reported': 'Thanks — the moderators will take a look.',
 
     'visibility.public': 'Public',

@@ -34,8 +34,6 @@ export default defineMessages({
     'areas.market': 'ตลาดสัตว์',
     'areas.farms': 'ฟาร์มของฉัน',
     'areas.community': 'ชุมชน',
-    'areas.videos': 'วิดีโอ',
-    'areas.live': 'ไลฟ์',
 
     'features.label': 'จุดเด่นของ FARM+',
     'features.price.title': 'ราคาจากผู้ขายโดยตรง',
@@ -122,8 +120,6 @@ export default defineMessages({
     'areas.market': 'Livestock market',
     'areas.farms': 'My farms',
     'areas.community': 'Community',
-    'areas.videos': 'Videos',
-    'areas.live': 'Live',
 
     'features.label': 'Why FARM+',
     'features.price.title': 'Prices straight from the seller',

@@ -1,19 +1,21 @@
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { PublicLayout } from '../../app/layouts/PublicLayout';
 import NotFoundPage from '../NotFoundPage';
 import RequireSignIn from '../farms/RequireSignIn';
 import MyVideosPage from './MyVideosPage';
 import UploadPage from './UploadPage';
-import VideoFeedPage from './VideoFeedPage';
 import VideoWatchPage from './VideoWatchPage';
 
-/** Everything under /videos: vertical feed, upload, my videos, single-video page. */
+/**
+ * Everything under /videos: upload, my videos, single-video page. Videos are shown in the community feed, so the old
+ * list page (/videos) sends people there; links to a video keep working.
+ */
 export default function VideosApp() {
   return (
     <Routes>
       <Route element={<PublicLayout communityTabs />}>
         <Route element={<RequireSignIn />}>
-          <Route index element={<VideoFeedPage />} />
+          <Route index element={<Navigate to="/community" replace />} />
           <Route path="upload" element={<UploadPage />} />
           <Route path="mine" element={<MyVideosPage />} />
           <Route path="watch/:id" element={<VideoWatchPage />} />

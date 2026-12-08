@@ -24,8 +24,6 @@ const nav = (t: Translate<'layout'>): NavItem[] => [
   { to: '/market', label: t('nav.market') },
   { to: '/farms', label: t('nav.farms') },
   { to: '/community', label: t('nav.community') },
-  { to: '/videos', label: t('nav.videos') },
-  { to: '/live', label: t('nav.live') },
 ];
 
 /** Community, videos and live share the phone's "Community" tab. */

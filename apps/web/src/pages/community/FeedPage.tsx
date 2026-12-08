@@ -90,8 +90,6 @@ export default function FeedPage() {
   const side = [
     { to: '/community', label: t('side.feed'), icon: '📰' },
     { to: '/community/groups', label: t('side.groups'), icon: '👥' },
-    { to: '/videos', label: t('side.videos'), icon: '🎬' },
-    { to: '/live', label: t('side.live'), icon: '🔴' },
     ...(user
       ? [
           { to: `/community/users/${user.id}`, label: t('side.profile'), icon: '🙂' },
