@@ -277,7 +277,7 @@
 
 @media (min-width: 768px) {
   .community-feed {
-    grid-template-columns: minmax(11rem, 16rem) minmax(0, 42.5rem);
+    grid-template-columns: minmax(11rem, 1fr) minmax(0, 42.5rem);
     gap: var(--ds-space-4);
   }
   .community-feed__left {
@@ -286,9 +286,8 @@
 }
 @media (min-width: 1200px) {
   .community-feed {
-    /* The side columns grow with the page; the feed keeps its reading width in the middle. */
-    grid-template-columns: minmax(13rem, 20rem) minmax(0, 42.5rem) minmax(15rem, 22rem);
-    justify-content: space-between;
+    /* The feed takes its reading width (about 680px) first; the side columns share what is left of the page. */
+    grid-template-columns: minmax(13rem, 1fr) minmax(0, 42.5rem) minmax(15rem, 1fr);
   }
   .community-feed__right {
     display: flex;
