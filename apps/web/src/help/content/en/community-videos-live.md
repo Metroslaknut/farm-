@@ -7,7 +7,7 @@ category: getting-started
 relatedRoutes: [/community, /videos/upload, /live/host]
 keywords: [community, post, share, video, upload video, live, live stream, OBS, stream, who can see, who can watch]
 order: 9
-updatedAt: 2026-11-29
+updatedAt: 2026-12-08
 goTo: /community
 ---
 
@@ -19,18 +19,19 @@ goTo: /community
 3. Choose "Who can see this", then press "Post".
    ![Who can see this and the Post button](img:2)
 
-## Upload a video
+## Post a video
 
-1. Open "Videos" and go to "Upload a video".
-2. Choose the "Video file", enter a "Title" and choose "Who can watch".
-   ![The video upload form](img:3)
-3. Press "Upload" and follow the status under "My videos". The video shows once processing is done.
+There is no separate Videos menu any more: videos are in the community feed.
+
+1. In "Community", press "Video" under "What is happening on your farm?" and choose one video file.
+2. Wait until the upload and processing finish, add some text, choose "Who can see this", then press "Post".
+3. The video shows in the feed once processing is done.
 
 ## Go live
 
 Only approved farm owners and sellers can go live.
 
-1. Open "Live" and go to the page for starting a stream.
+1. In "Community", press "Go live" under "What is happening on your farm?" (there is no separate Live menu any more).
 2. Enter a "Title", choose the audience and select this device's camera or a streaming app such as OBS.
    ![The create live stream form](img:4)
 3. For the device camera, start broadcasting and allow camera/microphone access. For OBS, open stream settings, copy the address and key into the app, then start broadcasting.

@@ -184,7 +184,7 @@ export default function LiveViewerPage() {
       {/* Phones, while watching: laid over the top of the full-screen video. */}
       <div className="live-viewer__head">
         <p>
-          <Link to="/live">{t('common.backToLive')}</Link>
+          <Link to="/community">{t('common.backToCommunity')}</Link>
         </p>
         <div className="ds-row" style={{ justifyContent: 'space-between' }}>
           <h1>{live.title}</h1>

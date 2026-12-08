@@ -4,18 +4,17 @@ import { useT } from '../../i18n';
 import { useInbox } from '../../lib/inbox';
 import { Icon } from './Icon';
 
-type Tab = 'feed' | 'videos' | 'live' | 'groups';
+type Tab = 'feed' | 'groups';
 
 function currentTab(pathname: string): Tab | undefined {
   if (/^\/community\/groups(\/|$)/.test(pathname)) return 'groups';
-  if (/^\/community(\/|$)/.test(pathname)) return 'feed';
-  if (/^\/videos(\/|$)/.test(pathname)) return 'videos';
-  if (/^\/live(\/|$)/.test(pathname)) return 'live';
+  // Videos and live are part of the community feed (no menu of their own).
+  if (/^\/(community|videos|live)(\/|$)/.test(pathname)) return 'feed';
   return undefined;
 }
 
 /**
- * Phones: the community's own bar (title · search · messages) and its sections (feed, videos, live, groups) as tabs,
+ * Phones: the community's own bar (title · search · messages) and its sections (feed, groups) as tabs,
  * in place of the site header, which is hidden in this area on phones (the bottom bar stays). Hidden from 768px up
  * (site.css), where the main navigation lists them.
  */
@@ -30,8 +29,6 @@ export function CommunityTabs() {
   const watchingLive = /^\/live\/(?!host(\/|$))[^/]+\/?$/.test(pathname);
   const tabs: { key: Tab; to: string; label: string }[] = [
     { key: 'feed', to: '/community', label: t('communityTabs.feed') },
-    { key: 'videos', to: '/videos', label: t('nav.videos') },
-    { key: 'live', to: '/live', label: t('nav.live') },
     { key: 'groups', to: '/community/groups', label: t('communityTabs.groups') },
   ];
 

@@ -166,7 +166,7 @@ export default function LiveHostPage() {
   return (
     <>
       <p>
-        <Link to="/live">{t('common.backToLive')}</Link>
+        <Link to="/community">{t('common.backToCommunity')}</Link>
       </p>
       <h1>{t('common.goLive')}</h1>
       {errors['_form'] && <Alert tone="danger">{errors['_form']}</Alert>}
