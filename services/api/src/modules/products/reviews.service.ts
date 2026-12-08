@@ -10,7 +10,7 @@ import { isOnSellingTeam } from '../marketplace/common';
 
 const err = (status: number, code: string, message: string) => new HttpError(status, code, message);
 
-async function dtos(actor: Actor, rows: ProductReviewDoc[]): Promise<ProductReviewDTO[]> {
+async function dtos(actor: Actor | null, rows: ProductReviewDoc[]): Promise<ProductReviewDTO[]> {
   const people = await authorsById(rows.map((r) => r.buyerId));
   return rows.map((r) => ({
     id: String(r._id),
@@ -22,7 +22,7 @@ async function dtos(actor: Actor, rows: ProductReviewDoc[]): Promise<ProductRevi
     verifiedPurchase: true as const,
     status: r.status,
     createdAt: r.createdAt.toISOString(),
-    mine: String(r.buyerId) === actor.userId,
+    mine: !!actor && String(r.buyerId) === actor.userId,
   }));
 }
 
@@ -106,7 +106,7 @@ export async function deleteMyReview(actor: Actor, productId: Types.ObjectId): P
 }
 
 export async function listReviews(
-  actor: Actor,
+  actor: Actor | null,
   productId: Types.ObjectId,
   q: { limit: number; cursor?: string | undefined },
 ): Promise<
@@ -123,7 +123,10 @@ export async function listReviews(
   return {
     items: await dtos(actor, page.items),
     ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}),
-    eligibility: await eligibility(actor, productId),
+    // A signed-out visitor reads the reviews; writing one needs an account (and a delivered order).
+    eligibility: actor
+      ? await eligibility(actor, productId)
+      : { eligible: false, reason: 'Sign in to review this product', reviewed: false },
   };
 }
 

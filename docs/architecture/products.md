@@ -90,6 +90,11 @@ average is kept in step. A buyer can delete their own review (and write another)
 let its author replace it with a fresh, visible one. Community comments differ on purpose: they are soft-deleted
 (the record stays for moderation) and not limited to one, so their author may delete a hidden one.
 
+## Public browsing
+
+The catalogue (categories, products, a product, its reviews) is readable signed out, with the same rules as for
+members: see "Public browsing" in [marketplace.md](marketplace.md).
+
 ## Search
 
 `GET /shop/products` — ACTIVE products in open categories only; text (title/brand/SKU, regex-escaped), category (incl. one level of children), price range, in stock, on sale, farm; sort by newest, price, rating, most sold; page/pageSize ≤ 48.

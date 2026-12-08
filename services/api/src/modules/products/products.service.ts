@@ -67,19 +67,22 @@ export const priceNow = (p: Pick<ProductDoc, 'priceMinor' | 'promotion'>, now = 
     now,
   );
 
+/** `actor` null: a signed-out visitor (public browsing), who is never on a seller side. */
 export async function toProductDTOs(
-  actor: Actor,
+  actor: Actor | null,
   products: ProductDoc[],
   opts: { sellerView?: boolean } = {},
 ): Promise<ProductDTO[]> {
   const [people, cats, members] = await Promise.all([
     authorsById(products.map((p) => p.sellerId)),
     ProductCategory.find({ key: { $in: [...new Set(products.map((p) => p.categoryKey))] } }),
-    FarmMember.find({
-      userId: actor.userId,
-      role: { $in: SELLER_ROLES },
-      farmId: { $in: products.map((p) => p.farmId) },
-    }).select('farmId role permissions'),
+    actor
+      ? FarmMember.find({
+          userId: actor.userId,
+          role: { $in: SELLER_ROLES },
+          farmId: { $in: products.map((p) => p.farmId) },
+        }).select('farmId role permissions')
+      : [],
   ]);
   const names = new Map(cats.map((c) => [c.key, c.name]));
   const namesTh = new Map(cats.map((c) => [c.key, c.nameTh]));
@@ -132,7 +135,7 @@ export async function toProductDTOs(
         count: p.ratingCount,
       },
       soldCount: p.soldCount,
-      ...(mine || isModerator(actor)
+      ...(mine || (actor && isModerator(actor))
         ? {
             review: {
               submittedAt: p.review.submittedAt?.toISOString() ?? null,
