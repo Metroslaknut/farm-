@@ -128,4 +128,6 @@ const rateLimitTable = (env: ApiEnv) => ({
   /** Finance (Part 13): starting payments and withdrawals, and staff money actions. */
   payment: limiter(env, { windowMs: 60 * MINUTE, limit: 30 }),
   money: limiter(env, { windowMs: 60 * MINUTE, limit: 60 }),
+  /** Signed-out catalogue browsing (listings, products, animal types): per address, against scraping. */
+  publicBrowse: limiter(env, { windowMs: 15 * MINUTE, limit: 300 }),
 });

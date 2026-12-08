@@ -25,7 +25,7 @@ const SLIDES = [
   { key: 'farms', tone: 'ink', to: '/farms' },
 ] as const;
 
-/** Platform areas shown as category cards when the shop categories cannot be read (signed out). */
+/** Platform areas shown as category cards when the shop categories cannot be read. */
 const areas = (t: T): { to: string; label: string; icon: IconName }[] => [
   { to: '/shop', label: t('areas.shop'), icon: 'store' },
   { to: '/market', label: t('areas.market'), icon: 'cow' },
@@ -59,7 +59,7 @@ function DesktopHome() {
   const phone = typeof window.matchMedia === 'function' && !isWide;
   const categories = (
     <Band>
-      <Categories signedIn={signedIn} />
+      <Categories />
     </Band>
   );
   return (
@@ -112,21 +112,20 @@ function DesktopHome() {
         </ul>
       </Band>
 
+      {/* The shop and the marketplace are public: deals, listings and best sellers show signed out too. */}
+      <Band tone="soft">
+        <DealsSection />
+      </Band>
+      <Band>
+        <ListingsSection />
+      </Band>
+      <Band tone="soft">
+        <BestSellersSection />
+      </Band>
       {signedIn ? (
-        <>
-          <Band tone="soft">
-            <DealsSection />
-          </Band>
-          <Band>
-            <ListingsSection />
-          </Band>
-          <Band tone="soft">
-            <BestSellersSection />
-          </Band>
-          <Band>
-            <CommunitySection />
-          </Band>
-        </>
+        <Band>
+          <CommunitySection />
+        </Band>
       ) : (
         <Band tone="green">
           <section className="home-cta" aria-labelledby="home-signin-title">
@@ -253,23 +252,24 @@ function HeroSlider() {
 // ---------------------------------------------------------------------------
 // Category cards
 // ---------------------------------------------------------------------------
-function Categories({ signedIn }: { signedIn: boolean }) {
+function Categories() {
   const t = useT('home');
   const [locale] = useLocale();
-  const cats = useAsync(() => (signedIn ? shopCategories() : Promise.resolve(null)), [signedIn]);
-  const tiles =
-    cats.data?.categories
-      .filter((c) => c.salesEnabled)
-      .map((c) => ({
-        to: `/shop?category=${encodeURIComponent(c.key)}`,
-        label: localName(c, locale),
-        icon: categoryIcon(c.key),
-      })) ?? areas(t);
+  // Public (signed out too); the platform's areas are shown only when the categories cannot be read.
+  const cats = useAsync(() => shopCategories(), []);
+  const shopTiles = cats.data?.categories
+    .filter((c) => c.salesEnabled)
+    .map((c) => ({
+      to: `/shop?category=${encodeURIComponent(c.key)}`,
+      label: localName(c, locale),
+      icon: categoryIcon(c.key),
+    }));
+  const tiles = shopTiles?.length ? shopTiles : areas(t);
   return (
     <section className="home-section" aria-labelledby="home-cats-title">
       <SectionHead
         id="home-cats-title"
-        title={cats.data ? t('cats.shopTitle') : t('cats.browseTitle')}
+        title={shopTiles?.length ? t('cats.shopTitle') : t('cats.browseTitle')}
       />
       <ul className="home-cats">
         {tiles.map((tile) => (
@@ -286,7 +286,7 @@ function Categories({ signedIn }: { signedIn: boolean }) {
 }
 
 // ---------------------------------------------------------------------------
-// Signed-in sections (every browse API needs an account)
+// Catalogue sections (public) and the members' community section
 // ---------------------------------------------------------------------------
 function DealsSection() {
   const t = useT('home');

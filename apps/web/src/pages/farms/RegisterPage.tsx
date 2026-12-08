@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { publicApi } from '../../api';
 import { useAuth } from '../../auth/AuthContext';
+import { safeNext } from '../../auth/social';
 import { Icon, type IconName } from '../../components/layout/Icon';
 import { Alert, Button, PasswordField, TextField } from '../../components/ui';
 import { SocialButtons } from './auth/SocialButtons';
@@ -28,6 +29,8 @@ export default function RegisterPage() {
   const { status, login } = useAuth();
   const t = useT('auth');
   const navigate = useNavigate();
+  // Came from a public page's "sign in to continue" pop-up: go back there afterwards (same-site paths only).
+  const back = safeNext((useLocation().state as { from?: string } | null)?.from) ?? '/farms';
   const [method, setMethod] = useState<Method>('email');
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
@@ -45,8 +48,8 @@ export default function RegisterPage() {
   const [notice, setNotice] = useState<string>();
   const [exists, setExists] = useState(false);
 
-  // Signed in (also right after a successful registration): straight to the farms.
-  if (status === 'authenticated') return <Navigate to="/farms" replace />;
+  // Signed in (also right after a successful registration): back to where they came from, else the farms.
+  if (status === 'authenticated') return <Navigate to={back} replace />;
 
   const validate = (): { email?: string; phone?: string } | null => {
     const next: Errors = {};
@@ -73,8 +76,8 @@ export default function RegisterPage() {
     try {
       const result = await login(id, password);
       if (result === 'mfa_required')
-        navigate('/farms/sign-in', { replace: true, state: { mfa: true, from: '/farms' } });
-      else navigate('/farms', { replace: true });
+        navigate('/farms/sign-in', { replace: true, state: { mfa: true, from: back } });
+      else navigate(back, { replace: true });
       return true;
     } catch (e) {
       if (errorCode(e) === 'ACCOUNT_NOT_VERIFIED') return false;
@@ -318,7 +321,7 @@ export default function RegisterPage() {
             </Button>
           </div>
         </form>
-        <SocialButtons next="/farms" />
+        <SocialButtons next={back} />
         <p className="auth-footnote">
           {t('register.haveAccount')} <Link to="/farms/sign-in">{t('register.signIn')}</Link>
         </p>

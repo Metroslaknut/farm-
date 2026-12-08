@@ -25,13 +25,12 @@ export default function MarketApp() {
     <Routes>
       {/* Browse uses the full screen width like the shop; the other market pages keep the reading width. */}
       <Route element={<PublicLayout wide />}>
-        <Route element={<RequireSignIn />}>
-          <Route index element={<BrowsePage />} />
-        </Route>
+        {/* Public: anyone may browse (actions open a "sign in to continue" pop-up). */}
+        <Route index element={<BrowsePage />} />
       </Route>
       <Route element={<PublicLayout />}>
+        <Route path="listing/:id" element={<ListingDetailPage />} />
         <Route element={<RequireSignIn />}>
-          <Route path="listing/:id" element={<ListingDetailPage />} />
           <Route path="favorites" element={<FavoritesPage />} />
           <Route path="offers" element={<MyOffersPage />} />
           <Route path="offers/:id" element={<NegotiationPage />} />

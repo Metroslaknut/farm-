@@ -55,6 +55,22 @@ export const PUBLIC_ANONYMOUS: Record<string, string> = {
     'public read-only live discovery; public active streams only, optional viewer state, rate limited',
   'GET /api/v1/videos/public/:id/playback':
     'short-lived playback URL for a published public video only, rate limited; no asset identifiers exposed',
+  // Public catalogue browsing (fix prompt 2026-12-02, task 1): published listings and products of every seller, the
+  // open shop categories and the active animal-type catalogue. Read-only; DTOs carry no phone, e-mail, address or
+  // coordinates (seller = public author, location = province/district); personal fields are false for visitors.
+  // Signed-out callers have their own per-address limit and get a short public cache.
+  'GET /api/v1/marketplace/listings':
+    'public catalogue browsing: published (ACTIVE) listings of every seller',
+  'GET /api/v1/marketplace/listings/:id':
+    'public catalogue browsing: a published listing (draft, pending, paused or rejected ones answer 404)',
+  'GET /api/v1/shop/categories': 'public catalogue browsing: shop categories',
+  'GET /api/v1/shop/products': 'public catalogue browsing: ACTIVE products in open categories',
+  'GET /api/v1/shop/products/:id':
+    'public catalogue browsing: an ACTIVE product in an open category',
+  'GET /api/v1/shop/products/:id/reviews':
+    'public catalogue browsing: published reviews of a product',
+  'GET /api/v1/animal-types':
+    'public catalogue browsing: the active animal types and breeds (marketplace filters)',
 };
 
 /** Signature-authenticated machine endpoints: anonymous callers must be refused (401), never served. */

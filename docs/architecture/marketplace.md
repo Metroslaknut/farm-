@@ -14,7 +14,7 @@ digit-based parsing (no `19.99 * 100` float trap). Only `THB` is supported; the 
 | Action                                                                                        | Required                                                                                                                                                                                                                                                                                                                                 |
 | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Create / edit / submit / pause / cancel / sell a listing, counter or accept offers for a farm | farm role **owner or manager** (`listings.manage`) **and** the **`seller` role** (setting `marketplace.requireSellerRole`, default on). Platform staff never sell on a farm's behalf. Rejecting an offer or cancelling a reservation needs only the farm side, so an account that lost the `seller` role can still wind its offers down. |
-| Browse, search, favourite, make offers                                                        | any signed-in user (not the farm's own owners/managers)                                                                                                                                                                                                                                                                                  |
+| Browse and search (see Public browsing); favourite, make offers                               | anyone may browse; favourites and offers: any signed-in user (not the farm's own owners/managers)                                                                                                                                                                                                                                        |
 | Review / reject / suspend / restore listings, read negotiations                               | platform permission `listings.moderate` (MFA-protected like every staff permission); a moderator cannot moderate a farm they belong to                                                                                                                                                                                                   |
 | See a negotiation                                                                             | its buyer, the farm's owners/managers, and — read-only — moderators. Anyone else: `404`                                                                                                                                                                                                                                                  |
 
@@ -61,6 +61,23 @@ acceptances for the same animal exactly one wins; the rest get `409 LISTING_UNAV
 (a `RESERVED` listing whose negotiation is not `accepted`). MongoDB transactions are not assumed. Other open negotiations on the listing are cancelled.
 The deal then exposes `order: {status: 'awaiting_payment', amountMinor, reservedUntil}` and a listing event `order.initiated` — this is the hand-off to the order step (Part 12), whose payment is handled by the finance module (Part 13). Reservation lasts `marketplace.reservationHours` (48 h);
 either party can cancel it (listing back to `ACTIVE`); the seller completes the sale (`SOLD`, animal `sold`, negotiation `completed`).
+
+## Public browsing
+
+Signed-out visitors can browse: `GET /marketplace/listings`, `GET /marketplace/listings/:id`, `GET /shop/categories`,
+`GET /shop/products`, `GET /shop/products/:id`, `GET /shop/products/:id/reviews` and `GET /animal-types` (active
+entries) use `authenticateOptional`. A request without a token is a visitor; a request with a bad or expired token is
+still `401`, so clients refresh instead of silently browsing as a visitor.
+
+- Visitors get the same public rules as members: published listings (`ACTIVE`, and `RESERVED`/`SOLD` by id) and
+  `ACTIVE` products in open categories, of every seller. Drafts, pending, paused, rejected or suspended items, and
+  active listings of archived farms, are `404`.
+- No personal data: the seller is a public author (name, avatar), the place is province/district. Personal fields are
+  off (`viewer.favorited` / `isSellerSide` false, no `negotiationId`, review `eligible: false`).
+- Visitors have their own per-address limit (`publicBrowse`, 300 per 15 min) and get `Cache-Control: public,
+max-age=60` with `Vary: Authorization`; a member's answer is `private, no-store`.
+- Everything else (favourites, offers, sell eligibility, cart, checkout, orders, writing reviews, moderation) still
+  needs an account.
 
 ## Search
 

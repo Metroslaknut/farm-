@@ -32,7 +32,7 @@ const nav = (t: Translate<'layout'>): NavItem[] => [
 export const inCommunity = (pathname: string): boolean =>
   /^\/(community|videos|live)(\/|$)/.test(pathname);
 
-/** Shown in the category menu when the shop categories cannot be read (signed out): the platform's own areas. */
+/** Shown in the category menu when the shop categories cannot be read: the platform’s own areas. */
 const areas = (t: Translate<'layout'>): { to: string; label: string; icon: IconName }[] => [
   { to: '/shop', label: t('areas.shop'), icon: 'store' },
   { to: '/market', label: t('areas.market'), icon: 'cow' },
@@ -83,7 +83,8 @@ export function SiteHeader({ community = false }: { community?: boolean } = {}) 
         : Promise.resolve(null),
     [signedIn, pathname],
   );
-  const cats = useAsync(() => (signedIn ? shopCategories() : Promise.resolve(null)), [signedIn]);
+  // The shop categories are public (signed out too).
+  const cats = useAsync(() => shopCategories(), []);
   const itemCount = cart.data?.cart.itemCount ?? 0;
   const categoryLinks =
     cats.data?.categories

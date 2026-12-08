@@ -18,7 +18,8 @@ import { z } from 'zod';
 import type { AppContext } from '../../context';
 import { parse, requireActor } from '../../lib/http';
 import { parseObjectId } from '../../lib/object-id';
-import { authenticate } from '../../middleware/authenticate';
+import { authenticate, authenticateOptional } from '../../middleware/authenticate';
+import { forGuests, publicCache } from '../../middleware/public-read';
 import { requirePermission } from '../../middleware/authorize';
 import { rateLimits } from '../../middleware/rate-limit';
 import { farmContext } from '../farms/farms.controller';
@@ -70,15 +71,21 @@ const policy = (ctx: AppContext) => ({
 export function marketplaceRouter(ctx: AppContext): Router {
   const router = Router();
   const limits = rateLimits(ctx.env, 'marketplaceRouter');
-  router.use(authenticate(ctx));
 
-  // ---- browse
-  router.get('/listings', async (req, res) => {
-    res.json(await searchListings(requireActor(req), parse(listingSearchSchema, req.query)));
+  // ---- browse: public (signed-out visitors see published listings of every seller; no personal fields)
+  const browse = [authenticateOptional(ctx), forGuests(limits.publicBrowse)];
+  router.get('/listings', ...browse, async (req, res) => {
+    const page = await searchListings(req.actor ?? null, parse(listingSearchSchema, req.query));
+    publicCache(res, !!req.actor);
+    res.json(page);
   });
-  router.get('/listings/:id', async (req, res) => {
-    res.json({ listing: await getListing(requireActor(req), id(req)) });
+  router.get('/listings/:id', ...browse, async (req, res) => {
+    const listing = await getListing(req.actor ?? null, id(req));
+    publicCache(res, !!req.actor);
+    res.json({ listing });
   });
+
+  router.use(authenticate(ctx));
   // The caller's own ability to sell (listing and product forms check it before anything is filled in).
   router.get('/sell-eligibility', async (req, res) => {
     res.json(await sellEligibility(requireActor(req)));
