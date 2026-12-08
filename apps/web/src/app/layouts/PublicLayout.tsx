@@ -45,7 +45,13 @@ export function PublicLayout({
         {/* `wide`: the page lays out its own full-width bands (home); other pages keep the reading width. */}
         <main id="main" tabIndex={-1} className={wide ? 'site-main-wide' : 'ds-main'}>
           <RouteErrorBoundary>
-            {wide ? (
+            {wide && communityTabs ? (
+              // Community: as wide as the home page (the same site container), with its own page padding.
+              <div className="site-container ds-main">
+                <CommunityTabs />
+                <Outlet />
+              </div>
+            ) : wide ? (
               <Outlet />
             ) : (
               <Container>

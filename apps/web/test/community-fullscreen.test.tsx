@@ -9,6 +9,7 @@ vi.mock('../src/api', () => ({ api: { request } }));
 
 import { CommunityTabs } from '../src/components/layout/CommunityTabs';
 import { CommunityComposer } from '../src/pages/community/CommunityComposer';
+import CommunityApp from '../src/pages/community/CommunityApp';
 import FeedPage from '../src/pages/community/FeedPage';
 import { PostCard } from '../src/pages/community/PostCard';
 import { ReportDialog } from '../src/pages/community/ReportDialog';
@@ -193,7 +194,7 @@ describe('feed page', () => {
       within(menu)
         .getAllByRole('link')
         .map((a) => a.textContent?.trim()),
-    ).toEqual(['📰 Feed', '👥 Groups', '🎬 Videos', '🔴 Live', '🙂 My profile']);
+    ).toEqual(['📰 Feed', '👥 Groups', '🎬 Videos', '🔴 Live', '🙂 My profile', '🔖 Saved posts']);
     expect(within(menu).getByRole('link', { name: /Feed/ }).getAttribute('aria-current')).toBe(
       'page',
     );
@@ -211,6 +212,45 @@ describe('feed page', () => {
     await screen.findByRole('button', { name: 'Write the first post' });
     for (const step of tourById('community')!.steps)
       expect(document.querySelector(`[data-tour="${step.anchor}"]`), step.anchor).not.toBeNull();
+  });
+
+  it('no visible "Community" heading (screen readers and the tab title keep it); search sits in the side column', async () => {
+    renderAs(<FeedPage />, { route: '/community' });
+    const h1 = screen.getByRole('heading', { level: 1, name: 'Community' });
+    expect(h1.classList.contains('ds-sr-only')).toBe(true);
+    expect(document.title).toBe('Community · FARM+');
+    const side = document.querySelector('.community-feed__left') as HTMLElement;
+    expect(within(side).getByRole('search')).toBeTruthy();
+    expect(within(side).getByRole('link', { name: /Groups/ })).toBeTruthy();
+    // The groups button no longer sits next to a visible heading in the feed column.
+    const main = document.querySelector('.community-feed__main') as HTMLElement;
+    expect(within(main).queryByRole('link', { name: /Groups/ })).toBeNull();
+  });
+
+  it('the community page uses the same container as the home page (site container, not the reading width)', async () => {
+    renderAs(
+      <Routes>
+        <Route path="/community/*" element={<CommunityApp />} />
+      </Routes>,
+      { route: '/community' },
+    );
+    const container = document.querySelector('main#main > .site-container') as HTMLElement;
+    expect(container).toBeTruthy();
+    expect(container.querySelector('.community-feed')).toBeTruthy();
+    expect(document.querySelector('main#main .ds-container')).toBeNull();
+  });
+
+  it('"Saved posts" opens the feed on the saved scope, from the address', async () => {
+    renderAs(<FeedPage />, { route: '/community?scope=saved' });
+    await screen.findByRole('navigation', { name: 'Community menu' });
+    expect(request).toHaveBeenCalledWith(
+      'GET',
+      '/posts',
+      expect.objectContaining({ query: expect.objectContaining({ scope: 'saved' }) }),
+    );
+    expect(screen.getByRole('link', { name: /Saved posts/ }).getAttribute('aria-current')).toBe(
+      'page',
+    );
   });
 
   it('in Thai, the new parts are Thai', async () => {
