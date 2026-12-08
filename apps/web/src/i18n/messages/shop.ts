@@ -38,6 +38,8 @@ export default defineMessages({
     'sort.rating': 'คะแนนสูงสุด',
     'sort.popular': 'ขายดีที่สุด',
     'browse.title': 'ร้านค้า',
+    'browse.metaDescription':
+      'อาหารสัตว์ อุปกรณ์ฟาร์ม และสินค้าเกษตรจากผู้ขายที่ผ่านการตรวจ ดูราคาและค่าส่งก่อนสั่งซื้อ',
     'browse.cart': 'ตะกร้า',
     'browse.cartCount': 'ตะกร้า ({count})',
     'browse.sell': 'ขายสินค้า',
@@ -100,6 +102,7 @@ export default defineMessages({
     'product.deleteReview': 'ลบรีวิวของฉัน',
     'review.alreadyReviewed': 'คุณรีวิวสินค้านี้แล้ว',
     'review.onlyBuyers': 'เฉพาะผู้ซื้อที่ได้รับสินค้านี้แล้วเท่านั้นที่รีวิวได้',
+    'review.signIn': 'เข้าสู่ระบบเพื่อรีวิวสินค้าที่คุณได้รับแล้ว',
     'review.check': 'กรุณาตรวจสอบรีวิวของคุณ',
     'review.write': 'เขียนรีวิว',
     'review.stars': 'จำนวนดาว (1–5)',
@@ -306,6 +309,8 @@ export default defineMessages({
     'sort.rating': 'Best rated',
     'sort.popular': 'Most sold',
     'browse.title': 'Shop',
+    'browse.metaDescription':
+      'Animal feed, farm equipment and farm supplies from checked sellers, with prices and delivery costs before you order.',
     'browse.cart': 'Cart',
     'browse.cartCount': 'Cart ({count})',
     'browse.sell': 'Sell products',
@@ -367,6 +372,7 @@ export default defineMessages({
     'product.deleteReview': 'Delete my review',
     'review.alreadyReviewed': 'You already reviewed this product',
     'review.onlyBuyers': 'Only buyers who received this product can review it.',
+    'review.signIn': 'Sign in to review a product you have received.',
     'review.check': 'Check your review',
     'review.write': 'Write a review',
     'review.stars': 'Stars (1–5)',
