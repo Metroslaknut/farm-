@@ -16,13 +16,13 @@ test.describe('phone (375 × 812)', () => {
   test('home is the web home page; the Community tab opens the community', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    // Search (header) and the categories, including the livestock market, are on the first screen.
+    // Search (header) and the categories are on the first screen. The shop is public, so a visitor gets the real shop
+    // categories (the platform areas are only a fallback when there are none).
     await expect(page.getByRole('searchbox')).toBeInViewport();
-    await expect(page.getByRole('heading', { name: 'Browse by category' })).toBeInViewport();
+    const cats = /^(Product categories|Browse by category)$/;
+    await expect(page.getByRole('heading', { name: cats })).toBeInViewport();
     await expect(
-      page
-        .getByRole('region', { name: 'Browse by category' })
-        .getByRole('link', { name: /Livestock market/ }),
+      page.getByRole('region', { name: cats }).getByRole('link').first(),
     ).toBeInViewport();
     await expect(page.locator('.community-composer')).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'FARM+ community' })).toBeVisible();
