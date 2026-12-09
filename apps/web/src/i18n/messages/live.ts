@@ -4,20 +4,12 @@ import { defineMessages } from '@farmplus/i18n';
 export default defineMessages({
   th: {
     'common.loading': 'กำลังโหลด…',
-    'common.loadMore': 'โหลดเพิ่ม',
     'common.cancel': 'ยกเลิก',
     'common.backToCommunity': '← ชุมชน',
     'common.goLive': 'เริ่มไลฟ์',
     'common.hostedBy': 'ไลฟ์โดย',
     'common.live': 'ไลฟ์สด',
     'common.reported': 'ขอบคุณ — ทีมผู้ดูแลจะตรวจสอบให้โดยเร็ว',
-
-    'list.title': 'ไลฟ์ตอนนี้',
-    'list.shortVideos': 'วิดีโอสั้น',
-    'list.reconnecting': 'กำลังเชื่อมต่อใหม่',
-    'list.followers': 'ผู้ติดตาม',
-    'list.watch': 'รับชม',
-    'list.empty': 'ขณะนี้ยังไม่มีใครไลฟ์',
 
     'host.intro':
       'สร้างไลฟ์ แล้วเริ่มถ่ายทอดสดจากแอปสตรีม เช่น OBS โดยใช้ที่อยู่เซิร์ฟเวอร์และสตรีมคีย์ที่แสดงในหน้านี้ เฉพาะเจ้าของฟาร์มและผู้ขายที่ได้รับอนุมัติเท่านั้นที่ไลฟ์ได้',
@@ -103,20 +95,12 @@ export default defineMessages({
   },
   en: {
     'common.loading': 'Loading…',
-    'common.loadMore': 'Load more',
     'common.cancel': 'Cancel',
     'common.backToCommunity': '← Community',
     'common.goLive': 'Go live',
     'common.hostedBy': 'Hosted by',
     'common.live': 'LIVE',
     'common.reported': 'Thanks — the moderators will take a look.',
-
-    'list.title': 'Live now',
-    'list.shortVideos': 'Short videos',
-    'list.reconnecting': 'Reconnecting',
-    'list.followers': 'Followers',
-    'list.watch': 'Watch',
-    'list.empty': 'Nobody is live right now.',
 
     'host.intro':
       'Create a stream, then start broadcasting from a streaming app such as OBS using the address and key shown here. Only approved farm owners and sellers can go live.',
