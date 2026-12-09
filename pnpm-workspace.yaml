@@ -29,3 +29,6 @@ overrides:
   ws@>=8.0.0 <8.23.0: ^8.23.0
   ws@>=7.0.0 <7.5.14: ~7.5.14
   terser@>=5.0.0 <5.51.3: ^5.51.3
+  # 2026-12-09: GHSA-qmhq-mh7j-xr7c (mongodb driver SRV validation, critical) fixed in 7.8.0. Mongoose already uses
+  # 7.8; mongodb-memory-server-core (tests only) still asks for ~7.5.0.
+  mongodb@<7.8.0: ^7.8.0
