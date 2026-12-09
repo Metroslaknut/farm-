@@ -171,10 +171,13 @@ describe('connection authentication', () => {
   it('ends a live connection when its access token expires', async () => {
     const u = await createUser(h.app);
     const claims = await h.ctx.signer.verifyAccess(u.accessToken);
-    const short = await new TokenSigner(h.env.JWT_ACCESS_SECRET, 1).signAccess(claims);
+    // JWT `exp` is in whole seconds, so a 1 s token can have almost no life left by the time the socket connects
+    // (it then fails at the handshake on a slow runner). 3 s leaves at least 2 s to connect; it expires within 3 s.
+    const short = await new TokenSigner(h.env.JWT_ACCESS_SECRET, 3).signAccess(claims);
     const socket = await connect(short);
+    expect(socket.connected).toBe(true);
     const expired = collect(socket, REALTIME_EVENTS.authExpired);
-    await waitFor(() => !socket.connected, 4000);
+    await waitFor(() => !socket.connected, 8000);
     expect(expired[0]).toMatchObject({
       reason: expect.stringMatching(/token_expired|session_ended/),
     });
