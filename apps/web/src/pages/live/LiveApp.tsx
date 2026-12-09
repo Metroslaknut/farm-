@@ -12,8 +12,9 @@ export default function LiveApp() {
   return (
     <Routes>
       <Route element={<PublicLayout communityTabs />}>
+        {/* Signed out too: the old list page goes to the (public) community, not to the sign-in page. */}
+        <Route index element={<Navigate to="/community" replace />} />
         <Route element={<RequireSignIn />}>
-          <Route index element={<Navigate to="/community" replace />} />
           <Route path="host" element={<LiveHostPage />} />
           <Route path=":id" element={<LiveViewerPage />} />
         </Route>
