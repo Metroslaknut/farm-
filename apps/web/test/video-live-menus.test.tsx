@@ -56,6 +56,20 @@ describe('no Videos or Live menus', () => {
       app(route);
       expect(screen.getByTestId('where').textContent, route).toBe('/community');
       cleanup();
+      // Signed out as well (found on staging: they used to land on the sign-in page).
+      renderAs(
+        <>
+          <Routes>
+            <Route path="/videos/*" element={<VideosApp />} />
+            <Route path="/live/*" element={<LiveApp />} />
+            <Route path="/community" element={<p>community</p>} />
+          </Routes>
+          <Where />
+        </>,
+        { route, status: 'anonymous' },
+      );
+      expect(screen.getByTestId('where').textContent, `${route} signed out`).toBe('/community');
+      cleanup();
     }
     for (const route of ['/live/abc', '/videos/watch/v1', '/videos/upload', '/live/host']) {
       app(route);

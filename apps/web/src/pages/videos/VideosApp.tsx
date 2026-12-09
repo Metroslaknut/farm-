@@ -14,8 +14,9 @@ export default function VideosApp() {
   return (
     <Routes>
       <Route element={<PublicLayout communityTabs />}>
+        {/* Signed out too: the old list page goes to the (public) community, not to the sign-in page. */}
+        <Route index element={<Navigate to="/community" replace />} />
         <Route element={<RequireSignIn />}>
-          <Route index element={<Navigate to="/community" replace />} />
           <Route path="upload" element={<UploadPage />} />
           <Route path="mine" element={<MyVideosPage />} />
           <Route path="watch/:id" element={<VideoWatchPage />} />
