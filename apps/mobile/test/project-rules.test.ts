@@ -76,9 +76,7 @@ describe('required navigation structure', () => {
       'app/videos/[id].tsx',
       'app/live/index.tsx',
       'app/live/[id].tsx',
-      // Part 11: the marketplace needs an account (offers, favourites, seller identity)
-      'app/(tabs)/market.tsx',
-      'app/marketplace/[id].tsx',
+      // Part 11: favourites and offers need an account (browsing the marketplace is public, see below)
       'app/marketplace/favorites.tsx',
       'app/marketplace/offers/index.tsx',
       'app/marketplace/offers/[id].tsx',
@@ -91,9 +89,17 @@ describe('required navigation structure', () => {
       'app/security.tsx',
     ];
     for (const f of needsAuth) expect(read(join(root, f)), f).toContain('<RequireAuth>');
-    for (const f of ['app/product/[id].tsx']) {
+    // Public catalogue (fix prompt 2026-12-02): the marketplace tab and a listing are readable signed out; their
+    // actions ask a visitor to sign in (useSignInGate).
+    for (const f of ['app/product/[id].tsx', 'app/(tabs)/market.tsx', 'app/marketplace/[id].tsx']) {
       expect(read(join(root, f)), f).not.toContain('RequireAuth');
     }
+    // …and every action there goes through the sign-in gate first.
+    expect(read(join(root, 'app/(tabs)/market.tsx'))).toMatch(
+      /gate\.requireSignIn\(\) && router\.push\('\/marketplace\/favorites'\)/,
+    );
+    const listing = read(join(root, 'app/marketplace/[id].tsx'));
+    expect(listing.match(/if \(!gate\.requireSignIn\(\)\) return;/g)).toHaveLength(2);
   });
 });
 
