@@ -26,6 +26,9 @@ export default defineMessages({
     'requireAuth.title': 'เข้าสู่ระบบเพื่อดำเนินการต่อ',
     'requireAuth.body': 'ต้องมีบัญชี FARM+ จึงจะใช้งานส่วนนี้ได้',
     'requireAuth.signIn': 'เข้าสู่ระบบ',
+    'signInGate.body':
+      'ดูประกาศได้โดยไม่ต้องเข้าสู่ระบบ แต่การส่งข้อเสนอ บันทึก หรือดูข้อเสนอของฉันต้องมีบัญชี เข้าสู่ระบบแล้วจะกลับมาที่หน้านี้',
+    'signInGate.cancel': 'ยกเลิก',
     'notFound.title': 'ไม่พบหน้านี้',
     'notFound.body': 'ไม่มีหน้านี้อยู่ในระบบ',
     'notFound.home': 'กลับหน้าหลัก',
@@ -66,6 +69,9 @@ export default defineMessages({
     'requireAuth.title': 'Sign in to continue',
     'requireAuth.body': 'You need a FARM+ account to use this part of the app.',
     'requireAuth.signIn': 'Sign in',
+    'signInGate.body':
+      'You can look at listings without an account, but making an offer, saving or seeing your offers needs one. After signing in you come back here.',
+    'signInGate.cancel': 'Cancel',
     'notFound.title': 'Not found',
     'notFound.body': 'This page doesn’t exist',
     'notFound.home': 'Go to Home',

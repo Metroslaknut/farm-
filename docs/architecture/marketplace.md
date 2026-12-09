@@ -78,6 +78,8 @@ still `401`, so clients refresh instead of silently browsing as a visitor.
 max-age=60` with `Vary: Authorization`; a member's answer is `private, no-store`.
 - Everything else (favourites, offers, sell eligibility, cart, checkout, orders, writing reviews, moderation) still
   needs an account.
+- Web and the mobile app's Market tab and listing screen browse signed out; their actions (save, make an offer, my
+  offers) ask the visitor to sign in first and come back to the same page/screen.
 
 ## Search
 
