@@ -135,3 +135,6 @@ export const updateSettingsSchema = z
   .strict();
 
 export { objectId as objectIdSchema };
+
+/** `POST /admin/farms/:id/archive|restore` (D1): platform staff must say why; the reason is audited and sent to the owner. */
+export const adminFarmArchiveSchema = z.object({ reason }).strict();

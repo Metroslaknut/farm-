@@ -36,6 +36,7 @@ export const PERMISSION_KEYS = [
   'permissions.manage',
   'farms.read',
   'farms.manage',
+  'farms.archive',
   'listings.moderate',
   'commissions.manage',
   'reports.read',

@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -177,6 +177,31 @@ describe('admin farm detail', () => {
     expect(screen.getByText('Buffalo')).toBeTruthy();
     expect(screen.getByText('farm.archived')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /archive|restore|delete|edit/i })).toBeNull();
+  });
+
+  it('farms.archive: archives with a required reason, then shows the restore button (D1)', async () => {
+    const user = userEvent.setup();
+    let status: 'active' | 'archived' = 'active';
+    request.mockImplementation(async (method: string) => {
+      if (method === 'POST') {
+        status = 'archived';
+        return { status, archivedAt: '2026-12-10T03:00:00.000Z' };
+      }
+      return { ...detail, farm: { ...detail.farm, status } };
+    });
+    renderDetail(['farms.read', 'farms.archive']);
+    await user.click(await screen.findByRole('button', { name: 'Archive farm' }));
+    const dialog = screen.getByRole('dialog');
+    // Without a reason nothing is sent.
+    await user.click(within(dialog).getByRole('button', { name: 'Archive farm' }));
+    expect(request.mock.calls.filter((c) => c[0] === 'POST')).toEqual([]);
+    await user.type(within(dialog).getByLabelText(/Reason/), 'Reported as a fake farm');
+    await user.click(within(dialog).getByRole('button', { name: 'Archive farm' }));
+    expect(request).toHaveBeenCalledWith('POST', '/admin/farms/f1/archive', {
+      body: { reason: 'Reported as a fake farm' },
+    });
+    expect(await screen.findByText('Farm archived; the owner was notified.')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Restore farm' })).toBeTruthy();
   });
 
   it('shows names without links to users for staff who cannot read users', async () => {

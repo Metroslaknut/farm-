@@ -114,6 +114,10 @@ export default defineMessages({
     'n.moderation.message_warning.title': 'คำเตือนเกี่ยวกับข้อความของคุณ',
     'n.moderation.message_warning.body':
       'ผู้ดูแลระบบตรวจสอบรายงานเกี่ยวกับข้อความของคุณแล้ว และขอให้คุณปฏิบัติตามแนวทางของชุมชน หากมีรายงานเพิ่มเติม อาจถูกจำกัดการส่งข้อความ',
+    'n.moderation.farm_archived.title': 'ทีม FARM+ เก็บฟาร์มเข้าคลัง',
+    'n.moderation.farm_archived.body': 'ทีม FARM+ เก็บ {farm} เข้าคลังแล้ว: {reason}',
+    'n.moderation.farm_restored.title': 'ทีม FARM+ คืนฟาร์มจากคลัง',
+    'n.moderation.farm_restored.body': 'ทีม FARM+ คืน {farm} จากคลังแล้ว: {reason}',
     'n.message.new.title': 'ข้อความใหม่จาก {who}',
     'n.message.new.body': 'คุณมีข้อความใหม่',
     'n.message.new.bodyMany': 'มีข้อความใหม่ {count} ข้อความ',
@@ -310,6 +314,10 @@ export default defineMessages({
     'n.moderation.message_warning.title': 'Warning about your messages',
     'n.moderation.message_warning.body':
       'A moderator reviewed a report about your messages and asks you to follow the community guidelines. Further reports may restrict messaging.',
+    'n.moderation.farm_archived.title': 'Farm archived by FARM+',
+    'n.moderation.farm_archived.body': '{farm} was archived by the FARM+ team: {reason}',
+    'n.moderation.farm_restored.title': 'Farm restored by FARM+',
+    'n.moderation.farm_restored.body': '{farm} was restored by the FARM+ team: {reason}',
     'n.message.new.title': 'New message from {who}',
     'n.message.new.body': 'You have a new message.',
     'n.message.new.bodyMany': '{count} new messages.',

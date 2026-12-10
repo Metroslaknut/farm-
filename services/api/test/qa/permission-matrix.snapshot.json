@@ -30,6 +30,7 @@
   "permissions.manage": [],
   "farms.read": ["GET /api/v1/admin/analytics", "GET /api/v1/admin/farms"],
   "farms.manage": ["GET /api/v1/admin/farms"],
+  "farms.archive": [],
   "listings.moderate": [
     "GET /api/v1/admin/analytics",
     "GET /api/v1/marketplace/moderation/listings",

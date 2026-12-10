@@ -323,6 +323,22 @@ const SPECS: Record<NotificationType, Spec> = {
       ),
     ],
   },
+  'moderation.farm_archived': titled(
+    'Farm archived by FARM+',
+    'n.moderation.farm_archived.title',
+    '{farm} was archived by the FARM+ team: {reason}',
+    'n.moderation.farm_archived.body',
+    'farm',
+    'reason',
+  ),
+  'moderation.farm_restored': titled(
+    'Farm restored by FARM+',
+    'n.moderation.farm_restored.title',
+    '{farm} was restored by the FARM+ team: {reason}',
+    'n.moderation.farm_restored.body',
+    'farm',
+    'reason',
+  ),
   'message.new': {
     title: [v(pattern('New message from {who}'), 'n.message.new.title', 'who')],
     body: [

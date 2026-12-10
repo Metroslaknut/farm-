@@ -310,6 +310,24 @@ export const memberRoleChanged = (
     params: { farmName: farm.name, farmId: farm.id, role },
   });
 
+/** D1: platform staff archived or restored a farm; its owners hear why (never fails the action itself). */
+export const farmArchivedByStaff = safe(
+  'farmArchivedByStaff',
+  async (
+    owners: Types.ObjectId[],
+    farm: { id: string; name: string },
+    archived: boolean,
+    reason: string,
+    actorId: string,
+  ) => {
+    await notify({
+      to: owners,
+      exclude: [actorId],
+      type: archived ? 'moderation.farm_archived' : 'moderation.farm_restored',
+      params: { farmName: farm.name, farmId: farm.id, reason },
+    });
+  },
+);
 export const orderPlaced = safe('orderPlaced', orderPlaced_);
 export const orderMoved = safe('orderMoved', orderMoved_);
 export const offerReceived = safe('offerReceived', offerReceived_);

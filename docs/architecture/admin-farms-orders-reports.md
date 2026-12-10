@@ -1,8 +1,9 @@
 # Plan: admin Farms, Orders and Reports pages
 
-**Status: partly built.** Decisions D2 and D3 were approved on 28 Nov 2026. Built: **farms read-only** (see
-[§2](#2-farms-adminfarms-adminfarmsfarmid) → "Built"), **orders read-only** with the audited contact reveal (§3) and
-the **reports catalogue** (§4). D1 (archive/restore) and D4 are still proposals; see [§6](#6-decisions-needed).
+**Status: built, except D4.** Decisions D2 and D3 were approved on 28 Nov 2026 and D1 on 10 Dec 2026. Built: **farms**
+(read-only, plus archive/restore by platform staff, D1; see [§2](#2-farms-adminfarms-adminfarmsfarmid) → "Built"),
+**orders read-only** with the audited contact reveal (§3) and the **reports catalogue** (§4). D4 (farm suspension) is
+still a proposal; see [§6](#6-decisions-needed).
 
 The three admin sections `/admin/farms`, `/admin/orders` and `/admin/reports` are placeholders today
 (`ModuleUnavailable`, see `docs/architecture/admin.md` → "Frontend"). This plan sets out what each page does, which API it
@@ -40,7 +41,7 @@ with its owner/managers; `farms.manage` staff can already act through the normal
 | ----------------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /admin/farms`                  | `farms.read` or `farms.manage` | New, separate from `GET /farms?scope=all` so owner/province filters and owner names do not leak into the member API. Zod query schema in `packages/validation`. |
 | `GET /admin/farms/:farmId`          | `farms.read` or `farms.manage` | Profile + owner + members + counts in one response (one round trip).                                                                                            |
-| `POST /admin/farms/:farmId/archive` | **`farms.archive`** (new, D1)  | Only if D1 = yes. Mandatory reason; `farm.archived` audit with `via: 'platform'`, actor, reason. Notifies the owner.                                            |
+| `POST /admin/farms/:farmId/archive` | **`farms.archive`** (new, D1)  | Built (D1 approved). Mandatory reason; `farm.archived` audit with `via: 'platform'`, actor, reason. Notifies the owner.                                         |
 | `POST /admin/farms/:farmId/restore` | **`farms.archive`** (new, D1)  | Same as above, `farm.restored`.                                                                                                                                 |
 
 Owner filter: an exact e-mail uses the unique `users.email` index; a display-name search is a case-insensitive regex over
@@ -62,7 +63,14 @@ through `farm_members` (`role: 'owner'`).
   contact, owner, members with roles, per-status and per-type animal counts, latest activity (latest of the farm's
   update, an animal change, an audited farm action), and the farm's audit trail (archive/restore and the rest) only for
   `audit_logs.read`. The owner's e-mail is included only for staff who also hold `users.read`.
-- Not built: the archive/restore actions (D1) — the pages have no actions.
+- Archive/restore (D1, built): `POST /admin/farms/:id/archive` and `/restore`, guarded by the new permission
+  `farms.archive` (default for `admin` and `super_admin`; never implied by `farms.manage`). Body `{ reason }` (3–500
+  characters, required). Same state change as the owner's own archive, with a conditional update so two simultaneous
+  requests change the farm once (the other gets `409 NO_CHANGE`). Audited as `farm.archived` / `farm.restored` with
+  `metadata: { via: 'platform', reason }`; the farm's owners get the notification `moderation.farm_archived` /
+  `moderation.farm_restored` (the locked "moderation" category) with the reason. The detail page shows the button only to
+  holders of `farms.archive`, with a reason dialog. Existing environments: the `admin` role was created before this
+  permission existed, so a super admin grants `farms.archive` to it under Roles (`super_admin` gets it automatically).
 
 ## 3. Orders (`/admin/orders`, `/admin/orders/:id`)
 
@@ -166,7 +174,7 @@ Each list query gets a `test/qa/query-plans.test.ts` case (IXSCAN, no COLLSCAN),
    authz/permission snapshots, web unit tests, e2e: finance admin finds an order by number).
 2. **Farms read-only** — `GET /admin/farms`, `/admin/farms/:id`, province index, pages + tests. **Built.**
 3. **Reports catalogue** — web only, on the existing export API. **Done** (see §4).
-4. **Platform archive/restore** (only if D1) — permission, endpoints, audit, owner notification, UI, tests.
+4. **Platform archive/restore** (D1) — permission, endpoints, audit, owner notification, UI, tests. **Built.**
 5. **Contact reveal** (only if D3) — endpoint, audit, UI.
 
 Each PR follows CLAUDE.md: read this plan and `admin.md` first, regenerate QA snapshots after reviewing authorization,

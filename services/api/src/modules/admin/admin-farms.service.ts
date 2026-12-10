@@ -1,12 +1,20 @@
 import type { Types } from 'mongoose';
-import type { AdminFarmDetail, AdminFarmOwner, AdminFarmRow, Page } from '@farmplus/shared-types';
+import type {
+  AdminFarmDetail,
+  AdminFarmOwner,
+  AdminFarmRow,
+  FarmStatus,
+  Page,
+} from '@farmplus/shared-types';
 import type { AdminFarmListQuery } from '@farmplus/validation';
 import type { Actor } from '../../context';
+import { conflict, notFound } from '../../lib/errors';
 import { Animal, AuditLog, Farm, FarmMember, User } from '../../models';
-import { listAuditLogs } from '../../services/audit.service';
+import { listAuditLogs, recordAudit } from '../../services/audit.service';
 import { loadFarmAccess } from '../farms/farm-access';
 import { farmAnimalSummary, getFarmDetail } from '../farms/farms.service';
 import { listMembers } from '../farms/members.service';
+import { farmArchivedByStaff } from '../notifications/events';
 
 const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -158,4 +166,44 @@ export async function getAdminFarmDetail(
     ).items;
   }
   return detail;
+}
+
+/**
+ * D1: platform staff archive or restore any farm (`farms.archive`). Same state change as the owner's own action
+ * (`setFarmArchived`), plus a mandatory reason, an audit entry marked `via: 'platform'`, and a notification to the
+ * farm's owners. A conditional update makes two simultaneous requests change the farm once (the other gets NO_CHANGE).
+ */
+export async function setFarmArchivedByPlatform(
+  actor: Actor,
+  farmId: Types.ObjectId,
+  archived: boolean,
+  reason: string,
+): Promise<{ status: FarmStatus; archivedAt: string | null }> {
+  const now = new Date();
+  const farm = await Farm.findOneAndUpdate(
+    { _id: farmId, archivedAt: archived ? null : { $ne: null } },
+    { $set: { status: archived ? 'archived' : 'active', archivedAt: archived ? now : null } },
+    { returnDocument: 'after' },
+  );
+  if (!farm) {
+    if (!(await Farm.exists({ _id: farmId }))) throw notFound('Farm not found');
+    throw conflict(archived ? 'Farm is already archived' : 'Farm is not archived', 'NO_CHANGE');
+  }
+  await recordAudit({
+    actorId: actor.userId,
+    action: archived ? 'farm.archived' : 'farm.restored',
+    targetType: 'farm',
+    targetId: farm._id,
+    metadata: { via: 'platform', reason },
+    ...(actor.ip ? { ip: actor.ip } : {}),
+  });
+  const owners = await FarmMember.find({ farmId, role: 'owner' }).select('userId').lean();
+  await farmArchivedByStaff(
+    owners.map((o) => o.userId),
+    { id: String(farm._id), name: farm.name },
+    archived,
+    reason,
+    actor.userId,
+  );
+  return { status: farm.status, archivedAt: farm.archivedAt?.toISOString() ?? null };
 }

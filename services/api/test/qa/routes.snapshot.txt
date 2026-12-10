@@ -203,6 +203,8 @@ POST /api/v1/admin/ai/criteria/:id/deactivate
 POST /api/v1/admin/ai/market-data
 POST /api/v1/admin/ai/market-data/:id/deactivate
 POST /api/v1/admin/chat/reports/:id/resolve
+POST /api/v1/admin/farms/:id/archive
+POST /api/v1/admin/farms/:id/restore
 POST /api/v1/admin/finance/commission-rules
 POST /api/v1/admin/finance/commission-rules/preview
 POST /api/v1/admin/finance/reconcile

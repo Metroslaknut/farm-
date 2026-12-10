@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { Types } from 'mongoose';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { User } from '../src/models';
+import { AuditLog, Farm, Notification, User } from '../src/models';
 import {
   addFarmMember,
   createFarmer,
@@ -240,5 +240,95 @@ describe('admin farms: detail', () => {
         .set(root.auth);
       expect(res.status, method).toBe(404);
     }
+  });
+});
+
+describe('admin farms: archive and restore by platform staff (D1)', () => {
+  it('needs farms.archive (farms.manage is not enough), an MFA session and a reason', async () => {
+    const id = await farm(otherFarmer, `${tag} Delta`);
+    const manager = await createStaffWithPermissions(h.app, root, ['farms.read', 'farms.manage']);
+    const noMfa = await createStaffWithPermissions(h.app, root, ['farms.archive'], {
+      enrollMfa: false,
+    });
+    const body = { reason: 'Reported as a fake farm' };
+    expect(
+      (
+        await api()
+          .post(A(`/farms/${id}/archive`))
+          .send(body)
+      ).status,
+    ).toBe(401);
+    expect(
+      (
+        await api()
+          .post(A(`/farms/${id}/archive`))
+          .set(manager.auth)
+          .send(body)
+      ).status,
+    ).toBe(403);
+    const withheld = await api()
+      .post(A(`/farms/${id}/archive`))
+      .set(noMfa.auth)
+      .send(body);
+    expect(withheld.status).toBe(403);
+    expect(withheld.body.error.code).toBe('MFA_REQUIRED');
+    for (const bad of [{}, { reason: 'no' }, { reason: 'x'.repeat(501) }, { ...body, extra: 1 }])
+      expect(
+        (
+          await api()
+            .post(A(`/farms/${id}/archive`))
+            .set(root.auth)
+            .send(bad)
+        ).status,
+      ).toBe(400);
+    expect((await Farm.findById(id))?.status).toBe('active');
+  });
+
+  it('archives with a reason: audited as via platform, the owner is notified; restoring works the same way', async () => {
+    const id = await farm(otherFarmer, `${tag} Echo`);
+    const admin = await createStaff(h.app, ['admin']); // the admin role holds farms.archive by default
+    const archived = await api()
+      .post(A(`/farms/${id}/archive`))
+      .set(admin.auth)
+      .send({ reason: 'Reported as a fake farm' });
+    expect(archived.status, JSON.stringify(archived.body)).toBe(200);
+    expect(archived.body).toMatchObject({ status: 'archived' });
+    expect((await Farm.findById(id))?.archivedAt).toBeInstanceOf(Date);
+    const audit = await AuditLog.findOne({ action: 'farm.archived', targetId: id }).lean();
+    expect(audit?.actorId?.toString()).toBe(admin.id);
+    expect(audit?.metadata).toMatchObject({ via: 'platform', reason: 'Reported as a fake farm' });
+    const note = await Notification.findOne({
+      userId: otherFarmer.id,
+      type: 'moderation.farm_archived',
+    }).lean();
+    expect(note?.body).toContain('Reported as a fake farm');
+    expect(note?.link).toBe(`/farms/${id}`);
+
+    const again = await api()
+      .post(A(`/farms/${id}/archive`))
+      .set(admin.auth)
+      .send({ reason: 'Second try' });
+    expect(again.status).toBe(409);
+    expect(again.body.error.code).toBe('NO_CHANGE');
+
+    const restored = await api()
+      .post(A(`/farms/${id}/restore`))
+      .set(admin.auth)
+      .send({ reason: 'Owner verified' });
+    expect(restored.body).toMatchObject({ status: 'active', archivedAt: null });
+    expect(
+      await Notification.exists({ userId: otherFarmer.id, type: 'moderation.farm_restored' }),
+    ).toBeTruthy();
+    expect(
+      (await AuditLog.findOne({ action: 'farm.restored', targetId: id }).lean())?.metadata,
+    ).toMatchObject({ via: 'platform', reason: 'Owner verified' });
+  });
+
+  it('an unknown farm is 404', async () => {
+    const res = await api()
+      .post(A(`/farms/${new Types.ObjectId().toString()}/archive`))
+      .set(root.auth)
+      .send({ reason: 'Reported as a fake farm' });
+    expect(res.status).toBe(404);
   });
 });

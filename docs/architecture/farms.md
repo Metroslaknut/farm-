@@ -32,7 +32,9 @@ Spec permission names map onto Farm+ keys: `animal.view/create/update/delete` �
 several farms and be a manager/worker/viewer of others at the same time; `GET /farms` returns `myRole` per farm.
 
 Platform staff reach farms they do not belong to through Part 03/04 permissions: `farms.read` → read-only, `farms.manage` → everything except
-archiving the farm. Both need an MFA-verified session (otherwise `403 MFA_REQUIRED`).
+archiving the farm. Both need an MFA-verified session (otherwise `403 MFA_REQUIRED`). Archiving or restoring a farm as
+platform staff is a separate permission, `farms.archive`, used only by `POST /admin/farms/:id/archive|restore` with a
+mandatory reason; the owners are notified (admin-farms-orders-reports.md §2).
 
 Rules enforced in `farm-access.ts` / `members.service.ts`:
 

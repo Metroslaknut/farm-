@@ -1,10 +1,12 @@
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import type { AdminFarmDetail } from '@farmplus/shared-types';
+import { adminFarmArchiveSchema } from '@farmplus/validation';
 import { api } from '../../../api';
 import {
   AuditEntries,
   AuditHistoryPanel,
+  ConfirmActionDialog,
   PermissionGuard,
   StateMessage,
   StatusBadge,
@@ -12,13 +14,20 @@ import {
 import { useAdminI18n } from '../../../components/admin/i18n';
 import { useAsync } from '../../../lib/useAsync';
 
-/** Read-only farm detail for platform staff: profile, owner and members, animal counts, history. No actions. */
+/**
+ * Farm detail for platform staff: profile, owner and members, animal counts, history. Read-only, except archive /
+ * restore for `farms.archive` (D1: a reason is required, the owner is notified, the action is audited).
+ */
 export default function FarmDetail() {
   const { id = '' } = useParams();
   const { t, label, dateTime, number, locale } = useAdminI18n();
+  const [version, setVersion] = useState(0);
+  const [dialog, setDialog] = useState<'archive' | 'restore' | null>(null);
+  const [done, setDone] = useState<'archived' | 'restored' | null>(null);
   const { data, loading, error, reload } = useAsync(
     (signal) => api.request<AdminFarmDetail>('GET', `/admin/farms/${id}`, { signal }),
     [id],
+    { keepDataOn: [version] },
   );
 
   if (error)
@@ -48,6 +57,48 @@ export default function FarmDetail() {
       </p>
       <h1>{f.name}</h1>
       <p className="adm-muted">{t('farms.readOnly')}</p>
+      {done && (
+        <p role="status">
+          {t(done === 'archived' ? 'farmDetail.archived' : 'farmDetail.restored')}
+        </p>
+      )}
+      <PermissionGuard permission="farms.archive" fallback={null}>
+        <div className="adm-actions">
+          {f.status === 'archived' ? (
+            <button type="button" className="adm-btn" onClick={() => setDialog('restore')}>
+              {t('farmDetail.restore')}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="adm-btn adm-btn--danger"
+              onClick={() => setDialog('archive')}
+            >
+              {t('farmDetail.archive')}
+            </button>
+          )}
+        </div>
+      </PermissionGuard>
+      {dialog && (
+        <ConfirmActionDialog
+          open
+          title={t(dialog === 'archive' ? 'farmDetail.archive' : 'farmDetail.restore')}
+          description={t(
+            dialog === 'archive' ? 'farmDetail.archiveText' : 'farmDetail.restoreText',
+          )}
+          confirmLabel={t(dialog === 'archive' ? 'farmDetail.archive' : 'farmDetail.restore')}
+          tone={dialog === 'archive' ? 'danger' : 'default'}
+          requireReason
+          reasonSchema={adminFarmArchiveSchema}
+          onConfirm={async (reason) => {
+            await api.request('POST', `/admin/farms/${id}/${dialog}`, { body: { reason } });
+            setDone(dialog === 'archive' ? 'archived' : 'restored');
+            setDialog(null);
+            setVersion((v) => v + 1);
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
 
       <section className="adm-card" aria-labelledby="f-profile">
         <h2 id="f-profile">{t('farmDetail.profile')}</h2>
