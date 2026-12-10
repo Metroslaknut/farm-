@@ -1,0 +1,40 @@
+/* Watching a live stream. Desktop: as before (video 60vh, chat below). */
+.live-viewer__stage {
+  height: 60vh;
+  overflow: hidden;
+  scroll-snap-type: none;
+}
+
+/* Phones while watching: the video fills the screen above the bottom bar; title and host lie over its top. */
+@media (max-width: 767px) {
+  .live-viewer--watching {
+    position: relative;
+  }
+  .live-viewer--watching .live-viewer__stage {
+    height: calc(100dvh - 56px - env(safe-area-inset-bottom));
+    margin: calc(-1 * var(--ds-space-5)) calc(-1 * var(--ds-space-4)) var(--ds-space-4);
+    background: #000;
+  }
+  .live-viewer--watching .live-viewer__head {
+    position: absolute;
+    z-index: 1;
+    top: calc(-1 * var(--ds-space-5));
+    right: calc(-1 * var(--ds-space-4));
+    left: calc(-1 * var(--ds-space-4));
+    padding: calc(var(--ds-space-3) + env(safe-area-inset-top)) var(--ds-space-4) var(--ds-space-6);
+    background: linear-gradient(rgb(0 0 0 / 0.7), transparent);
+    color: #fff;
+    pointer-events: none;
+  }
+  .live-viewer--watching .live-viewer__head a {
+    color: #fff;
+    pointer-events: auto;
+  }
+  .live-viewer--watching .live-viewer__head h1 {
+    margin: 0;
+    font-size: var(--ds-text-lg);
+  }
+  .live-viewer--watching .live-viewer__head p {
+    margin: var(--ds-space-1) 0;
+  }
+}

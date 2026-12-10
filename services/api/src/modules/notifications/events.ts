@@ -1,13 +1,8 @@
 import type { Types } from 'mongoose';
 import { reportError } from '../../lib/error-reporter';
-import {
-  FARM_ROLE_PERMISSIONS,
-  effectiveFarmPermissions,
-  type FarmRole,
-  type OrderActor,
-  type OrderStatus,
-} from '@farmplus/shared-types';
+import type { OrderActor, OrderStatus } from '@farmplus/shared-types';
 import { FarmMember, type OrderDoc } from '../../models';
+import { SELLER_ROLES, maySell } from '../marketplace/seller-side';
 import { notify } from './service';
 
 /**
@@ -15,10 +10,6 @@ import { notify } from './service';
  * WHO hears about it; wording lives in templates.ts, delivery and preferences in service.ts. All are fire-and-forget
  * safe (`notify` never throws).
  */
-
-const SELLER_ROLES = (Object.keys(FARM_ROLE_PERMISSIONS) as FarmRole[]).filter((r) =>
-  FARM_ROLE_PERMISSIONS[r].includes('listings.manage'),
-);
 
 /**
  * The seller side of a farm: members who may manage its listings and orders (owners and managers), honouring an
@@ -28,9 +19,7 @@ export async function sellerSideUserIds(farmId: Types.ObjectId | string): Promis
   const rows = await FarmMember.find({ farmId, role: { $in: SELLER_ROLES } }).select(
     'userId role permissions',
   );
-  return rows
-    .filter((r) => effectiveFarmPermissions(r.role, r.permissions).includes('listings.manage'))
-    .map((r) => String(r.userId));
+  return rows.filter((r) => maySell(r.role, r.permissions)).map((r) => String(r.userId));
 }
 
 /** Hooks run after the business change has succeeded and must never break it. */

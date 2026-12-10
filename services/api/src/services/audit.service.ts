@@ -1,5 +1,6 @@
 import type { Types } from 'mongoose';
 import type { AuditLogEntry, Page } from '@farmplus/shared-types';
+import { escapeRegex } from '@farmplus/shared-utils';
 import { AuditLog, User } from '../models';
 
 export interface AuditInput {
@@ -34,8 +35,6 @@ export interface AuditQuery {
   from?: string | undefined;
   to?: string | undefined;
 }
-
-const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export async function listAuditLogs(query: AuditQuery): Promise<Page<AuditLogEntry>> {
   const filter: Record<string, unknown> = {};

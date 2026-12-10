@@ -14,6 +14,24 @@ export interface TableSort {
   order: 'asc' | 'desc';
 }
 
+/**
+ * The scroll box of `Table`, for a hand-written `<table className="ds-table">`: on a narrow screen the table scrolls
+ * sideways inside it instead of widening the page. Keyboard users can focus it to scroll; `label` names it.
+ */
+export function TableScroll({ label, children }: { label: string; children: ReactNode }) {
+  const t = useT('layout');
+  return (
+    <div
+      className="ds-table-wrap"
+      role="region"
+      aria-label={t('ui.tableScrollable', { caption: label })}
+      tabIndex={0}
+    >
+      {children}
+    </div>
+  );
+}
+
 interface Props<T> {
   /** Required: names the table for assistive tech and doubles as a visible title. */
   caption: string;

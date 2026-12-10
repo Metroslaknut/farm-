@@ -4,14 +4,17 @@ import RequireSignIn from '../farms/RequireSignIn';
 import FeedPage from './FeedPage';
 import PostDetailPage from './PostDetailPage';
 import ProfilePage from './ProfilePage';
+import { GroupDetailPage, GroupsPage } from './GroupsPage';
 
-/** Everything under /community: the social feed for signed-in members (design-system layout). */
+/** Public read-only feed, with member-only post detail and profile tools. */
 export default function CommunityApp() {
   return (
     <Routes>
-      <Route element={<PublicLayout />}>
+      <Route element={<PublicLayout wide communityTabs />}>
+        <Route index element={<FeedPage />} />
+        <Route path="groups" element={<GroupsPage />} />
+        <Route path="groups/:id" element={<GroupDetailPage />} />
         <Route element={<RequireSignIn />}>
-          <Route index element={<FeedPage />} />
           <Route path="posts/:id" element={<PostDetailPage />} />
           <Route path="users/:id" element={<ProfilePage />} />
         </Route>

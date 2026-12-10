@@ -1,6 +1,18 @@
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { RefreshToken, Role, Session, User, UserRole, VerificationToken } from '../src/models';
+import {
+  RateLimitCounter,
+  RefreshToken,
+  Role,
+  Session,
+  User,
+  UserRole,
+  VerificationToken,
+} from '../src/models';
+import {
+  FORGOT_PASSWORD_RESPONSE_MS,
+  MAX_HANDOFFS_PER_SESSION,
+} from '../src/services/auth.service';
 import {
   PASSWORD,
   createUser,
@@ -171,6 +183,11 @@ describe('refresh tokens & sessions', () => {
   it('treats re-use of a rotated refresh token as theft and revokes the whole session', async () => {
     const s = await createUser(h.app);
     const first = await api().post('/api/v1/auth/refresh').send({ refreshToken: s.refreshToken });
+    // Past the concurrent-refresh grace window.
+    await RefreshToken.updateMany(
+      { rotatedAt: { $ne: null } },
+      { $set: { rotatedAt: new Date(Date.now() - 60_000) } },
+    );
     const replay = await api().post('/api/v1/auth/refresh').send({ refreshToken: s.refreshToken });
     expect(replay.status).toBe(401);
     // The legitimate (newer) token and its access token die with the session.
@@ -186,6 +203,32 @@ describe('refresh tokens & sessions', () => {
         await api()
           .get('/api/v1/auth/me')
           .set('Authorization', `Bearer ${first.body.tokens.accessToken}`)
+      ).status,
+    ).toBe(401);
+  });
+
+  it('two simultaneous refreshes with the same token both work; a third use is theft (L-11)', async () => {
+    const s = await createUser(h.app);
+    const [a, b] = await Promise.all([
+      api().post('/api/v1/auth/refresh').send({ refreshToken: s.refreshToken }),
+      api().post('/api/v1/auth/refresh').send({ refreshToken: s.refreshToken }),
+    ]);
+    expect([a.status, b.status]).toEqual([200, 200]);
+    for (const r of [a, b])
+      expect(
+        (
+          await api()
+            .get('/api/v1/auth/me')
+            .set('Authorization', `Bearer ${r.body.tokens.accessToken}`)
+        ).status,
+      ).toBe(200);
+    const third = await api().post('/api/v1/auth/refresh').send({ refreshToken: s.refreshToken });
+    expect(third.status).toBe(401);
+    expect(
+      (
+        await api()
+          .get('/api/v1/auth/me')
+          .set('Authorization', `Bearer ${a.body.tokens.accessToken}`)
       ).status,
     ).toBe(401);
   });
@@ -244,6 +287,119 @@ describe('refresh tokens & sessions', () => {
     expect(res.body.tokens.tokenType).toBe('Bearer');
   });
 
+  it('hand-offs belong to the session that gave them: signing out or revoking it ends them (M-03)', async () => {
+    const a = await createUser(h.app);
+    const handoff = async (auth: { Authorization: string }) =>
+      (await api().post('/api/v1/auth/session/handoff').set(auth).expect(201)).body.tokens as {
+        accessToken: string;
+        refreshToken: string;
+      };
+    const bearer = (t: { accessToken: string }) => ({ Authorization: `Bearer ${t.accessToken}` });
+    const root = (await Session.findOne({ userId: a.id }))!;
+    const tab2 = await handoff(a.auth);
+    const tab3 = await handoff(bearer(tab2)); // a hand-off of a hand-off still belongs to the root
+    const children = await Session.find({ userId: a.id, parentSessionId: root._id });
+    expect(children).toHaveLength(2);
+    expect(
+      children.every((c) => c.absoluteExpiresAt?.getTime() === root.absoluteExpiresAt?.getTime()),
+    ).toBe(true);
+
+    await api().post('/api/v1/auth/logout').set(a.auth).expect(204);
+    for (const tab of [tab2, tab3]) {
+      expect((await api().get('/api/v1/auth/me').set(bearer(tab))).status).toBe(401);
+      expect(
+        (await api().post('/api/v1/auth/refresh').send({ refreshToken: tab.refreshToken })).status,
+      ).toBe(401);
+    }
+    expect((await Session.find({ parentSessionId: root._id })).map((x) => x.revokedReason)).toEqual(
+      ['parent_logout', 'parent_logout'],
+    );
+
+    // Revoking the parent from the session list does the same.
+    const { email } = await register(h.app);
+    const b1 = await login(h.app, email);
+    const b2 = await login(h.app, email);
+    const bTab = await handoff(b1.auth);
+    const b1Session = (await Session.findOne({ userId: b1.id, parentSessionId: null }).sort({
+      _id: 1,
+    }))!;
+    await api().delete(`/api/v1/auth/sessions/${b1Session._id}`).set(b2.auth).expect(204);
+    expect((await api().get('/api/v1/auth/me').set(bearer(bTab))).status).toBe(401);
+    expect((await api().get('/api/v1/auth/me').set(b2.auth)).status).toBe(200);
+  });
+
+  it(`keeps at most ${MAX_HANDOFFS_PER_SESSION} active hand-offs per session, ending the least recently used`, async () => {
+    const a = await createUser(h.app);
+    const tabs: { accessToken: string }[] = [];
+    for (let i = 0; i < MAX_HANDOFFS_PER_SESSION + 2; i++)
+      tabs.push(
+        (await api().post('/api/v1/auth/session/handoff').set(a.auth).expect(201)).body.tokens,
+      );
+    const root = (await Session.findOne({ userId: a.id, parentSessionId: null }))!;
+    expect(await Session.countDocuments({ parentSessionId: root._id, revokedAt: null })).toBe(
+      MAX_HANDOFFS_PER_SESSION,
+    );
+    expect(
+      await Session.countDocuments({ parentSessionId: root._id, revokedReason: 'handoff_limit' }),
+    ).toBe(2);
+    const newest = tabs[tabs.length - 1]!;
+    expect(
+      (await api().get('/api/v1/auth/me').set('Authorization', `Bearer ${newest.accessToken}`))
+        .status,
+    ).toBe(200);
+    expect(
+      (await api().get('/api/v1/auth/me').set('Authorization', `Bearer ${tabs[0]!.accessToken}`))
+        .status,
+    ).toBe(401);
+    expect((await api().get('/api/v1/auth/me').set(a.auth)).status).toBe(200);
+  });
+
+  it('a session never outlives its absolute lifetime, however often it is refreshed (L-08)', async () => {
+    const a = await createUser(h.app);
+    const session = (await Session.findOne({ userId: a.id }))!;
+    const maxAgeMs = h.env.SESSION_MAX_AGE_DAYS * 24 * 60 * 60 * 1000;
+    expect(
+      session.absoluteExpiresAt!.getTime() - session.createdAt.getTime(),
+    ).toBeGreaterThanOrEqual(maxAgeMs - 5000);
+
+    // Near the end, a refresh slides the expiry only up to the absolute end.
+    const end = new Date(Date.now() + 60 * 60 * 1000);
+    await Session.updateOne({ _id: session._id }, { $set: { absoluteExpiresAt: end } });
+    const r1 = await api()
+      .post('/api/v1/auth/refresh')
+      .send({ refreshToken: a.refreshToken })
+      .expect(200);
+    expect((await Session.findById(session._id))!.expiresAt.getTime()).toBe(end.getTime());
+
+    // Past the end, refresh is refused and the session is ended.
+    await Session.updateOne(
+      { _id: session._id },
+      { $set: { absoluteExpiresAt: new Date(Date.now() - 1000) } },
+    );
+    expect(
+      (await api().post('/api/v1/auth/refresh').send({ refreshToken: r1.body.tokens.refreshToken }))
+        .status,
+    ).toBe(401);
+    expect((await Session.findById(session._id))!.revokedReason).toBe('max_age');
+  });
+
+  it('sessions created before the absolute lifetime existed count it from their creation', async () => {
+    const a = await createUser(h.app);
+    const session = (await Session.findOne({ userId: a.id }))!;
+    await Session.updateOne(
+      { _id: session._id },
+      {
+        $unset: { absoluteExpiresAt: 1 },
+        $set: {
+          createdAt: new Date(Date.now() - (h.env.SESSION_MAX_AGE_DAYS + 1) * 24 * 60 * 60 * 1000),
+        },
+      },
+    );
+    expect(
+      (await api().post('/api/v1/auth/refresh').send({ refreshToken: a.refreshToken })).status,
+    ).toBe(401);
+  });
+
   it('lists own sessions and cannot revoke someone else’s', async () => {
     const a = await createUser(h.app);
     const b = await createUser(h.app);
@@ -271,6 +427,8 @@ describe('password reset & change', () => {
   it('resets via a single-use emailed token and revokes existing sessions', async () => {
     const s = await createUser(h.app);
     await api().post('/api/v1/auth/password/forgot').send({ identifier: s.email }).expect(202);
+    // Sent in the background (L-10): wait for it.
+    await expect.poll(() => h.notifier.last('password_reset')?.to).toBe(s.email);
     const mail = h.notifier.last('password_reset')!;
     expect(mail.to).toBe(s.email);
     // Only a hash is stored.
@@ -304,6 +462,22 @@ describe('password reset & change', () => {
       .send({ identifier: 'ghost@example.test' });
     expect(res.status).toBe(202);
     expect(h.notifier.sent.length).toBe(before);
+  });
+
+  it('answers in the same constant minimum time whether or not the account exists', async () => {
+    const s = await createUser(h.app);
+    const timed = async (identifier: string) => {
+      const started = performance.now();
+      const res = await api().post('/api/v1/auth/password/forgot').send({ identifier });
+      expect(res.status).toBe(202);
+      return performance.now() - started;
+    };
+    // Timers can fire up to ~1 ms early; the floor is what matters, not the exact value.
+    expect(await timed(s.email)).toBeGreaterThanOrEqual(FORGOT_PASSWORD_RESPONSE_MS - 5);
+    expect(await timed('nobody-here@example.test')).toBeGreaterThanOrEqual(
+      FORGOT_PASSWORD_RESPONSE_MS - 5,
+    );
+    await expect.poll(() => h.notifier.last('password_reset')?.to).toBe(s.email);
   });
 
   it('change-password needs the current password and keeps only the current session', async () => {
@@ -477,6 +651,28 @@ describe('rate limiting', () => {
       expect(res.body.error.code).toBe('RATE_LIMITED');
     } finally {
       await limited.stop();
+    }
+  });
+
+  it('two API instances share the counters, which hold no address or e-mail (M-20)', async () => {
+    const a = await startHarness({ RATE_LIMIT_ENABLED: 'true' });
+    const b = await startHarness({ RATE_LIMIT_ENABLED: 'true' });
+    try {
+      const login = (app: typeof a.app) =>
+        request(app)
+          .post('/api/v1/auth/login')
+          .send({ identifier: 'shared@example.test', password: 'whatever-123' });
+      for (let i = 0; i < 5; i++) expect((await login(a.app)).status).toBe(401);
+      for (let i = 0; i < 5; i++) expect((await login(b.app)).status).toBe(401);
+      // The 11th attempt is refused whichever instance it reaches.
+      expect((await login(a.app)).status).toBe(429);
+      expect((await login(b.app)).status).toBe(429);
+      const stored = JSON.stringify(await RateLimitCounter.find().lean());
+      expect(stored).not.toContain('shared@example.test');
+      expect(stored).not.toContain('127.0.0.1');
+    } finally {
+      await b.stop();
+      await a.stop();
     }
   });
 });

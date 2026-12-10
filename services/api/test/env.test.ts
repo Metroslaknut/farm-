@@ -1,8 +1,12 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   EnvValidationError,
   apiEnvSchema,
   deployEnvOf,
+  loadEnvFiles,
   parseEnv,
   productionWarnings,
 } from '@farmplus/config/server';
@@ -159,6 +163,22 @@ describe('production (and staging) validation', () => {
     bad({ LOG_LEVEL: 'debug' }, /LOG_LEVEL/);
   });
 
+  it('requires https for the AI gateway and the public API URL', () => {
+    bad({ AI_BASE_URL: 'http://ai-gateway.example.com' }, /AI_BASE_URL: must use https/);
+    bad({ API_PUBLIC_URL: 'http://api.example.com' }, /API_PUBLIC_URL: must use https/);
+    const env = parseEnv(apiEnvSchema, {
+      ...prod,
+      AI_BASE_URL: 'https://ai-gateway.example.com',
+      API_PUBLIC_URL: 'https://api.example.com/',
+    });
+    expect(env.API_PUBLIC_URL).toBe('https://api.example.com');
+    // Development keeps plain http for local servers.
+    expect(
+      parseEnv(apiEnvSchema, { ...secrets, API_PUBLIC_URL: 'http://localhost:4000' })
+        .API_PUBLIC_URL,
+    ).toBe('http://localhost:4000');
+  });
+
   it('keeps every mock provider out of production', () => {
     bad({ PAYMENT_PROVIDER: 'mock' }, /mock payment/);
     bad({ SHIPPING_PROVIDER: 'mock' }, /mock shipping/);
@@ -187,5 +207,68 @@ describe('production (and staging) validation', () => {
     expect(warnings.join('\n')).toMatch(/MEDIA_ALLOWED_HOSTS/);
     expect(warnings.join('\n')).toMatch(/GIT_SHA/);
     expect(productionWarnings(parseEnv(apiEnvSchema, secrets))).toEqual([]);
+  });
+});
+
+describe('passkey (WebAuthn) settings', () => {
+  const issues = (extra: Record<string, string>) => {
+    try {
+      parseEnv(apiEnvSchema, { ...prod, ...extra });
+      return [];
+    } catch (e) {
+      return (e as EnvValidationError).issues
+        .filter((i) => i.startsWith('WEBAUTHN'))
+        .map((i) => i.split(':')[0])
+        .filter((path, index, all) => all.indexOf(path) === index);
+    }
+  };
+
+  it('defaults to CORS_ORIGINS; an RP ID must be the origins’ host or a parent domain', () => {
+    expect(issues({})).toEqual([]);
+    expect(issues({ WEBAUTHN_RP_ID: 'example.com' })).toEqual([]);
+    expect(issues({ WEBAUTHN_RP_ID: 'app.example.com' })).toEqual(['WEBAUTHN_RP_ID']); // not admin.example.com's
+    expect(issues({ WEBAUTHN_RP_ID: 'evil.test' })).toEqual(['WEBAUTHN_RP_ID']);
+  });
+
+  it('origins are exact, and https in production', () => {
+    expect(issues({ WEBAUTHN_ORIGINS: 'https://app.example.com' })).toEqual([]);
+    expect(issues({ WEBAUTHN_ORIGINS: 'http://app.example.com' })).toEqual(['WEBAUTHN_ORIGINS']);
+    expect(issues({ WEBAUTHN_ORIGINS: 'https://app.example.com/path' })).toEqual([
+      'WEBAUTHN_ORIGINS',
+    ]);
+    expect(issues({ WEBAUTHN_RP_ID: 'https://example.com' })).toContain('WEBAUTHN_RP_ID');
+  });
+});
+
+describe('.env files', () => {
+  const withRoot = (run: (root: string) => void) => {
+    const root = mkdtempSync(join(tmpdir(), 'farmplus-env-'));
+    try {
+      writeFileSync(join(root, '.env'), 'FROM_DOTENV=file\n');
+      writeFileSync(join(root, '.env.production'), 'FROM_DOTENV_PROD=file\n');
+      run(root);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  };
+
+  it('fill gaps in development and test, without overriding the real environment', () => {
+    withRoot((root) => {
+      const env: NodeJS.ProcessEnv = { NODE_ENV: 'test', FROM_DOTENV: 'process' };
+      loadEnvFiles(env, root);
+      expect(env['FROM_DOTENV']).toBe('process');
+      const dev: NodeJS.ProcessEnv = {};
+      loadEnvFiles(dev, root);
+      expect(dev['FROM_DOTENV']).toBe('file');
+    });
+  });
+
+  it('are never read in production', () => {
+    withRoot((root) => {
+      const env: NodeJS.ProcessEnv = { NODE_ENV: 'production' };
+      loadEnvFiles(env, root);
+      expect(env['FROM_DOTENV']).toBeUndefined();
+      expect(env['FROM_DOTENV_PROD']).toBeUndefined();
+    });
   });
 });

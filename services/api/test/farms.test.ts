@@ -46,7 +46,7 @@ describe('every farm endpoint requires authentication', () => {
     ['post', `/farms/${ID}/animals/${ID}/media`],
     ['delete', `/farms/${ID}/animals/${ID}/media/${ID}`],
     ['get', `/animals/${ID}`],
-    ['get', '/animal-types'],
+    // GET /animal-types is public (catalogue browsing, see marketplace.test.ts); changing it is not.
     ['post', '/animal-types'],
   ];
   it.each(calls)('%s %s → 401', async (method, path) => {

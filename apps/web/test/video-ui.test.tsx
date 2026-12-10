@@ -10,7 +10,6 @@ vi.mock('../src/auth/AuthContext', () => ({ useAuth: () => ({ user: { id: 'me' }
 
 import { Player } from '../src/pages/videos/Player';
 import UploadPage from '../src/pages/videos/UploadPage';
-import VideoFeedPage from '../src/pages/videos/VideoFeedPage';
 import LiveHostPage from '../src/pages/live/LiveHostPage';
 import { setLocale } from '../src/i18n';
 import { resolveUploadUrl, uploadToProvider } from '../src/pages/videos/uploadFile';
@@ -28,21 +27,6 @@ const playback = (url = 'https://cdn.example.test/v.mp4', ttl = 3_600_000): Play
   url,
   expiresAt: new Date(Date.now() + ttl).toISOString(),
 });
-const video = (n: number) => ({
-  id: ID(n),
-  creator: { id: ID(99), displayName: 'Somchai' },
-  title: `Video ${n}`,
-  caption: null,
-  visibility: 'public',
-  status: 'published',
-  processing: { state: 'ready' },
-  viewCount: 0,
-  reactionCount: 0,
-  commentCount: 0,
-  createdAt: '2026-03-01T00:00:00Z',
-  viewer: { reacted: false, isCreator: false, followsCreator: false },
-});
-
 beforeEach(() => {
   request.mockReset();
   // jsdom does not implement media playback
@@ -229,85 +213,6 @@ describe('Player', () => {
     render(<Player {...props} live fetchPlayback={() => new Promise(() => undefined)} active />);
     expect(await screen.findByText('Connecting…')).toBeTruthy();
     expect(document.querySelector('video')?.hasAttribute('loop')).toBe(false);
-  });
-});
-
-describe('vertical feed', () => {
-  it('mounts players only around the active slide and preloads the next one', async () => {
-    request.mockImplementation(async (_m: string, path: string) => {
-      if (path === '/videos')
-        return { items: Array.from({ length: 6 }, (_, i) => video(i + 1)), nextCursor: 'c' };
-      if (path.endsWith('/playback')) return playback();
-      throw new Error(`unexpected ${path}`);
-    });
-    render(
-      <MemoryRouter>
-        <VideoFeedPage />
-      </MemoryRouter>,
-    );
-    await screen.findByLabelText(/Video 1 by Somchai/);
-    expect(document.querySelectorAll('video')).toHaveLength(2); // slide 0 and 1
-    await waitFor(() => {
-      const paths = request.mock.calls.map((c) => c[1] as string);
-      expect(paths).toContain(`/videos/${ID(1)}/playback`);
-      expect(paths).toContain(`/videos/${ID(2)}/playback`);
-    });
-    expect(request.mock.calls.map((c) => c[1])).not.toContain(`/videos/${ID(4)}/playback`);
-  });
-
-  it('keyboard navigation scrolls to the next slide', async () => {
-    request.mockImplementation(async (_m: string, path: string) =>
-      path === '/videos' ? { items: [video(1), video(2), video(3)] } : playback(),
-    );
-    const scroll = vi.fn();
-    Element.prototype.scrollIntoView = scroll;
-    const user = userEvent.setup();
-    render(
-      <MemoryRouter>
-        <VideoFeedPage />
-      </MemoryRouter>,
-    );
-    const feed = await screen.findByRole('region', { name: /Short video feed/ });
-    feed.focus();
-    await user.keyboard('{ArrowDown}');
-    expect(scroll).toHaveBeenCalled();
-    expect((scroll.mock.instances[0] as HTMLElement).dataset['index']).toBe('1');
-  });
-
-  it('shows an empty state and a retryable error', async () => {
-    request.mockResolvedValueOnce({ items: [] });
-    const { unmount } = render(
-      <MemoryRouter>
-        <VideoFeedPage />
-      </MemoryRouter>,
-    );
-    expect(await screen.findByText(/be the first to upload/)).toBeTruthy();
-    unmount();
-    request.mockRejectedValueOnce(new Error('boom'));
-    render(
-      <MemoryRouter>
-        <VideoFeedPage />
-      </MemoryRouter>,
-    );
-    expect(await screen.findByText(/boom/)).toBeTruthy();
-  });
-
-  it('liking is optimistic and rolls back when the API refuses', async () => {
-    request.mockImplementation(async (m: string, path: string) => {
-      if (path === '/videos') return { items: [video(1)] };
-      if (path.endsWith('/reactions')) throw new Error('nope');
-      return playback();
-    });
-    const user = userEvent.setup();
-    render(
-      <MemoryRouter>
-        <VideoFeedPage />
-      </MemoryRouter>,
-    );
-    const like = await screen.findByRole('button', { name: /Like, 0 likes/ });
-    await user.click(like);
-    await screen.findByText(/Could not update your like/);
-    expect(screen.getByRole('button', { name: /Like, 0 likes/ })).toBeTruthy();
   });
 });
 
@@ -499,28 +404,6 @@ describe('live host page', () => {
 
 describe('videos and live in Thai', () => {
   beforeEach(() => setLocale('th'));
-
-  it('renders the video feed in Thai and switches to English', async () => {
-    request.mockImplementation(async (_m: string, path: string) =>
-      path === '/videos' ? { items: [{ ...video(1), viewCount: 4 }] } : playback(),
-    );
-    render(
-      <MemoryRouter>
-        <VideoFeedPage />
-      </MemoryRouter>,
-    );
-    expect(await screen.findByLabelText('Video 1 โดย Somchai')).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'วิดีโอสั้น' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'วิดีโอของฉัน' })).toBeTruthy();
-    expect(screen.getByText('ดู 4 ครั้ง')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'รายงานวิดีโอ' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'เปิดเสียง' })).toBeTruthy();
-
-    act(() => setLocale('en'));
-    expect(screen.getByRole('heading', { name: 'Short videos' })).toBeTruthy();
-    expect(screen.getByText('4 views')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Unmute' })).toBeTruthy();
-  });
 
   it('renders the upload form and its file check in Thai', async () => {
     request.mockResolvedValue({

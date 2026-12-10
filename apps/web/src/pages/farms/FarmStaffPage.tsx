@@ -118,7 +118,8 @@ export default function FarmStaffPage() {
   const members = useAsync(
     (signal) =>
       api.request<{ members: FarmMemberSummary[] }>('GET', `/farms/${farmId}/members`, { signal }),
-    [farmId, version],
+    [farmId],
+    { keepDataOn: [version] },
   );
   const [status, setStatus] = useState<string>('PENDING');
   const invitations = useAsync(
@@ -132,7 +133,8 @@ export default function FarmStaffPage() {
             )
           ).invitations
         : [],
-    [farmId, version, status, farm?.id],
+    [farmId, farm?.id],
+    { keepDataOn: [version, status] },
   );
   const [editing, setEditing] = useState<FarmMemberSummary | null>(null);
   const [revoking, setRevoking] = useState<FarmMemberSummary | null>(null);

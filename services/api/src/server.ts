@@ -16,6 +16,7 @@ import { runOrdersCleanup } from './modules/orders/orders.service';
 import { seedProductCategories } from './modules/products/compliance';
 import { createPaymentProvider } from './modules/finance/provider';
 import { runMediaCleanup } from './modules/media/cleanup.service';
+import { createPhotoStorage } from './modules/animals/photo-storage';
 import { createVideoProvider } from './modules/media/provider';
 import { attachRealtime, closeRealtime } from './modules/realtime/socket';
 import { syncRbac } from './rbac/seed';
@@ -63,17 +64,22 @@ async function main(): Promise<void> {
   await seedProductCategories();
 
   const video = createVideoProvider(env);
+  const photos = createPhotoStorage(env);
   const payments = createPaymentProvider(env);
-  const server = createApp(env, { video, payments }).listen(env.API_PORT, env.API_HOST, () => {
-    logger.info('listening', { host: env.API_HOST, port: env.API_PORT, nodeEnv: env.NODE_ENV });
-  });
+  const server = createApp(env, { video, payments, photos }).listen(
+    env.API_PORT,
+    env.API_HOST,
+    () => {
+      logger.info('listening', { host: env.API_HOST, port: env.API_PORT, nodeEnv: env.NODE_ENV });
+    },
+  );
   const realtime = attachRealtime(server, { env, signer: TokenSigner.fromEnv(env) });
 
   // Housekeeping for failed/expired uploads and stale live sessions. Idempotent, so running it on every instance is safe.
   const job = (name: string, run: () => Promise<unknown>) =>
     run().catch((error: unknown) => reportError(error, { source: 'job', route: name }));
   const cleanup = setInterval(() => {
-    void job('media-cleanup', () => runMediaCleanup({ env, video }));
+    void job('media-cleanup', () => runMediaCleanup({ env, video, photos }));
     // Offers, listings and reservations that ran out of time.
     void job('marketplace-cleanup', () => runMarketplaceCleanup());
     // Unpaid orders past their deadline, shipped orders past the confirmation grace period.

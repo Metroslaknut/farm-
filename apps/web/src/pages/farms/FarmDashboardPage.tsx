@@ -44,7 +44,8 @@ export default function FarmDashboardPage() {
         query: q,
       });
     },
-    [farmId, query],
+    [farmId],
+    { keepDataOn: [query] },
   );
   const params = new URLSearchParams(query);
   const exportable = EXPORTS.filter((e) => data?.sections[e.needs]?.available).map((e) => ({

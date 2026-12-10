@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AuditLog, FarmInvitation, FarmMember, Notification, User } from '../src/models';
+import { MAX_PENDING_JOIN_REQUESTS } from '../src/modules/farms/invitations.service';
 import {
   addFarmMember,
   createFarmer,
@@ -250,6 +251,43 @@ describe('join requests', () => {
     expect(
       (await send('post', owner, '/farm-invitations/requests', { farmId })).body.error.code,
     ).toBe('ALREADY_MEMBER');
+  });
+});
+
+describe('join request limit', () => {
+  it(`one person has at most ${MAX_PENDING_JOIN_REQUESTS} unanswered join requests, even when sent in parallel (L-05)`, async () => {
+    const owner = await createFarmer(h.app);
+    const farms: string[] = [];
+    for (let i = 0; i < MAX_PENDING_JOIN_REQUESTS + 2; i++)
+      farms.push(await makeFarm(h.app, owner));
+    const p = await createUser(h.app);
+    const results = await Promise.all(
+      farms.map((farmId) => send('post', p, '/farm-invitations/requests', { farmId })),
+    );
+    const created = results.filter((r) => r.status === 201);
+    expect(created.length).toBeLessThanOrEqual(MAX_PENDING_JOIN_REQUESTS);
+    for (const r of results.filter((x) => x.status !== 201)) {
+      expect(r.status).toBe(409);
+      expect(r.body.error.code).toBe('JOIN_REQUEST_LIMIT');
+    }
+    const pending = () =>
+      FarmInvitation.countDocuments({ userId: p.id, direction: 'request', status: 'PENDING' });
+    expect(await pending()).toBe(created.length);
+
+    // Sequentially: the request beyond the limit is refused until one is withdrawn.
+    const q = await createUser(h.app);
+    const ids: string[] = [];
+    for (const farmId of farms.slice(0, MAX_PENDING_JOIN_REQUESTS)) {
+      const r = await send('post', q, '/farm-invitations/requests', { farmId });
+      expect(r.status).toBe(201);
+      ids.push(r.body.invitation.id);
+    }
+    const next = { farmId: farms[MAX_PENDING_JOIN_REQUESTS]! };
+    const refused = await send('post', q, '/farm-invitations/requests', next);
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.code).toBe('JOIN_REQUEST_LIMIT');
+    expect((await send('post', q, `/farm-invitations/${ids[0]}/cancel`)).status).toBe(200);
+    expect((await send('post', q, '/farm-invitations/requests', next)).status).toBe(201);
   });
 });
 

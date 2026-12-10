@@ -40,7 +40,7 @@ test('reviewer approves a farm-owner registration in the admin UI and the applic
   await expect(page).toHaveURL(/\/admin\/login/);
   await page.getByLabel('Email or phone').fill(admin.email);
   await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByLabel('Authenticator code or recovery code')).toBeVisible();
   await page
     .getByLabel('Authenticator code or recovery code')

@@ -1,0 +1,79 @@
+/* Broadcasting from the browser. Desktop: the preview with its controls below. */
+.live-host-air {
+  display: grid;
+  gap: var(--ds-space-3);
+  margin-top: var(--ds-space-4);
+}
+.live-host-air video {
+  width: 100%;
+  max-height: 45vh;
+  background: #111;
+  object-fit: contain;
+}
+.live-host-air video.is-mirrored {
+  transform: scaleX(-1);
+}
+.live-host-air__top {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+.live-host-air__badge {
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--store-sale, #dc2626);
+  color: var(--store-on-sale, #fff);
+  font-weight: 700;
+}
+.live-host-air__time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.live-host-air__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Phones, on air: the camera fills the screen (over the bottom bar), time and controls laid over it. */
+@media (max-width: 767px) {
+  .live-host-air--on {
+    position: fixed;
+    z-index: calc(var(--ds-z-header) + 10);
+    inset: 0;
+    display: block;
+    margin: 0;
+    background: #000;
+  }
+  .live-host-air--on video {
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    object-fit: cover;
+  }
+  .live-host-air--on .live-host-air__top {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    padding: calc(var(--ds-space-3) + env(safe-area-inset-top)) var(--ds-space-4) var(--ds-space-6);
+    background: linear-gradient(rgb(0 0 0 / 0.65), transparent);
+    color: #fff;
+  }
+  .live-host-air--on .live-host-air__controls {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    justify-content: center;
+    padding: var(--ds-space-6) var(--ds-space-3)
+      calc(var(--ds-space-4) + env(safe-area-inset-bottom));
+    background: linear-gradient(transparent, rgb(0 0 0 / 0.65));
+  }
+  .live-host-air--on .ds-alert {
+    position: absolute;
+    top: 5rem;
+    right: var(--ds-space-3);
+    left: var(--ds-space-3);
+  }
+}

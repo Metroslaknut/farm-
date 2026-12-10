@@ -1,7 +1,8 @@
-import { StrictMode, Suspense, lazy } from 'react';
+import { StrictMode, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { App } from './App';
+import { AppErrorBoundary, LazyArea } from './app/AppErrorBoundary';
 import { PublicLayout } from './app/layouts/PublicLayout';
 import { AuthProvider } from './auth/AuthContext';
 import { TourProvider } from './tours/TourProvider';
@@ -42,115 +43,118 @@ installPageTitles();
 
 createRoot(root).render(
   <StrictMode>
-    <BrowserRouter>
-      {/* One session for the whole site: moving between areas must not re-check the sign-in. */}
-      <AuthProvider>
-        {/* Guided tours on any page (the overlay itself loads only when a tour is shown). */}
-        <TourProvider>
-          <Routes>
-            <Route element={<PublicLayout wide />}>
-              <Route path="/" element={<App />} />
-            </Route>
-            <Route
-              path="/admin/*"
-              element={
-                <Suspense fallback={<p role="status">Loading…</p>}>
-                  <AdminApp />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/farms/*"
-              element={
-                <Suspense fallback={<p role="status">Loading…</p>}>
-                  <FarmsApp />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/community/*"
-              element={
-                <Suspense fallback={<p role="status">Loading…</p>}>
-                  <CommunityApp />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/videos/*"
-              element={
-                <Suspense fallback={<p role="status">Loading…</p>}>
-                  <VideosApp />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/live/*"
-              element={
-                <Suspense fallback={<p role="status">Loading…</p>}>
-                  <LiveApp />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/shop/*"
-              element={
-                <Suspense fallback={<p role="status">Loading…</p>}>
-                  <ShopApp />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/market/*"
-              element={
-                <Suspense fallback={<p role="status">Loading…</p>}>
-                  <MarketApp />
-                </Suspense>
-              }
-            />
-            {/* Public: no sign-in needed (how to register and sign in is part of it). */}
-            <Route element={<PublicLayout />}>
+    {/* Root boundary: a lazy area that fails to load (old files gone after a deploy) offers a reload, not a white screen. */}
+    <AppErrorBoundary>
+      <BrowserRouter>
+        {/* One session for the whole site: moving between areas must not re-check the sign-in. */}
+        <AuthProvider>
+          {/* Guided tours on any page (the overlay itself loads only when a tour is shown). */}
+          <TourProvider>
+            <Routes>
+              <Route element={<PublicLayout wide />}>
+                <Route path="/" element={<App />} />
+              </Route>
               <Route
-                path="/help/*"
+                path="/admin/*"
                 element={
-                  <Suspense fallback={<p role="status">Loading…</p>}>
-                    <HelpApp />
-                  </Suspense>
+                  <LazyArea>
+                    <AdminApp />
+                  </LazyArea>
                 }
               />
-            </Route>
-            <Route
-              path="/notifications/*"
-              element={
-                <Suspense fallback={<p role="status">Loading…</p>}>
-                  <InboxApp area="notifications" />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/messages/*"
-              element={
-                <Suspense fallback={<p role="status">Loading…</p>}>
-                  <InboxApp area="messages" />
-                </Suspense>
-              }
-            />
-            {previewEnabled && (
               <Route
-                path="/design-system/*"
+                path="/farms/*"
                 element={
-                  <Suspense fallback={<p role="status">Loading…</p>}>
-                    <DesignSystem />
-                  </Suspense>
+                  <LazyArea>
+                    <FarmsApp />
+                  </LazyArea>
                 }
               />
-            )}
-            {/* Unknown URLs: a "page not found" page in the site layout (not the home page). */}
-            <Route element={<PublicLayout />}>
-              <Route path="*" element={<NotFoundPage />} />
-            </Route>
-          </Routes>
-        </TourProvider>
-      </AuthProvider>
-    </BrowserRouter>
+              <Route
+                path="/community/*"
+                element={
+                  <LazyArea>
+                    <CommunityApp />
+                  </LazyArea>
+                }
+              />
+              <Route
+                path="/videos/*"
+                element={
+                  <LazyArea>
+                    <VideosApp />
+                  </LazyArea>
+                }
+              />
+              <Route
+                path="/live/*"
+                element={
+                  <LazyArea>
+                    <LiveApp />
+                  </LazyArea>
+                }
+              />
+              <Route
+                path="/shop/*"
+                element={
+                  <LazyArea>
+                    <ShopApp />
+                  </LazyArea>
+                }
+              />
+              <Route
+                path="/market/*"
+                element={
+                  <LazyArea>
+                    <MarketApp />
+                  </LazyArea>
+                }
+              />
+              {/* Public: no sign-in needed (how to register and sign in is part of it). */}
+              <Route element={<PublicLayout />}>
+                <Route
+                  path="/help/*"
+                  element={
+                    <LazyArea>
+                      <HelpApp />
+                    </LazyArea>
+                  }
+                />
+              </Route>
+              <Route
+                path="/notifications/*"
+                element={
+                  <LazyArea>
+                    <InboxApp area="notifications" />
+                  </LazyArea>
+                }
+              />
+              <Route
+                path="/messages/*"
+                element={
+                  <LazyArea>
+                    <InboxApp area="messages" />
+                  </LazyArea>
+                }
+              />
+              {previewEnabled && (
+                <Route
+                  path="/design-system/*"
+                  element={
+                    <LazyArea>
+                      <DesignSystem />
+                    </LazyArea>
+                  }
+                />
+              )}
+              {/* Unknown URLs: a "page not found" page in the site layout (not the home page). */}
+              <Route element={<PublicLayout />}>
+                <Route path="*" element={<NotFoundPage />} />
+              </Route>
+            </Routes>
+          </TourProvider>
+        </AuthProvider>
+      </BrowserRouter>
+    </AppErrorBoundary>
   </StrictMode>,
 );

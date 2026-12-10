@@ -37,7 +37,7 @@ import {
   invalid,
   isDuplicateKey,
 } from '../community/shared';
-import { isSellerSide } from '../marketplace/common';
+import { isOnSellingTeam, isSellerSide } from '../marketplace/common';
 import { attachOrder, completeSaleForOrder, releaseForOrder } from '../marketplace/order-hooks';
 import { getNumberSetting } from '../settings/settings.service';
 import { useQuote } from '../shipping/quotes.service';
@@ -371,7 +371,7 @@ export async function createOrder(
   if (r.amountMinor !== neg.currentOfferMinor)
     throw err(409, 'ORDER_CHANGED', 'The agreed price does not match the reservation');
   // The buyer may have joined the selling farm's team since the deal was struck (pickup has no quote step to catch it).
-  if (await isSellerSide(actor.userId, listing.farmId))
+  if (await isOnSellingTeam(actor.userId, listing.farmId))
     throw err(409, 'OWN_LISTING', 'You cannot buy from your own farm');
   if (!listing.deliveryOptions.includes(input.fulfillment))
     throw invalid(

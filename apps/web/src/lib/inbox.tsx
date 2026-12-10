@@ -8,11 +8,8 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import {
-  createRealtimeClient,
-  type RealtimeClient,
-  type RealtimeState,
-} from '@farmplus/api-client/realtime';
+// Types only: the client itself (with socket.io) is loaded after sign-in, so the home page does not download it.
+import type { RealtimeClient, RealtimeState } from '@farmplus/api-client/realtime';
 import { REALTIME_EVENTS, type UnreadCounts } from '@farmplus/shared-types';
 import { api, refreshSession } from '../api';
 import { AuthContext } from '../auth/AuthContext';
@@ -68,32 +65,41 @@ export function InboxProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!signedIn) return; // (the values below fall back to "nothing" while signed out)
     refresh();
-    const rt = createRealtimeClient({
-      url: baseUrl,
-      getToken: tokenStore.getAccess,
-      refreshToken: refreshSession,
-    });
-    queueMicrotask(() => {
-      // (not synchronously inside the effect)
-      setClient(rt);
-      setState(rt.state);
-    });
-    const offState = rt.onState(setState);
-    const offUnread = rt.on(REALTIME_EVENTS.unread, (c: UnreadCounts) => setCounts(c));
-    const offResync = rt.onResync(refresh);
+    let stopped = false;
+    let rt: RealtimeClient | undefined;
+    const offs: (() => void)[] = [];
     const onFocus = () => {
       refresh();
-      rt.reconnect();
+      rt?.reconnect();
     };
     window.addEventListener('focus', onFocus);
     window.addEventListener('online', onFocus);
+    // The realtime client (socket.io) is its own chunk, fetched only once someone is signed in (code review M-08).
+    import('@farmplus/api-client/realtime')
+      .then(({ createRealtimeClient }) => {
+        if (stopped) return; // signed out (or unmounted) while the chunk loaded
+        const client = createRealtimeClient({
+          url: baseUrl,
+          getToken: tokenStore.getAccess,
+          refreshToken: refreshSession,
+        });
+        rt = client;
+        setClient(client);
+        setState(client.state);
+        offs.push(
+          client.onState(setState),
+          client.on(REALTIME_EVENTS.unread, (c: UnreadCounts) => setCounts(c)),
+          client.onResync(refresh),
+        );
+      })
+      // Without the chunk (offline, or a deploy removed it) the counters still come from the API on focus.
+      .catch(() => undefined);
     return () => {
+      stopped = true;
       window.removeEventListener('focus', onFocus);
       window.removeEventListener('online', onFocus);
-      offState();
-      offUnread();
-      offResync();
-      rt.close();
+      for (const off of offs) off();
+      rt?.close();
       setClient(null);
     };
   }, [signedIn, refresh]);

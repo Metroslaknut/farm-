@@ -35,7 +35,8 @@ function SpendingSummary({ farmId, params }: { farmId: string; params: Record<st
         query: { from: params['from'], to: params['to'], animalId: params['animalId'] },
         signal,
       }),
-    [farmId, params['from'], params['to'], params['animalId']],
+    [farmId],
+    { keepDataOn: [params['from'], params['to'], params['animalId']] },
   );
   if (!data) return null;
   const s = data.summary;
@@ -107,7 +108,8 @@ export default function RecordListPage({ config }: { config: KindConfig }) {
         signal,
       }),
     }),
-    [farmId, params, config.path],
+    [farmId, config.kind, config.path],
+    { keepDataOn: [params] },
   );
   // useAsync keeps the previous result while the next one loads: never show one kind's rows with another kind's
   // columns (the routes also remount this page per kind; this is the second guard).
@@ -272,13 +274,39 @@ export default function RecordListPage({ config }: { config: KindConfig }) {
       {loading && !data && <p role="status">{t('common.loading')}</p>}
       {data && (
         <>
-          <Table
-            caption={t(config.plural)}
-            columns={columns}
-            rows={data.items}
-            rowKey={(r) => r.id}
-            emptyMessage={t('rec.list.empty')}
-          />
+          <div className="fd-desktop-table">
+            <Table
+              caption={t(config.plural)}
+              columns={columns}
+              rows={data.items}
+              rowKey={(r) => r.id}
+              emptyMessage={t('rec.list.empty')}
+            />
+          </div>
+          <div className="fd-mobile-cards" aria-label={t(config.plural)}>
+            {data.items.length ? (
+              data.items.map((record: any) => (
+                <article className="ds-card fd-mobile-cards__item" key={record.id}>
+                  <h2>{columns[0]!.cell(record)}</h2>
+                  {columns.find((column) => !column.header)?.cell(record)}
+                  <dl>
+                    {columns.slice(1).flatMap((column) => {
+                      const value = column.cell(record);
+                      if (!column.header || value == null || value === '') return [];
+                      return [
+                        <div key={column.key}>
+                          <dt>{column.header}</dt>
+                          <dd>{value}</dd>
+                        </div>,
+                      ];
+                    })}
+                  </dl>
+                </article>
+              ))
+            ) : (
+              <p className="ds-card">{t('rec.list.empty')}</p>
+            )}
+          </div>
           <Pagination
             page={data.page}
             pageSize={data.pageSize}

@@ -1,5 +1,5 @@
 import type { ApiEnv } from '@farmplus/config/server';
-import { ACTIVE_LIVE_STATES, LiveSession, Media } from '../../models';
+import { ACTIVE_LIVE_STATES, AnimalPhoto, LiveSession, Media } from '../../models';
 import { recordAudit } from '../../services/audit.service';
 import {
   MAX_LIVE_DURATION_MS,
@@ -8,6 +8,7 @@ import {
   closeSession,
 } from './live.service';
 import type { VideoProvider } from './provider';
+import type { PhotoStorage } from '../animals/photo-storage';
 import { applyAsset } from './videos.service';
 
 const MIN = 60_000;
@@ -16,6 +17,7 @@ const PROCESSING_STUCK_MS = 6 * 60 * MIN;
 const REMOVED_RETENTION_MS = 30 * 24 * 60 * MIN;
 
 export interface CleanupReport {
+  communityPhotosDeleted: number;
   uploadsRecovered: number;
   uploadsExpired: number;
   processingFailed: number;
@@ -33,10 +35,11 @@ export interface CleanupReport {
  *  4. Live sessions: reconnect grace over, never started, or live beyond the maximum duration → ended; the provider input is removed
  */
 export async function runMediaCleanup(
-  deps: { env: ApiEnv; video: VideoProvider },
+  deps: { env: ApiEnv; video: VideoProvider; photos?: PhotoStorage | null },
   now = new Date(),
 ): Promise<CleanupReport> {
   const report: CleanupReport = {
+    communityPhotosDeleted: 0,
     uploadsRecovered: 0,
     uploadsExpired: 0,
     processingFailed: 0,
@@ -45,6 +48,29 @@ export async function runMediaCleanup(
     livesClosed: 0,
   };
   const { video } = deps;
+
+  const abandonedPhotos = await AnimalPhoto.find({
+    communityPostId: null,
+    communityExpiresAt: { $lte: now },
+  })
+    .select('key storage')
+    .limit(200);
+  for (const photo of abandonedPhotos) {
+    if (photo.storage === 'r2') {
+      if (!deps.photos) continue;
+      try {
+        await deps.photos.remove(photo.key);
+      } catch {
+        continue;
+      }
+    }
+    const deleted = await AnimalPhoto.deleteOne({
+      _id: photo._id,
+      communityPostId: null,
+      communityExpiresAt: { $lte: now },
+    });
+    report.communityPhotosDeleted += deleted.deletedCount;
+  }
 
   // 1. expired upload URLs
   const expired = await Media.find({

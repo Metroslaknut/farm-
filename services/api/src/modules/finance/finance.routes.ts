@@ -24,6 +24,7 @@ import { authenticate } from '../../middleware/authenticate';
 import { requirePermission } from '../../middleware/authorize';
 import { rateLimits } from '../../middleware/rate-limit';
 import { Payment } from '../../models';
+import { requirePasswordStepUp } from '../../services/step-up.service';
 import { signedWebhook } from '../orders/webhook-auth';
 import { listFinancialAudit, verifyAuditChain } from './audit';
 import { createRule, listRules, previewFee, updateRule } from './commission.service';
@@ -84,7 +85,7 @@ const idempotencyKey = (req: Request): string => {
 /** `/api/v1/payments` — the buyer starts and follows payments for their own orders. */
 export function paymentsRouter(ctx: AppContext): Router {
   const router = Router();
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'paymentsRouter');
   const d = financeDeps(ctx);
   router.use(authenticate(ctx));
 
@@ -134,7 +135,7 @@ export function paymentsRouter(ctx: AppContext): Router {
 /** `/api/v1/wallet` — the signed-in seller's own earnings balance, payout account and withdrawals. */
 export function walletRouter(ctx: AppContext): Router {
   const router = Router();
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'walletRouter');
   router.use(authenticate(ctx));
   router.use((_req, res, next) => {
     res.setHeader('cache-control', 'no-store');
@@ -149,13 +150,11 @@ export function walletRouter(ctx: AppContext): Router {
     res.json(await listMyTransactions(requireActor(req), q));
   });
   router.put('/payout-account', limits.money, async (req, res) => {
-    res.json({
-      payoutAccount: await setPayoutAccount(
-        requireActor(req),
-        parse(payoutAccountSchema, req.body),
-        ctx.mfaKey,
-      ),
-    });
+    const actor = requireActor(req);
+    // The password is checked and dropped here: it never reaches the stored (encrypted) destination.
+    const { currentPassword, ...account } = parse(payoutAccountSchema, req.body);
+    await requirePasswordStepUp(actor, currentPassword);
+    res.json({ payoutAccount: await setPayoutAccount(actor, account, ctx.mfaKey) });
   });
   router.get('/withdrawals', async (req, res) => {
     res.json(
@@ -166,8 +165,11 @@ export function walletRouter(ctx: AppContext): Router {
     );
   });
   router.post('/withdrawals', limits.money, async (req, res) => {
-    const { amountMinor } = parse(createWithdrawalSchema, req.body);
-    const r = await requestWithdrawal(requireActor(req), amountMinor, idempotencyKey(req));
+    const actor = requireActor(req);
+    const { amountMinor, currentPassword } = parse(createWithdrawalSchema, req.body);
+    const key = idempotencyKey(req);
+    await requirePasswordStepUp(actor, currentPassword);
+    const r = await requestWithdrawal(actor, amountMinor, key);
     res.status(r.replayed ? 200 : 201).json({ withdrawal: r.withdrawal, replayed: r.replayed });
   });
   router.post('/withdrawals/:id/cancel', limits.money, async (req, res) => {
@@ -179,7 +181,7 @@ export function walletRouter(ctx: AppContext): Router {
 /** `/api/v1/admin/finance` — every route names its own permission. */
 export function adminFinanceRouter(ctx: AppContext): Router {
   const router = Router();
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'adminFinanceRouter');
   const d = financeDeps(ctx);
   router.use(authenticate(ctx));
   router.use((_req, res, next) => {

@@ -28,6 +28,7 @@ import {
   type Session,
   type Staff,
   type TestHarness,
+  PASSWORD,
 } from '../helpers';
 import { shipWebhook } from '../orders-helpers';
 import { collectRoutes, installRouteRecorder } from '../qa/route-inventory';
@@ -121,7 +122,12 @@ async function makeRule(over: Record<string, unknown> = {}) {
   return res.body.rule as any;
 }
 
-const ACCOUNT = { bankCode: 'KBANK', accountNumber: '1234567890', accountName: 'Somchai Jaidee' };
+const ACCOUNT = {
+  bankCode: 'KBANK',
+  accountNumber: '1234567890',
+  accountName: 'Somchai Jaidee',
+  currentPassword: PASSWORD,
+};
 const enablePayouts = (min = 10_000) =>
   Promise.all([
     Setting.updateOne(
@@ -140,7 +146,7 @@ const wd = (s: Session, amountMinor: number, k: string = key('wd')) =>
     .post(`${API}/wallet/withdrawals`)
     .set(s.auth)
     .set('idempotency-key', k)
-    .send({ amountMinor });
+    .send({ amountMinor, currentPassword: PASSWORD });
 const sellerWalletOf = async (s: Session) =>
   (await Wallet.findOne({ kind: 'seller', ownerId: s.id }))!;
 

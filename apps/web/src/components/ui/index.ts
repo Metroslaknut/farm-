@@ -13,7 +13,7 @@ export { Card } from './Card';
 export { Badge, Alert, type Tone } from './Badge';
 export { Modal } from './Modal';
 export { DropdownMenu, type MenuItem } from './DropdownMenu';
-export { Table, type TableColumn, type TableSort } from './Table';
+export { Table, TableScroll, type TableColumn, type TableSort } from './Table';
 export { Spinner } from './Spinner';
 export { cx } from './cx';
 export { Pagination } from './Pagination';

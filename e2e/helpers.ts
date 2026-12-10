@@ -70,7 +70,7 @@ export async function signIn(page: Page, user: User, then = '/farms'): Promise<v
   await page.goto('/farms/sign-in');
   await page.getByLabel('Email or phone').fill(user.email);
   await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   // A farm owner without a farm is sent straight on to the (mandatory) farm setup; one with a farm lands on its
   // dashboard; anyone else on the farm list.
   await expect(page).toHaveURL(/\/farms(\/new|\/[a-f0-9]{24})?\/?$/);

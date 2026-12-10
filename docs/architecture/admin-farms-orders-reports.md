@@ -1,7 +1,8 @@
 # Plan: admin Farms, Orders and Reports pages
 
-**Status:** decisions D2 and D3 approved on 28 Nov 2026. **Orders (§3) is built** (read-only list + detail + audited
-contact reveal). Farms (§2), Reports (§4) and D1/D4 are still proposals.
+**Status: partly built.** Decisions D2 and D3 were approved on 28 Nov 2026. Built: **farms read-only** (see
+[§2](#2-farms-adminfarms-adminfarmsfarmid) → "Built"), **orders read-only** with the audited contact reveal (§3) and
+the **reports catalogue** (§4). D1 (archive/restore) and D4 are still proposals; see [§6](#6-decisions-needed).
 
 The three admin sections `/admin/farms`, `/admin/orders` and `/admin/reports` are placeholders today
 (`ModuleUnavailable`, see `docs/architecture/admin.md` → "Frontend"). This plan sets out what each page does, which API it
@@ -45,6 +46,23 @@ with its owner/managers; `farms.manage` staff can already act through the normal
 Owner filter: an exact e-mail uses the unique `users.email` index; a display-name search is a case-insensitive regex over
 `users` (no index, capped at 50 matches, same as the admin users list today). The matching ids then select farms
 through `farm_members` (`role: 'owner'`).
+
+**Built (farms read-only, phase 1):**
+
+- API: `GET /admin/farms` and `GET /admin/farms/:id` in `modules/admin/admin-farms.service.ts`, guarded by
+  `requireAnyPermission('farms.read', 'farms.manage')` (MFA-withheld → `403 MFA_REQUIRED`). The detail param is `:id`,
+  not `:farmId`: it is a platform route decided by permission, not a farm route decided by membership (the farm
+  isolation QA test expects 404 from every `:farmId` route for strangers). The detail goes through `loadFarmAccess`
+  (unknown id → 404) and reuses `getFarmDetail`, `listMembers` and `farmAnimalSummary`.
+- Query (`adminFarmListQuerySchema`): `q` (name, partial), `province` (exact, as stored — the Thai name the farm form
+  saves), `status`, `owner` (exact e-mail or partial display name, capped at 50 users), `from`/`to` (created),
+  `sortBy` `createdAt` | `name`, `order` (default newest first), `page`, `pageSize` ≤ 50. A single sort key, so the
+  `createdAt`, `name` and province indexes serve the sort.
+- Rows: name, owner, province, status, member count, animal count (not archived), created, archived. Detail: profile and
+  contact, owner, members with roles, per-status and per-type animal counts, latest activity (latest of the farm's
+  update, an animal change, an audited farm action), and the farm's audit trail (archive/restore and the rest) only for
+  `audit_logs.read`. The owner's e-mail is included only for staff who also hold `users.read`.
+- Not built: the archive/restore actions (D1) — the pages have no actions.
 
 ## 3. Orders (`/admin/orders`, `/admin/orders/:id`)
 
@@ -91,6 +109,17 @@ rather than adding `orders.read`.
 
 ## 4. Reports (`/admin/reports`)
 
+**Status: built** (web only, step 3 of §7). `apps/web/src/pages/admin/reports/index.tsx` lists one card per CSV export
+from the shared list `apps/web/src/pages/admin/analytics/exports.ts` (also used by `/admin/analytics`). Each card says
+what the file contains and which permission downloads it, has its own from/to dates (empty = the API's default last 30
+days; the chosen range is shown with the Thai/English date formatter) and downloads through the same `ExportButtons`
+helper as the analytics page. Cards are hidden with `useAuth().canAny` on the permissions of the dashboard section each
+export mirrors; that list mirrors the API's section rules (`analytics/admin.service.ts`), which still re-check every
+download, so it is only a UI convenience. The nav entry and route guard stay on `reports.read`; a viewer holding
+`reports.read` but no export permission sees an empty state. Tests: `apps/web/test/admin-reports.test.tsx`.
+
+Plan as approved:
+
 No new data and no new API: a catalogue page of the reports that already exist, each with what it contains, who may
 download it and a date range picker that calls the existing `GET /admin/analytics/export?section=…` (already
 permission-checked per section, audited and rate-limited). Sections the viewer may not export are hidden. Links to the
@@ -135,8 +164,8 @@ Each list query gets a `test/qa/query-plans.test.ts` case (IXSCAN, no COLLSCAN),
 
 1. **Orders read-only** (done, includes 5. contact reveal) — `GET /admin/orders`, `/admin/orders/:id`, the order index, page + tests (API, query plans,
    authz/permission snapshots, web unit tests, e2e: finance admin finds an order by number).
-2. **Farms read-only** — `GET /admin/farms`, `/admin/farms/:farmId`, province index, pages + tests.
-3. **Reports catalogue** — web only, on the existing export API.
+2. **Farms read-only** — `GET /admin/farms`, `/admin/farms/:id`, province index, pages + tests. **Built.**
+3. **Reports catalogue** — web only, on the existing export API. **Done** (see §4).
 4. **Platform archive/restore** (only if D1) — permission, endpoints, audit, owner notification, UI, tests.
 5. **Contact reveal** (only if D3) — endpoint, audit, UI.
 
