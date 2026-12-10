@@ -118,11 +118,14 @@ const startOfThaiDay = (d: Date) => thaiDayBegins(thaiToday(d.getTime()));
  *
  * The row starts as an `error` with code `in_flight` and is completed by `finishUsage`, so a call that never finishes
  * (crash) still counts against the quota and shows up as an error in the usage summary.
+ *
+ * Answers and actions (`assistant_action`) share the same daily limits: one model call is one unit, whichever it is.
  */
-async function reserveCall(
+export async function reserveCall(
   userId: string,
   provider: AiProvider,
   now: Date,
+  feature: 'assistant' | 'assistant_action' = 'assistant',
 ): Promise<Types.ObjectId | null> {
   const [platformMax, userMax] = await Promise.all([
     getNumberSetting('assistant.dailyLimit', 0, 1_000_000),
@@ -130,7 +133,7 @@ async function reserveCall(
   ]);
   if (platformMax < 1 || userMax < 1) return null;
   const row = await AiUsageLog.create({
-    feature: 'assistant',
+    feature,
     provider: provider.name,
     model: provider.model,
     status: 'error',
@@ -138,7 +141,7 @@ async function reserveCall(
     userId,
   });
   const base = {
-    feature: 'assistant' as const,
+    feature: { $in: ['assistant' as const, 'assistant_action' as const] },
     createdAt: { $gte: startOfThaiDay(now) },
     status: { $ne: 'skipped' as const },
   };
@@ -151,7 +154,7 @@ async function reserveCall(
   return null;
 }
 
-async function finishUsage(
+export async function finishUsage(
   id: Types.ObjectId,
   row: {
     model: string;
