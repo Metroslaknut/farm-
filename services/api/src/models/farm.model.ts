@@ -4,6 +4,7 @@ import {
   type FarmContact,
   type FarmLocation,
   type FarmStatus,
+  FARM_LIMITS,
 } from '@farmplus/shared-types';
 
 export interface FarmAttrs {
@@ -27,8 +28,8 @@ export interface FarmAttrs {
 
 const farmSchema = new Schema<FarmAttrs>(
   {
-    name: { type: String, required: true, trim: true },
-    description: { type: String, default: null },
+    name: { type: String, required: true, trim: true, maxlength: FARM_LIMITS.name },
+    description: { type: String, default: null, maxlength: FARM_LIMITS.description },
     status: { type: String, enum: FARM_STATUSES, default: 'active', index: true },
     location: { type: Schema.Types.Mixed, default: {} },
     contact: { type: Schema.Types.Mixed, default: {} },

@@ -126,8 +126,11 @@ describe('record form in a dialog', () => {
     expect(screen.getByRole('link', { name: 'Open it' }).getAttribute('href')).toBe(
       '/farms/f1/weights/w2',
     );
-    expect(await screen.findByText('260')).toBeTruthy(); // the list was fetched again
-    expect(screen.getByText('250')).toBeTruthy();
+    const table = within(screen.getByRole('region', { name: 'Weights (scrollable)' })).getByRole(
+      'table',
+    );
+    expect(await within(table).findByText('260')).toBeTruthy(); // the list was fetched again
+    expect(within(table).getByText('250')).toBeTruthy();
   });
 
   it('Cancel closes the dialog without saving', async () => {

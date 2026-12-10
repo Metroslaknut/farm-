@@ -230,6 +230,51 @@ export const TEMPLATES = {
     body: (p.count ?? 1) > 1 ? `${p.count} new messages.` : 'You have a new message.',
     link: p.link ?? '/messages',
   }),
+  'social.post_reacted': (p: { who: string; link?: string }): Rendered => ({
+    title: 'Someone reacted to your post',
+    body: `${p.who} reacted to your post.`,
+    link: p.link ?? '/community',
+  }),
+  'social.post_commented': (p: { who: string; link?: string }): Rendered => ({
+    title: 'New comment on your post',
+    body: `${p.who} commented on your post.`,
+    link: p.link ?? '/community',
+  }),
+  'social.comment_replied': (p: { who: string; link?: string }): Rendered => ({
+    title: 'New reply to your comment',
+    body: `${p.who} replied to your comment.`,
+    link: p.link ?? '/community',
+  }),
+  'social.post_shared': (p: { who: string; link?: string }): Rendered => ({
+    title: 'Your post was shared',
+    body: `${p.who} shared your post.`,
+    link: p.link ?? '/community',
+  }),
+  'social.mentioned': (p: { who: string; link?: string }): Rendered => ({
+    title: 'You were mentioned',
+    body: `${p.who} mentioned you in a post.`,
+    link: p.link ?? '/community',
+  }),
+  'social.story_reacted': (p: { who: string; link?: string }): Rendered => ({
+    title: 'Someone reacted to your story',
+    body: `${p.who} reacted to your story.`,
+    link: p.link ?? '/community',
+  }),
+  'social.story_replied': (p: { who: string; link?: string }): Rendered => ({
+    title: 'New reply to your story',
+    body: `${p.who} replied to your story.`,
+    link: p.link ?? '/community',
+  }),
+  'social.live_started': (p: { who: string; title: string; link?: string }): Rendered => ({
+    title: `${p.who} is live`,
+    body: p.title,
+    link: p.link ?? '/live',
+  }),
+  'social.follower_new': (p: { who: string; link?: string }): Rendered => ({
+    title: 'New follower',
+    body: `${p.who} started following you.`,
+    link: p.link ?? '/community',
+  }),
 } satisfies Record<NotificationType, (p: never) => Rendered>;
 
 export type TemplateParams<T extends NotificationType> = Parameters<(typeof TEMPLATES)[T]>[0];

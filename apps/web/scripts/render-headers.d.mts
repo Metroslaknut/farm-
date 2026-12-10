@@ -1,5 +1,7 @@
 export const THIRD_PARTY_CONNECT: string[];
 export const THIRD_PARTY_FRAMES: string[];
+export const ANY_STREAM_HOST: string;
+export function streamHostOf(customerCode: string | undefined): string;
 export function originOf(url: string | undefined, label: string): string | null;
 export function inlineScriptHashes(html: string): string[];
 export function buildCsp(options: {
@@ -11,6 +13,8 @@ export function buildHeaders(options: {
   html: string;
   apiBase?: string | undefined;
   mediaHosts?: string[] | undefined;
+  /** CLOUDFLARE_STREAM_CUSTOMER_CODE: narrows the Stream wildcard to this deployment's host. */
+  streamCustomerCode?: string | undefined;
 }): {
   headers: string;
   redirects: string;

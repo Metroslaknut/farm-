@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router-dom';
 import { PublicLayout } from '../../app/layouts/PublicLayout';
+import NotFoundPage from '../NotFoundPage';
 import RequireSignIn from '../farms/RequireSignIn';
 import MessagesPage from './MessagesPage';
 import NotificationsPage from './NotificationsPage';
@@ -19,6 +20,8 @@ export default function InboxApp({ area }: { area: 'notifications' | 'messages' 
             </>
           )}
         </Route>
+        {/* Unknown paths in this area: "page not found" (not an empty page under the header). */}
+        <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
   );

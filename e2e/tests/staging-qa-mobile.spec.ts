@@ -114,10 +114,17 @@ test('signed in: header and the pages fixed in the staging QA round do not scrol
     '/market',
     '/shop',
     `/farms/${farmId}/edit`,
+    `/farms/${farmId}/animals`,
+    `/farms/${farmId}/weights`,
+    `/farms/${farmId}/dashboard`,
     `/farms/${farmId}/animals/${animalId}/growth`,
     `/farms/${farmId}/expenses/${expenseId}`,
   ]) {
     await page.goto(path);
     await expectNoSidewaysScroll(page, path);
+    if (path.endsWith('/animals') || path.endsWith('/weights'))
+      await expect(page.locator('.fd-mobile-cards')).toBeVisible();
+    if (path.endsWith('/dashboard'))
+      await expect(page.locator('.an-mobile-cards').first()).toBeVisible();
   }
 });

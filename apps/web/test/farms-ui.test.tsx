@@ -210,21 +210,20 @@ describe('AnimalListPage', () => {
 
   it('renders rows with status, archived marker and a sortable, captioned table', async () => {
     setup();
-    expect(await screen.findByRole('link', { name: 'A-00001' })).toBeTruthy();
-    expect(screen.getByRole('table', { name: 'Animals' })).toBeTruthy();
-    expect(
-      within(screen.getByRole('table', { name: 'Animals' })).getByText('For sale'),
-    ).toBeTruthy();
-    expect(
-      within(screen.getByRole('table', { name: 'Animals' })).getByText('Archived'),
-    ).toBeTruthy();
+    const table = within(await screen.findByRole('table', { name: 'Animals' }));
+    expect(table.getByRole('link', { name: 'A-00001' })).toBeTruthy();
+    expect(table.getByText('For sale')).toBeTruthy();
+    expect(table.getByText('Archived')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Register animal' })).toBeTruthy();
     expect(screen.getByText('1–15 of 40')).toBeTruthy();
+    const cards = document.querySelector('.fd-mobile-cards');
+    expect(cards?.textContent).toContain('A-00001');
+    expect(cards?.textContent).toContain('Bua');
   });
 
   it('filters and pagination are sent to the API as query parameters', async () => {
     const seen = setup();
-    await screen.findByRole('link', { name: 'A-00001' });
+    await screen.findByRole('table', { name: 'Animals' });
     await userEvent.selectOptions(screen.getByLabelText('Type'), T2);
     await waitFor(() =>
       expect(seen.at(-1)).toMatchObject({ animalTypeId: T2, page: '1', pageSize: 15 }),
@@ -244,7 +243,7 @@ describe('AnimalListPage', () => {
       'GET /farms/f1/animals': () => ({ items: rows, page: 1, pageSize: 15, total: 2 }),
     });
     renderAt('/farms/f1/animals', '/farms/:farmId/animals', <AnimalListPage />);
-    await screen.findByRole('link', { name: 'A-00001' });
+    await screen.findByRole('table', { name: 'Animals' });
     expect(screen.queryByRole('link', { name: 'Register animal' })).toBeNull();
   });
 });
@@ -488,7 +487,7 @@ describe('farms in Thai', () => {
       }),
     });
     renderAt('/farms/f1/animals', '/farms/:farmId/animals', <AnimalListPage />);
-    expect(await screen.findByRole('link', { name: 'A-00001' })).toBeTruthy();
+    await screen.findByRole('table', { name: 'สัตว์' });
     expect(screen.getByRole('heading', { name: 'สัตว์' })).toBeTruthy();
     const table = within(screen.getByRole('table', { name: 'สัตว์' }));
     expect(table.getByText('ประกาศขาย')).toBeTruthy();

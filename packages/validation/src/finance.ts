@@ -1,15 +1,14 @@
 import { z } from 'zod';
 import { COMMISSION_LIMITS } from '@farmplus/shared-types';
+import { CONTROL_CHARS_MESSAGE, noControlChars } from './text';
 
 const objectId = z.string().regex(/^[0-9a-f]{24}$/, 'Invalid id');
-// eslint-disable-next-line no-control-regex
-const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F‪-‮⁦-⁩]/;
 const text = (max: number) =>
   z
     .string()
     .trim()
     .max(max, `At most ${max} characters`)
-    .refine((v) => !CONTROL.test(v), 'Contains characters that are not allowed');
+    .refine(noControlChars(), CONTROL_CHARS_MESSAGE);
 const minor = z.number().int('Whole satang only').min(0).max(1_000_000_000_000);
 const date = z.string().datetime({ offset: true, message: 'Use an ISO date-time' });
 
@@ -87,6 +86,11 @@ export const reconcileSchema = z
   .strict();
 
 // ---- payout account & withdrawals
+/**
+ * Password step-up (docs/architecture/auth.md): changing the payout account or withdrawing needs the current password.
+ * Optional here so that a request without it is answered with `RECENT_SIGN_IN_REQUIRED` rather than a field error.
+ */
+const currentPassword = z.string().min(1).max(128).optional();
 export const payoutAccountSchema = z
   .object({
     bankCode: z
@@ -98,10 +102,11 @@ export const payoutAccountSchema = z
       .trim()
       .regex(/^\d{8,20}$/, 'Account number must be 8–20 digits'),
     accountName: text(100).min(2, 'Enter the account holder name'),
+    currentPassword,
   })
   .strict();
 export const createWithdrawalSchema = z
-  .object({ amountMinor: z.number().int().positive().max(1_000_000_000_000) })
+  .object({ amountMinor: z.number().int().positive().max(1_000_000_000_000), currentPassword })
   .strict();
 
 // ---- list queries

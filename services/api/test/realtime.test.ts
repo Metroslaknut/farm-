@@ -14,6 +14,7 @@ import { attachRealtime, closeRealtime, RT_LIMITS } from '../src/modules/realtim
 import { createWorld, SHIPPING, type World } from './commerce-fixtures';
 import {
   addFarmMember,
+  createFarmer,
   createUser,
   login,
   mkAnimal,
@@ -99,6 +100,8 @@ const waitFor = async (cond: () => boolean, ms = 3000) => {
 const quiet = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 const join = (socket: Socket, conversationId: unknown): Promise<any> =>
   socket.timeout(2000).emitWithAck(REALTIME_EVENTS.joinConversation, { conversationId });
+const joinLive = (socket: Socket, liveId: unknown): Promise<any> =>
+  socket.timeout(2000).emitWithAck(REALTIME_EVENTS.joinLive, { liveId });
 
 async function shop() {
   const d = await w.deal({ delivery: false });
@@ -168,10 +171,13 @@ describe('connection authentication', () => {
   it('ends a live connection when its access token expires', async () => {
     const u = await createUser(h.app);
     const claims = await h.ctx.signer.verifyAccess(u.accessToken);
-    const short = await new TokenSigner(h.env.JWT_ACCESS_SECRET, 1).signAccess(claims);
+    // JWT `exp` is in whole seconds, so a 1 s token can have almost no life left by the time the socket connects
+    // (it then fails at the handshake on a slow runner). 3 s leaves at least 2 s to connect; it expires within 3 s.
+    const short = await new TokenSigner(h.env.JWT_ACCESS_SECRET, 3).signAccess(claims);
     const socket = await connect(short);
+    expect(socket.connected).toBe(true);
     const expired = collect(socket, REALTIME_EVENTS.authExpired);
-    await waitFor(() => !socket.connected, 4000);
+    await waitFor(() => !socket.connected, 8000);
     expect(expired[0]).toMatchObject({
       reason: expect.stringMatching(/token_expired|session_ended/),
     });
@@ -196,6 +202,7 @@ describe('private user channel', () => {
       params: { orderNo: 'RT-1' },
       eventKey: 'rt:1',
     });
+
     await notify({
       to: [a.id],
       type: 'order.placed',
@@ -233,6 +240,39 @@ describe('private user channel', () => {
     });
     await quiet();
     expect(seen).toEqual([]);
+  });
+});
+
+describe('authorized live rooms', () => {
+  it('joins live rooms only when visible and removes follower access immediately on unfollow', async () => {
+    const host = await createFarmer(h.app);
+    const fan = await createUser(h.app);
+    const stranger = await createUser(h.app);
+    const created = await post(host, '/live', { title: 'Private audience', access: 'followers' });
+    expect(created.status).toBe(201);
+    const liveId = created.body.live.id as string;
+    const fanSocket = await connect(fan.accessToken);
+    const strangerSocket = await connect(stranger.accessToken);
+
+    expect(await joinLive(fanSocket, liveId)).toMatchObject({ ok: false, error: 'NOT_FOUND' });
+    expect(await joinLive(strangerSocket, liveId)).toMatchObject({
+      ok: false,
+      error: 'NOT_FOUND',
+    });
+    await post(fan, `/users/${host.id}/follow`);
+    expect(await joinLive(fanSocket, liveId)).toMatchObject({ ok: true });
+
+    const fanEvents = collect(fanSocket, REALTIME_EVENTS.liveComment);
+    const strangerEvents = collect(strangerSocket, REALTIME_EVENTS.liveComment);
+    hub.toLive(liveId, REALTIME_EVENTS.liveComment, { liveId, body: 'visible to followers' });
+    await waitFor(() => fanEvents.length === 1);
+    expect(strangerEvents).toHaveLength(0);
+
+    await request(h.app).delete(`${API}/users/${host.id}/follow`).set(fan.auth);
+    await quiet();
+    hub.toLive(liveId, REALTIME_EVENTS.liveComment, { liveId, body: 'access revoked' });
+    await quiet();
+    expect(fanEvents).toHaveLength(1);
   });
 });
 

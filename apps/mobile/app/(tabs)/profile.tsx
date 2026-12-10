@@ -15,6 +15,9 @@ import {
 } from '@/components/ui';
 import { useAsync } from '@/hooks/useAsync';
 import { useT } from '@/i18n';
+import { confirmAction } from '@/lib/confirm';
+import { errorText } from '@/lib/messages';
+import { theme } from '@/theme';
 
 const ROLE_KEYS = [
   'super_admin',
@@ -77,6 +80,7 @@ export default function ProfileTab() {
         />
       </Card>
       <ProfileFarms />
+      <QuickUnlockCard />
       <Card>
         <LanguageSwitch />
       </Card>
@@ -91,6 +95,61 @@ export default function ProfileTab() {
         }}
       />
     </Screen>
+  );
+}
+
+/** Sign in with a PIN on this phone: set it up, or turn it off. Hidden where the phone cannot keep a device key. */
+function QuickUnlockCard() {
+  const { quickUnlock, turnOffQuickUnlock } = useAuth();
+  const router = useRouter();
+  const t = useT('profile');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const manage = (
+    <Button
+      title={t('quickUnlock.manage')}
+      variant="ghost"
+      onPress={() => router.push('/security')}
+    />
+  );
+  // Without quick unlock here, Security still lists the devices and signs out everywhere.
+  if (!quickUnlock.available) return <Card>{manage}</Card>;
+  const on = Boolean(quickUnlock.device);
+  return (
+    <Card>
+      <Text variant="heading">{t('quickUnlock.title')}</Text>
+      <Text muted>{on ? t('quickUnlock.on') : t('quickUnlock.off')}</Text>
+      {error ? <Text color={theme.colors.error.fg}>{error}</Text> : null}
+      {on ? (
+        <Button
+          title={t('quickUnlock.turnOff')}
+          variant="secondary"
+          loading={busy}
+          onPress={async () => {
+            if (
+              !(await confirmAction(
+                t('quickUnlock.turnOff'),
+                t('quickUnlock.turnOffConfirm'),
+                t('quickUnlock.turnOff'),
+              ))
+            )
+              return;
+            setBusy(true);
+            setError(undefined);
+            try {
+              await turnOffQuickUnlock();
+            } catch (e) {
+              setError(errorText(e));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        />
+      ) : (
+        <Button title={t('quickUnlock.setup')} onPress={() => router.push('/pin-setup')} />
+      )}
+      {manage}
+    </Card>
   );
 }
 

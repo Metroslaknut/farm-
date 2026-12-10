@@ -30,7 +30,7 @@ function sendCsv(res: Response, data: ExportData): void {
 /** `/api/v1/farms/:farmId/dashboard` — the farm dashboard and its CSV export. Sections follow the caller's farm permissions. */
 export function farmDashboardRouter(ctx: AppContext): Router {
   const router = Router({ mergeParams: true });
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'farmDashboardRouter');
   router.get('/', limits.dashboard, async (req, res) => {
     const { access } = await farmContext(req);
     res.setHeader('cache-control', 'no-store');
@@ -91,7 +91,7 @@ const adminDenied = (actor: ReturnType<typeof requireActor>) =>
 /** `/api/v1/admin/analytics` — the platform dashboard. Every section names the permission it needs; the CSV export mirrors them. */
 export function adminAnalyticsRouter(ctx: AppContext): Router {
   const router = Router();
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'adminAnalyticsRouter');
   router.use(authenticate(ctx));
   router.get('/', limits.dashboard, async (req, res) => {
     const actor = requireActor(req);

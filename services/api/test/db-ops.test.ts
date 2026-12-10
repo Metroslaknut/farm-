@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import mongoose from 'mongoose';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AuditLog, Notification, Setting, User } from '../src/models';
+import { AuditLog, Notification, Post, Setting, User } from '../src/models';
 import { notify } from '../src/modules/notifications/service';
 import { createBackup, readManifest, restoreBackup, verifyBackup } from '../src/ops/backup';
 import { checkIndexes } from '../src/ops/indexes';
@@ -177,6 +177,31 @@ describe('migrations', () => {
     expect(MIGRATIONS[0]!.id).toBe('0001-baseline');
     expect(new Set(MIGRATIONS.map((x) => x.id)).size).toBe(MIGRATIONS.length);
     expect([...MIGRATIONS.map((x) => x.id)].sort()).toEqual(MIGRATIONS.map((x) => x.id));
+  });
+
+  it('0006 creates the feed indexes exactly as the Post model declares them, and is idempotent', async () => {
+    const { MIGRATIONS } = await import('../src/db/migrations');
+    const migration = MIGRATIONS.find((m) => m.id === '0006-post-feed-indexes')!;
+    const target = freshDb();
+    await target.collection('posts').insertOne({ status: 'published' });
+    const log: string[] = [];
+    await migration.up({ db: target, log: (m) => log.push(m) });
+    await migration.up({ db: target, log: (m) => log.push(m) });
+    expect(log).toEqual([
+      'created post_feed_recent',
+      'created post_feed_engagement',
+      'post_feed_recent already exists',
+      'post_feed_engagement already exists',
+    ]);
+    const created = new Map(
+      (await target.collection('posts').indexes()).map((index) => [index.name, index.key]),
+    );
+    const declared = Post.schema
+      .indexes()
+      .filter(([, options]) => String(options.name).startsWith('post_feed_'));
+    expect(declared).toHaveLength(2);
+    for (const [key, options] of declared) expect(created.get(options.name!)).toEqual(key);
+    expect(await target.collection('posts').countDocuments()).toBe(1);
   });
 });
 

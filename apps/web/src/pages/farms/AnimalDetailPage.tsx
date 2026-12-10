@@ -71,7 +71,8 @@ export default function AnimalDetailPage() {
       api.request<{ animal: AnimalDetail }>('GET', `/farms/${farmId}/animals/${animalId}`, {
         signal,
       }),
-    [farmId, animalId, version],
+    [farmId, animalId],
+    { keepDataOn: [version] },
   );
   const [archiving, setArchiving] = useState(false);
   const [reason, setReason] = useState('');

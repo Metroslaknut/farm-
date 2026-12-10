@@ -72,6 +72,9 @@ export function useAdminI18n() {
     dateTime: (iso: string | null | undefined): string =>
       (iso && formatDateTime(iso, locale)) || '—',
     number: (value: number): string => formatNumber(value, locale),
+    /** A rate in basis points as a percentage number with two decimals (`250` → `2.50`), without the % sign. */
+    percentOfBps: (bps: number): string =>
+      formatNumber(bps / 100, locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
   };
 }
 

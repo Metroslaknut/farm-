@@ -50,7 +50,8 @@ export default function AnimalListPage() {
         query: { ...params, pageSize: PAGE_SIZE },
         signal,
       }),
-    [farmId, params],
+    [farmId],
+    { keepDataOn: [params] },
   );
 
   const groups =
@@ -208,15 +209,36 @@ export default function AnimalListPage() {
       {loading && !data && <p role="status">{t('animals.loading')}</p>}
       {data && (
         <>
-          <Table
-            caption={t('animals.title')}
-            columns={columns}
-            rows={data.items}
-            rowKey={(a) => a.id}
-            sort={{ by: params['sortBy']!, order: params['order'] === 'asc' ? 'asc' : 'desc' }}
-            onSortChange={(s) => setParams({ sortBy: s.by, order: s.order })}
-            emptyMessage={t('animals.empty')}
-          />
+          <div className="fd-desktop-table">
+            <Table
+              caption={t('animals.title')}
+              columns={columns}
+              rows={data.items}
+              rowKey={(a) => a.id}
+              sort={{ by: params['sortBy']!, order: params['order'] === 'asc' ? 'asc' : 'desc' }}
+              onSortChange={(s) => setParams({ sortBy: s.by, order: s.order })}
+              emptyMessage={t('animals.empty')}
+            />
+          </div>
+          <div className="fd-mobile-cards" aria-label={t('animals.title')}>
+            {data.items.length === 0 ? (
+              <p className="ds-card">{t('animals.empty')}</p>
+            ) : (
+              data.items.map((animal) => (
+                <article className="ds-card fd-mobile-cards__item" key={animal.id}>
+                  <h2>{columns[0]!.cell(animal)}</h2>
+                  <dl>
+                    {columns.slice(1).map((column) => (
+                      <div key={column.key}>
+                        <dt>{column.header}</dt>
+                        <dd>{column.cell(animal)}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </article>
+              ))
+            )}
+          </div>
           <Pagination
             page={data.page}
             pageSize={data.pageSize}

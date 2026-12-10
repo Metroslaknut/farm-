@@ -183,11 +183,13 @@ export function ManageListingPage() {
   const base = `/farms/${farmId}/listings/${id}`;
   const listing = useAsync(
     (signal) => api.request<{ listing: ListingDTO }>('GET', base, { signal }),
-    [base, version],
+    [base],
+    { keepDataOn: [version] },
   );
   const events = useAsync(
     (signal) => api.request<{ events: ListingEventDTO[] }>('GET', `${base}/events`, { signal }),
-    [base, version],
+    [base],
+    { keepDataOn: [version] },
   );
   const offers = usePagedList<NegotiationDTO>(`/farms/${farmId}/negotiations`, {
     listingId: id,

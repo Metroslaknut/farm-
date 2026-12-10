@@ -98,6 +98,9 @@ export const PLATFORM_FARM_PERMISSIONS = {
 } as const satisfies Record<string, readonly FarmPermission[]>;
 
 export const FARM_STATUSES = ['active', 'archived'] as const;
+
+/** Farm text limits (validation and the farm model share these). */
+export const FARM_LIMITS = { name: 120, description: 1000 } as const;
 export type FarmStatus = (typeof FARM_STATUSES)[number];
 
 export interface FarmLocation {

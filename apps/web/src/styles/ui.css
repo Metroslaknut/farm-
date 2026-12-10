@@ -258,6 +258,74 @@
   margin-top: var(--ds-space-5);
 }
 
+/* Sheet dialog (Modal fullscreenOnPhone): fixed header, scrolling body, footer at the bottom. */
+.ds-modal--sheet {
+  width: min(31.25rem, calc(100vw - 2rem));
+  padding: 0;
+}
+.ds-modal--sheet[open] {
+  display: flex;
+  flex-direction: column;
+}
+.ds-modal__header--sheet {
+  align-items: center;
+  padding: var(--ds-space-3) var(--ds-space-4);
+  border-bottom: 1px solid var(--ds-border);
+}
+.ds-modal__header--sheet .ds-modal__title {
+  flex: 1;
+  margin: 0;
+  font-size: var(--ds-text-lg);
+}
+.ds-modal__body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--ds-space-4);
+}
+.ds-modal--sheet .ds-modal__footer {
+  margin: 0;
+  padding: var(--ds-space-3) var(--ds-space-4);
+  border-top: 1px solid var(--ds-border);
+}
+.ds-modal__primary {
+  display: inline-flex;
+}
+@media (max-width: 767px) {
+  .ds-modal--sheet {
+    width: 100dvw;
+    max-width: 100dvw;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .ds-modal__header--sheet {
+    /* Room on the right for the main button placed there. */
+    padding: calc(var(--ds-space-3) + env(safe-area-inset-top)) 7.5rem var(--ds-space-3)
+      var(--ds-space-2);
+    background: var(--ds-surface);
+  }
+  .ds-modal__header--sheet .ds-modal__title {
+    text-align: center;
+  }
+  .ds-modal__primary {
+    position: absolute;
+    top: calc(var(--ds-space-2) + env(safe-area-inset-top));
+    right: var(--ds-space-3);
+    z-index: 1;
+  }
+  .ds-modal--sheet .ds-modal__footer {
+    padding-bottom: calc(var(--ds-space-3) + env(safe-area-inset-bottom));
+  }
+  /* Only the main button there: nothing left at the bottom. */
+  .ds-modal--sheet .ds-modal__footer:has(> .ds-modal__primary:only-child) {
+    padding: 0;
+    border: 0;
+  }
+}
+
 /* ---- Dropdown menu ---- */
 .ds-dropdown {
   position: relative;

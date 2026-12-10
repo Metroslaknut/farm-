@@ -5,7 +5,9 @@
 - **apps/web**, **apps/mobile** — presentation only. No business logic, no direct DB access. They talk to the
   API through `@farmplus/api-client`.
 - **services/api** — Express REST API under `/api/v1` (plus an unversioned `/health` for infrastructure
-  probes). Planned layering per feature: `routes → controllers → services → models`, with Zod validation.
+  probes). Layering per feature: `routes → services → models`, with Zod validation in the routes. A separate
+  `*.controller.ts` exists only where the handlers grew large (farms, animals, animal types, admin, registrations,
+  roles, settings); everywhere else the route handlers call the service directly.
 - **services/worker** — background process; `WorkerRuntime` provides a job registry. Redis + BullMQ arrive
   with the first Part that needs queues.
 - **packages/** — shared code. `shared-types` (interfaces) ← `validation` (Zod schemas that must satisfy

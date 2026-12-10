@@ -7,6 +7,7 @@ const request = vi.hoisted(() => vi.fn());
 const download = vi.hoisted(() => vi.fn());
 vi.mock('../src/api', () => ({ api: { request, download } }));
 
+import { formatBaht as sharedFormatBaht } from '@farmplus/shared-utils';
 import { formatBaht, formatMetric } from '../src/components/analytics/format';
 import FarmDashboardPage from '../src/pages/farms/FarmDashboardPage';
 import AnalyticsPage from '../src/pages/admin/analytics';
@@ -123,6 +124,11 @@ describe('formatting', () => {
     expect(formatMetric(12.5, 'percent')).toBe('12.5%');
     expect(formatMetric(1000, 'g_per_day')).toBe('1,000 g/day');
   });
+
+  it('uses the one shared baht formatter (I-09): refunds and losses read -฿, as everywhere else', () => {
+    expect(formatBaht).toBe(sharedFormatBaht);
+    expect(formatMetric(-1_250, 'minor_thb')).toBe('-฿12.50');
+  });
 });
 
 describe('farm dashboard page', () => {
@@ -132,6 +138,9 @@ describe('farm dashboard page', () => {
     expect(within(animals).getAllByText('Animals on the farm').length).toBeGreaterThan(0);
     expect(within(animals).getByText('5')).toBeTruthy();
     expect(within(animals).getByRole('table', { name: 'By type and status' })).toBeTruthy();
+    const cards = animals.querySelector('.an-mobile-cards');
+    expect(cards?.textContent).toContain('Buffalo');
+    expect(cards?.textContent).toContain('4');
     const sales = screen.getByRole('region', { name: 'Sales' });
     expect(within(sales).getByText('฿96,000.00')).toBeTruthy();
     expect(within(sales).getByText('฿4,800.00')).toBeTruthy();

@@ -1,0 +1,184 @@
+.community-composer-launcher {
+  padding: var(--ds-space-4);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-surface);
+}
+.community-composer-launcher__row,
+.community-composer-launcher__actions,
+.community-composer__tools {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-3);
+}
+.community-composer-launcher__row > button {
+  flex: 1;
+  min-height: 44px;
+  padding-inline: var(--ds-space-4);
+  border: 1px solid var(--ds-border);
+  border-radius: 999px;
+  background: var(--ds-surface-2);
+  color: var(--ds-text-muted);
+  text-align: left;
+  cursor: pointer;
+}
+.community-composer-launcher__avatar {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--ds-primary);
+  color: var(--ds-on-primary);
+  font-weight: 700;
+}
+/* Photo · Video · Live: three equal buttons across the card. */
+.community-composer-launcher__actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ds-space-1);
+  margin-top: var(--ds-space-3);
+  padding-top: var(--ds-space-2);
+  border-top: 1px solid var(--ds-border);
+}
+.community-composer-launcher__actions > button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ds-space-2);
+  border: 0;
+  border-radius: var(--ds-radius-md);
+  padding-inline: var(--ds-space-2);
+  background: transparent;
+  color: var(--ds-text-muted);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.community-composer-launcher__actions > button:hover {
+  background: var(--ds-surface-2);
+}
+.community-composer {
+  display: grid;
+  gap: var(--ds-space-4);
+}
+.community-composer__error {
+  margin: 0;
+  color: var(--ds-danger-fg);
+}
+.community-composer__tools {
+  flex-wrap: wrap;
+}
+.community-composer__poll {
+  display: grid;
+  gap: var(--ds-space-3);
+  min-width: 0;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-md);
+  padding: var(--ds-space-3);
+}
+.community-poll {
+  display: grid;
+  gap: var(--ds-space-2);
+  margin-block: var(--ds-space-3);
+}
+.community-poll h3 {
+  margin: 0;
+  font-size: var(--ds-text-md);
+}
+.community-poll__option {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: var(--ds-space-2);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-md);
+  padding: var(--ds-space-2);
+}
+.community-poll__result {
+  position: relative;
+  display: flex;
+  min-width: 5rem;
+  flex: 1;
+  justify-content: flex-end;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--ds-surface-2);
+}
+.community-poll__result > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: color-mix(in srgb, var(--ds-primary) 25%, transparent);
+}
+.community-poll__result > b {
+  position: relative;
+  padding-inline: var(--ds-space-2);
+  font-size: var(--ds-text-xs);
+}
+.community-composer__media {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--ds-space-3);
+}
+.community-composer__item {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-md);
+}
+.community-composer__item > img,
+.community-composer__item > video {
+  display: block;
+  width: 100%;
+  max-height: 16rem;
+  aspect-ratio: 16 / 10;
+  object-fit: contain;
+  background: #111;
+}
+.community-composer__item > div {
+  display: grid;
+  gap: var(--ds-space-2);
+  padding: var(--ds-space-3);
+}
+.community-composer__item progress {
+  width: 100%;
+  min-height: 8px;
+}
+/* "Go live" popup: camera preview and its controls. */
+.community-live-setup {
+  display: grid;
+  gap: var(--ds-space-4);
+}
+.community-live-setup__preview {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  aspect-ratio: 3 / 4;
+  max-height: 50dvh;
+  place-items: center;
+  border-radius: var(--ds-radius-md);
+  background: #111;
+  color: #fff;
+}
+.community-live-setup__preview video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.community-live-setup__preview video.is-mirrored {
+  transform: scaleX(-1);
+}
+.community-live-setup__preview > p {
+  position: absolute;
+  margin: 0;
+  padding: var(--ds-space-4);
+  text-align: center;
+}
+.community-live-setup__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2);
+}

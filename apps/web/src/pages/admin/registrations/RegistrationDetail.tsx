@@ -66,7 +66,8 @@ export default function RegistrationDetail() {
       api.request<{ registration: RegistrationSummary }>('GET', `/admin/registrations/${id}`, {
         signal,
       }),
-    [id, version],
+    [id],
+    { keepDataOn: [version] },
   );
   if (error)
     return (

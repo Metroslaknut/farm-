@@ -1,4 +1,5 @@
-import { Route, Routes } from 'react-router-dom';
+import type { ComponentType } from 'react';
+import { Route, Routes, useParams } from 'react-router-dom';
 import { PublicLayout } from '../../app/layouts/PublicLayout';
 import AnimalDetailPage from './AnimalDetailPage';
 import AnimalFormPage from './AnimalFormPage';
@@ -36,6 +37,15 @@ import RecordListPage from './records/RecordListPage';
 import { KIND_LIST } from './records/recordConfigs';
 import NotFoundPage from '../NotFoundPage';
 
+/**
+ * A page for one animal, started afresh for each animal: following a parent or offspring link must not keep the
+ * previous animal's form drafts (media, archive reason) or other page state (code review 2026-11-30 M-07).
+ */
+function PerAnimal({ page: Page }: { page: ComponentType }) {
+  const { animalId } = useParams();
+  return <Page key={animalId} />;
+}
+
 /** Everything under /farms: sign-in and farm setup (public layout), then farm management in the dashboard layout. */
 export default function FarmsApp() {
   return (
@@ -72,17 +82,35 @@ export default function FarmsApp() {
             <Route path=":farmId/dashboard" element={<FarmDashboardPage />} />
             <Route path=":farmId/animals" element={<AnimalListPage />} />
             <Route path=":farmId/animals/new" element={<AnimalFormPage />} />
-            <Route path=":farmId/animals/:animalId" element={<AnimalDetailPage />} />
-            <Route path=":farmId/animals/:animalId/edit" element={<AnimalFormPage />} />
-            <Route path=":farmId/animals/:animalId/growth" element={<GrowthPage />} />
-            <Route path=":farmId/animals/:animalId/lineage" element={<PedigreePage />} />
+            <Route
+              path=":farmId/animals/:animalId"
+              element={<PerAnimal page={AnimalDetailPage} />}
+            />
+            <Route
+              path=":farmId/animals/:animalId/edit"
+              element={<PerAnimal page={AnimalFormPage} />}
+            />
+            <Route
+              path=":farmId/animals/:animalId/growth"
+              element={<PerAnimal page={GrowthPage} />}
+            />
+            <Route
+              path=":farmId/animals/:animalId/lineage"
+              element={<PerAnimal page={PedigreePage} />}
+            />
             <Route path=":farmId/lineage" element={<LineagePage />} />
             <Route path=":farmId/trades" element={<TradesPage />} />
             <Route path=":farmId/listings" element={<SellListingsPage />} />
             <Route path=":farmId/listings/new" element={<NewListingPage />} />
             <Route path=":farmId/listings/:id" element={<ManageListingPage />} />
-            <Route path=":farmId/animals/:animalId/assessment" element={<AssessmentPage />} />
-            <Route path=":farmId/animals/:animalId/history" element={<AnimalHistoryPage />} />
+            <Route
+              path=":farmId/animals/:animalId/assessment"
+              element={<PerAnimal page={AssessmentPage} />}
+            />
+            <Route
+              path=":farmId/animals/:animalId/history"
+              element={<PerAnimal page={AnimalHistoryPage} />}
+            />
             {KIND_LIST.flatMap((c) => [
               <Route
                 key={`${c.path}-l`}

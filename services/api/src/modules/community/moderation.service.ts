@@ -22,6 +22,7 @@ import {
   type ContentReportDoc,
 } from '../../models';
 import { loadVisibleLive } from '../media/live-access';
+import { closeSession } from '../media/live.service';
 import type { VideoProvider } from '../media/provider';
 import { loadVisibleVideo } from '../media/video-access';
 import type { ModerationEntryAttrs } from '../../models/post.model';
@@ -59,7 +60,7 @@ export async function reportContent(
     postId = post._id;
     authorId = post.authorId;
     body = post.body;
-    media = post.media.map((m) => ({ kind: m.kind, url: m.url }));
+    media = post.media.map((m) => ({ kind: m.kind, url: m.url ?? '' }));
   } else if (targetType === 'video') {
     const video = await loadVisibleVideo(actor, targetId);
     if (video.status !== 'published') throw notFound('Video not found');
@@ -241,7 +242,7 @@ export async function moderateContent(
   let authorId: Types.ObjectId;
   let changed: boolean;
   if (targetType === 'post') {
-    const doc = await Post.findById(id).select('authorId status');
+    const doc = await Post.findById(id).select('authorId status kind liveSessionId');
     if (!doc) throw notFound('Post not found');
     authorId = doc.authorId;
     if (String(authorId) === actor.userId)
@@ -254,6 +255,19 @@ export async function moderateContent(
     );
     if (!before) throw conflict('The author deleted this', 'ALREADY_DELETED');
     changed = before.status !== to;
+    if (doc.kind === 'live' && doc.liveSessionId) {
+      await LiveSession.updateOne(
+        { _id: doc.liveSessionId, status: { $in: from } },
+        { $set: { status: to }, $push: { moderation: { ...entry, to } } },
+      );
+      if (to !== 'published') {
+        const session = await LiveSession.findById(doc.liveSessionId).select(
+          'state providerInputId',
+        );
+        if (session && ACTIVE_LIVE_STATES.includes(session.state) && video)
+          await closeSession(doc.liveSessionId, 'moderator', video);
+      }
+    }
   } else if (targetType === 'video') {
     const doc = await Media.findById(id).select('ownerId status');
     if (!doc) throw notFound('Video not found');
@@ -275,20 +289,21 @@ export async function moderateContent(
     if (String(authorId) === actor.userId)
       throw forbidden('You cannot moderate your own content', 'SELF_MODERATION');
     // Taking a stream down also stops it: the provider input is removed so the encoder can no longer broadcast.
-    const stopping = to !== 'published' && ACTIVE_LIVE_STATES.includes(doc.state);
     const before = await LiveSession.findOneAndUpdate(
       { _id: id },
       {
-        $set: {
-          status: to,
-          ...(stopping ? { state: 'ended', endedAt: new Date(), endReason: 'moderator' } : {}),
-        },
+        $set: { status: to },
         $push: { moderation: { ...entry, to } },
       },
       { returnDocument: 'before' },
     );
     changed = before?.status !== to;
-    if (stopping && video) await video.deleteLiveInput(doc.providerInputId).catch(() => undefined);
+    if (to !== 'published' && ACTIVE_LIVE_STATES.includes(doc.state) && video)
+      await closeSession(id, 'moderator', video);
+    await Post.updateMany(
+      { liveSessionId: id, status: { $in: from } },
+      { $set: { status: to }, $push: { moderation: { ...entry, to } } },
+    );
   } else {
     const doc = await Comment.findById(id).select('authorId status');
     if (!doc) throw notFound('Comment not found');

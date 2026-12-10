@@ -330,6 +330,66 @@ const SPECS: Record<NotificationType, Spec> = {
       v(/^(\d+) new messages\.$/, 'n.message.new.bodyMany', 'count'),
     ],
   },
+  'social.post_reacted': titled(
+    'Someone reacted to your post',
+    'n.social.post_reacted.title',
+    '{who} reacted to your post.',
+    'n.social.post_reacted.body',
+    'who',
+  ),
+  'social.post_commented': titled(
+    'New comment on your post',
+    'n.social.post_commented.title',
+    '{who} commented on your post.',
+    'n.social.post_commented.body',
+    'who',
+  ),
+  'social.comment_replied': titled(
+    'New reply to your comment',
+    'n.social.comment_replied.title',
+    '{who} replied to your comment.',
+    'n.social.comment_replied.body',
+    'who',
+  ),
+  'social.post_shared': titled(
+    'Your post was shared',
+    'n.social.post_shared.title',
+    '{who} shared your post.',
+    'n.social.post_shared.body',
+    'who',
+  ),
+  'social.mentioned': titled(
+    'You were mentioned',
+    'n.social.mentioned.title',
+    '{who} mentioned you in a post.',
+    'n.social.mentioned.body',
+    'who',
+  ),
+  'social.story_reacted': titled(
+    'Someone reacted to your story',
+    'n.social.story_reacted.title',
+    '{who} reacted to your story.',
+    'n.social.story_reacted.body',
+    'who',
+  ),
+  'social.story_replied': titled(
+    'New reply to your story',
+    'n.social.story_replied.title',
+    '{who} replied to your story.',
+    'n.social.story_replied.body',
+    'who',
+  ),
+  'social.live_started': {
+    title: [v(pattern('{who} is live'), 'n.social.live_started.title', 'who')],
+    body: [],
+  },
+  'social.follower_new': titled(
+    'New follower',
+    'n.social.follower_new.title',
+    '{who} started following you.',
+    'n.social.follower_new.body',
+    'who',
+  ),
 };
 
 /** Words the API puts inside its sentences (roles, content kinds, outcomes) and their keys. */

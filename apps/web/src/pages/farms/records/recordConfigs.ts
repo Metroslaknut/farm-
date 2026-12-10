@@ -90,8 +90,12 @@ const opts = (values: readonly string[], group: EnumGroup): Option[] =>
   values.map((v) => ({ value: v, label: `enum.${group}.${v}` as FarmsKey }));
 const isType = (type: string) => (d: Draft) => d['type'] === type;
 const q = (r: any, t: FarmsT) =>
-  r.quantity ? `${r.quantity.amount} ${enumLabel(t, 'unit', r.quantity.unit)}` : '';
+  r.quantity?.amount == null || !Number.isFinite(r.quantity.amount)
+    ? '—'
+    : `${r.quantity.amount} ${r.quantity.unit ? enumLabel(t, 'unit', r.quantity.unit) : '—'}`;
 const en = (t: FarmsT, group: EnumGroup, v: string | undefined) => v && enumLabel(t, group, v);
+const numberLabel = (value: number | null | undefined) =>
+  value == null || !Number.isFinite(value) ? '—' : String(value);
 const animalName = (a?: { animalCode: string; name?: string }) =>
   a ? `${a.animalCode}${a.name ? ` — ${a.name}` : ''}` : '';
 
@@ -441,7 +445,7 @@ const weights: KindConfig = {
   columns: [
     { header: 'rec.date', cell: (r, _t, fmt) => fmt.date(r.weighedOn) },
     { header: 'common.animal', cell: (r) => animalName(r.animal) },
-    { header: 'rec.weight.kg', cell: (r) => String(r.weightKg) },
+    { header: 'rec.weight.kg', cell: (r) => numberLabel(r.weightKg) },
     {
       header: 'rec.method',
       cell: (r, t) => (r.method ? enumLabel(t, 'weighMethod', r.method) : ''),

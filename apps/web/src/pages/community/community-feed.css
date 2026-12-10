@@ -1,0 +1,371 @@
+/* Community feed: Facebook-like, as wide as the home page (the site container).
+   Phones: full width, cards edge to edge on a grey page, 8px apart. 768–1199px: side column + feed.
+   1200px and up: side column · feed (about 680px) · live now and people to follow, spread over the width. */
+.community-feed {
+  display: grid;
+  gap: var(--ds-space-5);
+  justify-content: center;
+}
+.community-feed__main {
+  min-width: 0;
+}
+.community-feed__left,
+.community-feed__right {
+  display: none;
+}
+.community-feed__composer {
+  margin-bottom: var(--ds-space-4);
+}
+.community-feed__pull {
+  display: grid;
+  overflow: hidden;
+  margin: 0;
+  place-items: center;
+  color: var(--ds-text-muted);
+  font-size: var(--ds-text-sm);
+  transition: height 0.15s;
+}
+.community-feed__empty {
+  display: grid;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-5);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-surface);
+  text-align: center;
+}
+.community-feed__empty h2,
+.community-feed__empty p {
+  margin: 0;
+}
+.community-feed__empty .ds-row {
+  justify-content: center;
+}
+
+/* Loading: grey placeholder cards. */
+.community-feed__skeleton {
+  display: grid;
+  gap: var(--ds-space-3);
+}
+.community-skeleton {
+  display: grid;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-4);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-surface);
+}
+.community-skeleton i {
+  display: block;
+  height: 0.9rem;
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-surface-2);
+  animation: community-skeleton 1.2s ease-in-out infinite;
+}
+.community-skeleton i:first-child {
+  width: 40%;
+}
+.community-skeleton i:last-child {
+  height: 10rem;
+}
+@keyframes community-skeleton {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* A post card. */
+.ds-card.community-post {
+  margin-bottom: var(--ds-space-4);
+  padding: var(--ds-space-4) var(--ds-space-4) var(--ds-space-1);
+}
+.community-post__head {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-3);
+}
+.community-post__avatar {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--ds-primary);
+  color: var(--ds-on-primary);
+  font-weight: 700;
+  text-decoration: none;
+}
+.community-post__who {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+}
+.community-post__who a {
+  color: inherit;
+  text-decoration: none;
+}
+.community-post__meta {
+  color: var(--ds-text-muted);
+  font-size: var(--ds-text-sm);
+}
+.community-post__text {
+  margin: var(--ds-space-3) 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.community-post__text--clamped {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+}
+.community-post__more {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ds-text-muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.community-media {
+  margin: var(--ds-space-3) 0;
+}
+.community-post__live {
+  display: inline-flex;
+  padding: 2px var(--ds-space-2);
+  border-radius: 999px;
+  background: var(--ds-surface-2);
+  color: var(--ds-text-muted);
+  font-weight: 600;
+  text-decoration: none;
+}
+.community-post__live--on {
+  background: var(--store-sale, #dc2626);
+  color: var(--store-on-sale, #fff);
+}
+.community-post__counts {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-2) 0;
+  border-bottom: 1px solid var(--ds-border);
+  color: var(--ds-text-muted);
+  font-size: var(--ds-text-sm);
+}
+.community-post__counts-rest {
+  display: flex;
+  gap: var(--ds-space-3);
+}
+.community-post__actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ds-space-1);
+  padding-block: var(--ds-space-1);
+}
+.community-post__actions > button,
+.community-post__actions > a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ds-space-1);
+  border: 0;
+  border-radius: var(--ds-radius-md);
+  background: none;
+  color: var(--ds-text-muted);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.community-post__actions > button:hover,
+.community-post__actions > a:hover {
+  background: var(--ds-surface-2);
+}
+.community-post__actions > button[aria-pressed='true'] {
+  color: var(--ds-primary);
+}
+.community-post__actions > button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* Side columns. */
+.community-feed__left {
+  position: sticky;
+  top: var(--ds-space-4);
+  flex-direction: column;
+  align-self: start;
+  gap: var(--ds-space-1);
+}
+.community-feed__search {
+  display: grid;
+  gap: var(--ds-space-2);
+  margin-bottom: var(--ds-space-3);
+}
+.community-feed__menu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-1);
+}
+.community-feed__left a {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: var(--ds-space-2);
+  padding-inline: var(--ds-space-3);
+  border-radius: var(--ds-radius-md);
+  color: var(--ds-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.community-feed__left a:hover,
+.community-feed__left a[aria-current='page'] {
+  background: var(--ds-surface-2);
+}
+.community-feed__right {
+  position: sticky;
+  top: var(--ds-space-4);
+  flex-direction: column;
+  align-self: start;
+  gap: var(--ds-space-5);
+}
+.community-feed__right h2 {
+  margin: 0 0 var(--ds-space-2);
+  color: var(--ds-text-muted);
+  font-size: var(--ds-text-md);
+}
+.community-feed__right ul {
+  display: grid;
+  gap: var(--ds-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.community-feed__right a {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: var(--ds-space-2);
+  padding: var(--ds-space-1) var(--ds-space-2);
+  border-radius: var(--ds-radius-md);
+  color: var(--ds-text);
+  text-decoration: none;
+}
+.community-feed__right a:hover {
+  background: var(--ds-surface-2);
+}
+.community-feed__right .community-live-strip__ring {
+  width: 40px;
+  height: 40px;
+}
+.community-feed__right .community-live-strip__ring > span {
+  width: 32px;
+  height: 32px;
+}
+.community-feed__live-badge {
+  margin-left: auto;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--store-sale, #dc2626);
+  color: var(--store-on-sale, #fff);
+  font-size: 0.625rem;
+}
+
+@media (min-width: 768px) {
+  .community-feed {
+    grid-template-columns: minmax(11rem, 1fr) minmax(0, 42.5rem);
+    gap: var(--ds-space-4);
+  }
+  .community-feed__left {
+    display: flex;
+  }
+}
+@media (min-width: 1200px) {
+  .community-feed {
+    /* The feed takes its reading width (about 680px) first; the side columns share what is left of the page. */
+    grid-template-columns: minmax(13rem, 1fr) minmax(0, 42.5rem) minmax(15rem, 1fr);
+  }
+  .community-feed__right {
+    display: flex;
+  }
+  /* Live now is in the right column. */
+  .community-feed .community-live-strip {
+    display: none;
+  }
+}
+
+/* Phones: full width, edge-to-edge cards on grey, 8px apart. */
+@media (max-width: 767px) {
+  .community-feed {
+    grid-template-columns: minmax(0, 1fr);
+    justify-content: stretch;
+  }
+  .community-feed__main {
+    margin-inline: calc(-1 * var(--ds-space-4));
+    background: var(--ds-surface-2);
+  }
+  /* The community bar above has the title and the search. */
+  .community-feed__head,
+  .community-feed__search {
+    display: none;
+  }
+  .community-feed__main > *,
+  .community-feed__main .community-composer-launcher,
+  .community-feed__main .community-live-strip,
+  .community-feed__empty,
+  .community-skeleton,
+  .ds-card.community-post {
+    border-inline: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .community-feed__composer,
+  .community-feed__main .community-live-strip,
+  .community-feed__main > [data-tour='community-feed-filters'],
+  .ds-card.community-post {
+    margin-bottom: 8px;
+  }
+  .community-feed__main > [data-tour='community-feed-filters'],
+  .community-feed__main > .ds-alert,
+  .community-feed__main > p {
+    margin-block: 0 8px;
+    padding: var(--ds-space-3) var(--ds-space-4);
+    background: var(--ds-surface);
+  }
+  .community-feed__skeleton {
+    gap: 8px;
+  }
+  /* Photos and videos use the whole width. */
+  .community-post .community-media {
+    margin-inline: calc(-1 * var(--ds-space-4));
+  }
+  .community-post .community-media > li {
+    border-radius: 0 !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .community-skeleton i {
+    animation: none;
+  }
+  .community-feed__pull {
+    transition: none;
+  }
+}
+
+/* ⋯ menu of a post: a round icon button. */
+.community-post__head .ds-dropdown > button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+.community-post__head .ds-dropdown > button:hover {
+  background: var(--ds-surface-2);
+}

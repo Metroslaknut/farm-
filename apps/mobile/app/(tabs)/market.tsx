@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { api } from '@/api/client';
-import { RequireAuth } from '@/auth/RequireAuth';
+import { useSignInGate } from '@/auth/useSignInGate';
 import { Button, OptionPicker, StateView, Text, TextField } from '@/components/ui';
 import { ListingCard } from '@/components/market/ListingCard';
 import { useCursorList } from '@/hooks/useCursorList';
@@ -22,6 +22,7 @@ const EMPTY: Filters = { q: '', province: '', maxPrice: '', sort: 'newest' };
 function Market() {
   const t = useT('market');
   const router = useRouter();
+  const gate = useSignInGate();
   const [draft, setDraft] = useState<Filters>(EMPTY);
   const [applied, setApplied] = useState<Filters>(EMPTY);
   const [priceInvalid, setPriceInvalid] = useState(false);
@@ -56,12 +57,12 @@ function Market() {
         <Button
           title={t('browse.saved')}
           variant="secondary"
-          onPress={() => router.push('/marketplace/favorites')}
+          onPress={() => gate.requireSignIn() && router.push('/marketplace/favorites')}
         />
         <Button
           title={t('browse.myOffers')}
           variant="secondary"
-          onPress={() => router.push('/marketplace/offers')}
+          onPress={() => gate.requireSignIn() && router.push('/marketplace/offers')}
         />
       </View>
       <TextField
@@ -131,12 +132,9 @@ function Market() {
   );
 }
 
+/** Public: anyone may browse the marketplace (saved animals and my offers ask a visitor to sign in). */
 export default function MarketTab() {
-  return (
-    <RequireAuth>
-      <Market />
-    </RequireAuth>
-  );
+  return <Market />;
 }
 
 const styles = StyleSheet.create({

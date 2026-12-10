@@ -1,23 +1,40 @@
-import { Router, type Request, type RequestHandler } from 'express';
+import express, { Router, type Request, type RequestHandler } from 'express';
 import {
   commentListQuerySchema,
   createCommentSchema,
   createPostSchema,
   feedQuerySchema,
+  pollVoteSchema,
   reactionSchema,
   reportSchema,
+  sharePostSchema,
   updateCommentSchema,
   updatePostSchema,
 } from '@farmplus/validation';
 import type { AppContext } from '../../context';
 import { parse, requireActor } from '../../lib/http';
 import { parseObjectId } from '../../lib/object-id';
-import { authenticate } from '../../middleware/authenticate';
+import { authenticate, authenticateOptional } from '../../middleware/authenticate';
 import { rateLimits } from '../../middleware/rate-limit';
 import { createComment, deleteComment, listComments, updateComment } from './comments.service';
 import { follow, profileOf, unfollow } from './follows.service';
 import { reportContent } from './moderation.service';
-import { createPost, deletePost, getPost, listFeed, updatePost } from './posts.service';
+import {
+  createPost,
+  deletePost,
+  getPost,
+  listFeed,
+  listPublicFeed,
+  listTrendingHashtags,
+  hidePost,
+  savePost,
+  sharePost,
+  unhidePost,
+  unsavePost,
+  updatePost,
+  voteOnPoll,
+} from './posts.service';
+import { removeCommunityPhoto, uploadCommunityPhoto } from './photos.service';
 import { react, unreact } from './reactions.service';
 
 const id = (req: Request, name = 'id') => parseObjectId(req.params[name]);
@@ -32,15 +49,40 @@ function policy(ctx: AppContext) {
 /** `/api/v1/posts` and `/api/v1/comments`. Every route needs a signed-in, active user. */
 export function postsRouter(ctx: AppContext): Router {
   const router = Router();
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'postsRouter');
+  router.get('/public', authenticateOptional(ctx), limits.assistant, async (req, res) => {
+    const query = parse(feedQuerySchema, req.query);
+    res.json(await listPublicFeed(req.actor ?? null, query));
+  });
   router.use(authenticate(ctx));
 
   router.get('/', async (req, res) => {
     res.json(await listFeed(requireActor(req), parse(feedQuerySchema, req.query)));
   });
+  router.get('/hashtags/trending', async (_req, res) => {
+    res.json({ items: await listTrendingHashtags() });
+  });
+  router.post(
+    '/photos',
+    limits.upload,
+    express.raw({ type: 'image/*', limit: '3mb' }),
+    async (req, res) => {
+      const bytes = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+      res.status(201).json(await uploadCommunityPhoto(requireActor(req), bytes, ctx.photos));
+    },
+  );
+  router.delete('/photos/:key', async (req, res) => {
+    await removeCommunityPhoto(requireActor(req), String(req.params['key']), ctx.photos);
+    res.status(204).end();
+  });
   router.post('/', limits.post, async (req, res) => {
     res.status(201).json({
-      post: await createPost(requireActor(req), parse(createPostSchema, req.body), policy(ctx)),
+      post: await createPost(
+        requireActor(req),
+        parse(createPostSchema, req.body),
+        policy(ctx),
+        ctx.photos,
+      ),
     });
   });
   router.get('/:id', async (req, res) => {
@@ -53,12 +95,41 @@ export function postsRouter(ctx: AppContext): Router {
         id(req),
         parse(updatePostSchema, req.body),
         policy(ctx),
+        ctx.photos,
       ),
     });
   });
   router.delete('/:id', async (req, res) => {
-    await deletePost(requireActor(req), id(req));
+    await deletePost(requireActor(req), id(req), ctx.photos, ctx.video);
     res.status(204).end();
+  });
+  router.post('/:id/poll-votes', limits.react, async (req, res) => {
+    const { optionIds } = parse(pollVoteSchema, req.body ?? {});
+    res.json({ post: await voteOnPoll(requireActor(req), id(req), optionIds) });
+  });
+  router.post('/:id/saved', async (req, res) => {
+    await savePost(requireActor(req), id(req));
+    res.json({ saved: true });
+  });
+  router.delete('/:id/saved', async (req, res) => {
+    await unsavePost(requireActor(req), id(req));
+    res.json({ saved: false });
+  });
+  router.post('/:id/hide', async (req, res) => {
+    await hidePost(requireActor(req), id(req));
+    res.status(204).end();
+  });
+  router.delete('/:id/hide', async (req, res) => {
+    await unhidePost(requireActor(req), id(req));
+    res.status(204).end();
+  });
+  router.post('/:id/share', limits.post, async (req, res) => {
+    const shared = await sharePost(
+      requireActor(req),
+      id(req),
+      parse(sharePostSchema, req.body ?? {}),
+    );
+    res.status(201).json({ post: shared });
   });
 
   router.post('/:id/reactions', limits.react, async (req, res) => {
@@ -93,7 +164,7 @@ export function postsRouter(ctx: AppContext): Router {
 
 export function commentsRouter(ctx: AppContext): Router {
   const router = Router();
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'commentsRouter');
   router.use(authenticate(ctx));
   router.patch('/:id', limits.comment, async (req, res) => {
     const { body } = parse(updateCommentSchema, req.body);
@@ -122,7 +193,7 @@ export function commentsRouter(ctx: AppContext): Router {
 
 /** Mounted inside the users router (which already authenticates). */
 export function mountUserCommunityRoutes(router: Router, ctx: AppContext): void {
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'mountUserCommunityRoutes');
   const handler =
     (fn: (req: Request) => Promise<unknown>): RequestHandler =>
     async (req, res) => {

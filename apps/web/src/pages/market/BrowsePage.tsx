@@ -5,6 +5,7 @@ import { parseBahtToMinor } from '@farmplus/shared-utils';
 import { api } from '../../api';
 import { Alert, Button, Checkbox, Select, TextField } from '../../components/ui';
 import { useAsync } from '../../lib/useAsync';
+import { usePageMeta } from '../../lib/usePageMeta';
 import { useUrlSeed } from '../../lib/useUrlSeed';
 import { usePagedList } from '../community/usePagedList';
 import { ViewToggle, type View } from '../shop/common';
@@ -39,6 +40,7 @@ const fromUrl = (search: URLSearchParams): Filters => ({ ...EMPTY, q: search.get
 /** `/market` — animals for sale, laid out like the shop: sidebar filters + result bar + listing grid. */
 export default function BrowsePage() {
   const t = useMarketT();
+  usePageMeta(t('browse.title'), t('browse.metaDescription'));
   const [locale] = useLocale();
   const [search] = useSearchParams();
   const [draft, setDraft] = useState<Filters>(() => fromUrl(search));

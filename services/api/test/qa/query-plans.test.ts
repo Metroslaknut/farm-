@@ -15,6 +15,7 @@ import {
   Notification,
   Order,
   Payment,
+  Post,
   Refund,
   Product,
   User,
@@ -47,6 +48,13 @@ const stages = (plan: unknown): string[] => {
   };
   walk(plan);
   return out;
+};
+/** Stages of the chosen plan only (the rejected candidates are irrelevant). */
+const winningStages = (plan: unknown): string[] => {
+  const root = (Array.isArray(plan) ? plan[0] : plan) as {
+    queryPlanner?: { winningPlan?: unknown };
+  };
+  return stages(root?.queryPlanner?.winningPlan ?? plan);
 };
 
 /** The hot queries of the busiest screens. A COLLSCAN here means a full collection read per request once the data grows. */
@@ -272,6 +280,153 @@ const HOT: [string, () => Promise<unknown>][] = [
     () => FarmMember.find({ farmId: { $in: [id(), id()] }, role: 'owner' }).explain('queryPlanner'),
   ],
 ];
+
+/**
+ * The community feeds, as `listFeed` / `listPublicFeed` build them (modules/community/posts.service.ts). They must be
+ * served by an index in sort order: no COLLSCAN and no in-memory SORT, which reads every matching post per request.
+ */
+/** The services build feed filters as loose `$and` lists, so the test does too. */
+const feedQuery = (filter: Record<string, unknown>) => Post.find(filter);
+const days = (n: number) => new Date(Date.now() - n * 86_400_000);
+const publicFeed = {
+  status: 'published',
+  visibility: 'public',
+  publicationState: 'published',
+  groupId: null,
+};
+const memberFeed = (me: Types.ObjectId) => [
+  { groupId: null },
+  { status: 'published' },
+  { publicationState: 'published' },
+  {
+    $or: [
+      { visibility: 'public' },
+      { authorId: me },
+      { visibility: 'followers', authorId: { $in: [id(), id()] } },
+      { visibility: 'custom', allowedUserIds: me },
+    ],
+  },
+];
+const byEngagement = { engagement: -1, _id: -1 } as const;
+const byNewest = { createdAt: -1, _id: -1 } as const;
+const engagementCursor = {
+  $or: [{ engagement: { $lt: 5 } }, { engagement: 5, _id: { $lt: id() } }],
+};
+const FEEDS: [string, () => Promise<unknown>][] = [
+  [
+    'public feed: recent',
+    () =>
+      feedQuery({ $and: [publicFeed] })
+        .sort(byNewest)
+        .limit(11)
+        .explain('queryPlanner'),
+  ],
+  [
+    'public feed: recent, next page',
+    () =>
+      feedQuery({
+        $and: [
+          publicFeed,
+          {
+            $or: [{ createdAt: { $lt: days(1) } }, { createdAt: days(1), _id: { $lt: id() } }],
+          },
+        ],
+      })
+        .sort(byNewest)
+        .limit(11)
+        .explain('queryPlanner'),
+  ],
+  [
+    'public feed: trending',
+    () =>
+      feedQuery({ $and: [publicFeed, { createdAt: { $gte: days(7) } }] })
+        .sort(byEngagement)
+        .limit(11)
+        .explain('queryPlanner'),
+  ],
+  [
+    'public feed: trending, next page',
+    () =>
+      feedQuery({ $and: [publicFeed, { createdAt: { $gte: days(7) } }, engagementCursor] })
+        .sort(byEngagement)
+        .limit(11)
+        .explain('queryPlanner'),
+  ],
+  [
+    'public feed: recommended for a member',
+    () =>
+      feedQuery({
+        $and: [publicFeed, { authorId: { $nin: [id(), id()] } }, { createdAt: { $gte: days(30) } }],
+      })
+        .sort(byEngagement)
+        .limit(11)
+        .explain('queryPlanner'),
+  ],
+  [
+    'public feed: search',
+    () =>
+      feedQuery({ $and: [publicFeed, { body: { $regex: 'rice', $options: 'i' } }] })
+        .sort(byNewest)
+        .limit(11)
+        .explain('queryPlanner'),
+  ],
+  [
+    'member feed: recent',
+    () =>
+      feedQuery({ $and: memberFeed(id()) })
+        .sort(byNewest)
+        .limit(11)
+        .explain('queryPlanner'),
+  ],
+  [
+    'member feed: trending',
+    () =>
+      feedQuery({ $and: [...memberFeed(id()), { createdAt: { $gte: days(7) } }] })
+        .sort(byEngagement)
+        .limit(11)
+        .explain('queryPlanner'),
+  ],
+  [
+    'member feed: trending, next page',
+    () =>
+      feedQuery({ $and: [...memberFeed(id()), { createdAt: { $gte: days(7) } }, engagementCursor] })
+        .sort(byEngagement)
+        .limit(11)
+        .explain('queryPlanner'),
+  ],
+  [
+    'member feed: recommended',
+    () =>
+      feedQuery({
+        $and: [
+          { groupId: null },
+          { status: 'published' },
+          { publicationState: 'published' },
+          { authorId: { $nin: [id(), id()] }, visibility: 'public' },
+          { createdAt: { $gte: days(30) } },
+        ],
+      })
+        .sort(byEngagement)
+        .limit(11)
+        .explain('queryPlanner'),
+  ],
+  [
+    'member feed: hidden posts excluded',
+    () =>
+      feedQuery({ $and: [...memberFeed(id()), { _id: { $nin: [id(), id()] } }] })
+        .sort(byNewest)
+        .limit(11)
+        .explain('queryPlanner'),
+  ],
+];
+
+describe('community feeds use an index in sort order (no COLLSCAN, no in-memory SORT)', () => {
+  it.each(FEEDS)('%s', async (_name, run) => {
+    const found = winningStages(await run());
+    expect(found, JSON.stringify(found)).not.toContain('COLLSCAN');
+    expect(found, JSON.stringify(found)).not.toContain('SORT');
+  });
+});
 
 describe('hot queries use an index (no full collection scans)', () => {
   it.each(HOT)('%s', async (_name, run) => {

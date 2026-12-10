@@ -26,7 +26,7 @@ export default function VideoWatchPage() {
   return (
     <>
       <p>
-        <Link to="/videos">{t('common.backToVideos')}</Link>
+        <Link to="/community">{t('common.backToCommunity')}</Link>
       </p>
       <h1>{v.title}</h1>
       <p>

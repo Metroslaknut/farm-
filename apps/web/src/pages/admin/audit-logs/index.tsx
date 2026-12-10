@@ -50,7 +50,8 @@ export default function AuditLogsPage() {
         },
         signal,
       }),
-    [params],
+    [],
+    { keepDataOn: [params] },
   );
   const columns: Column<AuditLogEntry>[] = [
     { key: 'time', header: t('common.when'), cell: (e) => dateTime(e.createdAt) },

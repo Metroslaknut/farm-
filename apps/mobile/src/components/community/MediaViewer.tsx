@@ -1,14 +1,21 @@
-import type { PostMedia } from '@farmplus/shared-types';
+import type { PlaybackInfo, PostMedia } from '@farmplus/shared-types';
 import { useState } from 'react';
 import { Image, Linking, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { api } from '@/api/client';
+import { useAuth } from '@/auth/AuthProvider';
+import { publicApi } from '@/api/public';
 import { Button, Text } from '@/components/ui';
+import { MobilePlayer } from '@/components/video/MobilePlayer';
 import { useT } from '@/i18n';
 import { theme } from '@/theme';
 
 /** Image tiles open a full-screen viewer; videos open in the system player/browser (files stay on external storage). */
 export function MediaStrip({ media }: { media: PostMedia[] }) {
   const t = useT('community');
+  const { status } = useAuth();
   const [index, setIndex] = useState<number | null>(null);
+  const [playingId, setPlayingId] = useState<string>();
+  const [muted, setMuted] = useState(true);
   if (media.length === 0) return null;
   const current = index === null ? undefined : media[index];
   return (
@@ -31,7 +38,11 @@ export function MediaStrip({ media }: { media: PostMedia[] }) {
                   ? t('media.playVideoCaption', { caption: m.caption })
                   : t('media.playVideo')
             }
-            onPress={() => (m.kind === 'video' ? void Linking.openURL(m.url) : setIndex(i))}
+            onPress={() => {
+              if (m.kind === 'image') setIndex(i);
+              else if (m.mediaId && m.processingState === 'ready') setPlayingId(m.id);
+              else if (!m.mediaId) void Linking.openURL(m.url);
+            }}
             style={[styles.tile, media.length === 1 && styles.tileWide]}
           >
             {m.kind === 'image' ? (
@@ -41,10 +52,29 @@ export function MediaStrip({ media }: { media: PostMedia[] }) {
                 resizeMode="cover"
                 accessibilityIgnoresInvertColors
               />
+            ) : playingId === m.id && m.mediaId ? (
+              <View style={styles.player}>
+                <MobilePlayer
+                  label={m.caption ?? t('media.videoTile')}
+                  active
+                  muted={muted}
+                  onToggleMute={() => setMuted((value) => !value)}
+                  fetchPlayback={() => {
+                    const client = status === 'authenticated' ? api : publicApi;
+                    const route =
+                      status === 'authenticated'
+                        ? `/videos/${m.mediaId}/playback`
+                        : `/videos/public/${m.mediaId}/playback`;
+                    return client.request<PlaybackInfo>('GET', route);
+                  }}
+                />
+              </View>
             ) : (
               <View style={[styles.fill, styles.video]}>
                 <Text variant="heading" color={theme.colors.textOnPrimary}>
-                  {t('media.videoTile')}
+                  {m.processingState && m.processingState !== 'ready'
+                    ? t(`media.video.${m.processingState}`)
+                    : t('media.videoTile')}
                 </Text>
               </View>
             )}
@@ -99,6 +129,7 @@ const styles = StyleSheet.create({
   tile: { width: '48.5%', aspectRatio: 1, borderRadius: theme.radius.md, overflow: 'hidden' },
   tileWide: { width: '100%', aspectRatio: 16 / 9 },
   fill: { width: '100%', height: '100%' },
+  player: { width: '100%', height: 300, backgroundColor: theme.colors.text },
   video: { backgroundColor: theme.colors.text, alignItems: 'center', justifyContent: 'center' },
   viewer: {
     flex: 1,
