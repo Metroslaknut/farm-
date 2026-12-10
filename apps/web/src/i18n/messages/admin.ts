@@ -303,7 +303,16 @@ export default defineMessages({
     'farms.members': 'สมาชิก',
     'farms.animals': 'สัตว์',
     'farms.empty': 'ไม่พบฟาร์มที่ตรงกับตัวกรอง',
-    'farms.readOnly': 'ดูได้อย่างเดียว: หน้านี้ไม่มีการแก้ไขหรือเก็บถาวรฟาร์ม',
+    'farms.readOnly':
+      'แก้ไขข้อมูลฟาร์มจากหน้านี้ไม่ได้ ผู้ที่มีสิทธิ์เก็บฟาร์มเข้าคลังจะเก็บหรือคืนฟาร์มได้ โดยต้องระบุเหตุผลและระบบจะแจ้งเจ้าของฟาร์ม',
+    'farmDetail.archive': 'เก็บฟาร์มเข้าคลัง',
+    'farmDetail.restore': 'คืนฟาร์มจากคลัง',
+    'farmDetail.archiveText':
+      'ฟาร์มจะถูกซ่อนจากการใช้งานปกติ (ประกาศที่เปิดขายของฟาร์มนี้จะไม่แสดง) จนกว่าจะคืนจากคลัง เจ้าของฟาร์มจะได้รับการแจ้งเตือนพร้อมเหตุผลนี้ และการกระทำนี้จะถูกบันทึกในประวัติการตรวจสอบ',
+    'farmDetail.restoreText':
+      'ฟาร์มจะกลับมาใช้งานได้ตามปกติ เจ้าของฟาร์มจะได้รับการแจ้งเตือนพร้อมเหตุผลนี้ และการกระทำนี้จะถูกบันทึกในประวัติการตรวจสอบ',
+    'farmDetail.archived': 'เก็บฟาร์มเข้าคลังแล้ว และแจ้งเจ้าของฟาร์มแล้ว',
+    'farmDetail.restored': 'คืนฟาร์มจากคลังแล้ว และแจ้งเจ้าของฟาร์มแล้ว',
     'farmDetail.back': '← ฟาร์ม',
     'farmDetail.profile': 'ข้อมูลฟาร์ม',
     'farmDetail.location': 'ที่ตั้ง',
@@ -888,6 +897,8 @@ export default defineMessages({
     'perm.permissions.manage': 'เปลี่ยนสิทธิ์ของบทบาท',
     'perm.farms.read': 'ดูฟาร์มทั้งหมด',
     'perm.farms.manage': 'จัดการฟาร์มทั้งหมด',
+    'perm.farms.archive':
+      'เก็บหรือคืนฟาร์มใดก็ได้เข้า/ออกจากคลัง (ต้องระบุเหตุผล และแจ้งเจ้าของฟาร์ม)',
     'perm.listings.moderate': 'ตรวจสอบประกาศขายในตลาด',
     'perm.commissions.manage': 'จัดการการตั้งค่าค่าคอมมิชชัน',
     'perm.reports.read': 'ดูรายงานและการวิเคราะห์',
@@ -1427,7 +1438,16 @@ export default defineMessages({
     'farms.members': 'Members',
     'farms.animals': 'Animals',
     'farms.empty': 'No farms match your filters.',
-    'farms.readOnly': 'Read-only: farms cannot be edited or archived from this page.',
+    'farms.readOnly':
+      'Farm data cannot be edited here. Staff allowed to archive farms can archive or restore one, with a reason; the owner is notified.',
+    'farmDetail.archive': 'Archive farm',
+    'farmDetail.restore': 'Restore farm',
+    'farmDetail.archiveText':
+      'The farm is taken out of normal use (its active listings are hidden) until it is restored. The owner is notified with this reason, and the action is recorded in the audit history.',
+    'farmDetail.restoreText':
+      'The farm can be used normally again. The owner is notified with this reason, and the action is recorded in the audit history.',
+    'farmDetail.archived': 'Farm archived; the owner was notified.',
+    'farmDetail.restored': 'Farm restored; the owner was notified.',
     'farmDetail.back': '← Farms',
     'farmDetail.profile': 'Farm profile',
     'farmDetail.location': 'Location',
@@ -2014,6 +2034,7 @@ export default defineMessages({
     'perm.permissions.manage': 'Change which permissions a role holds',
     'perm.farms.read': 'View any farm',
     'perm.farms.manage': 'Manage any farm',
+    'perm.farms.archive': 'Archive or restore any farm (with a reason; the owner is notified)',
     'perm.listings.moderate': 'Moderate marketplace listings',
     'perm.commissions.manage': 'Manage commission settings',
     'perm.reports.read': 'View reports and analytics',

@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 import {
+  adminFarmArchiveSchema,
   adminFarmListQuerySchema,
   adminOrderListQuerySchema,
   adminUserListQuerySchema,
@@ -9,7 +10,11 @@ import type { AppContext } from '../../context';
 import { parse, requireActor } from '../../lib/http';
 import { parseObjectId } from '../../lib/object-id';
 import { setUserStatus } from '../../services/user.service';
-import { getAdminFarmDetail, listAdminFarms } from './admin-farms.service';
+import {
+  getAdminFarmDetail,
+  listAdminFarms,
+  setFarmArchivedByPlatform,
+} from './admin-farms.service';
 import { getAdminOrder, listAdminOrders, revealOrderContact } from './admin-orders.service';
 import { getAdminUserDetail, listAdminUsers } from './admin-users.service';
 import { buildDashboard } from './dashboard.service';
@@ -43,6 +48,29 @@ export const adminController = {
 
   getFarm: (async (req, res) => {
     res.json(await getAdminFarmDetail(requireActor(req), parseObjectId(req.params['id'])));
+  }) satisfies RequestHandler,
+  /** D1: archive / restore any farm (`farms.archive`), with a reason; audited, the owners are notified. */
+  archiveFarm: (async (req, res) => {
+    const { reason } = parse(adminFarmArchiveSchema, req.body);
+    res.json(
+      await setFarmArchivedByPlatform(
+        requireActor(req),
+        parseObjectId(req.params['id']),
+        true,
+        reason,
+      ),
+    );
+  }) satisfies RequestHandler,
+  restoreFarm: (async (req, res) => {
+    const { reason } = parse(adminFarmArchiveSchema, req.body);
+    res.json(
+      await setFarmArchivedByPlatform(
+        requireActor(req),
+        parseObjectId(req.params['id']),
+        false,
+        reason,
+      ),
+    );
   }) satisfies RequestHandler,
 };
 

@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { REGISTRATION_STATUSES } from '@farmplus/shared-types';
+import { PERMISSION_KEYS, REGISTRATION_STATUSES } from '@farmplus/shared-types';
 import {
   AuditLog,
   Registration,
@@ -585,7 +585,8 @@ describe('role administration', () => {
   });
 });
 
-const PERMISSION_COUNT = 22;
+/** super_admin always holds every permission (rbac/seed.ts). */
+const PERMISSION_COUNT = PERMISSION_KEYS.length;
 
 describe('settings', () => {
   it('lists defaults, validates against the registry, audits changes with a reason', async () => {

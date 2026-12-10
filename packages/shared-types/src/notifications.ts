@@ -54,6 +54,8 @@ export const NOTIFICATION_TYPES = [
   'moderation.registration_decided',
   'moderation.message_report_resolved',
   'moderation.message_warning',
+  'moderation.farm_archived',
+  'moderation.farm_restored',
   'message.new',
   'social.post_reacted',
   'social.post_commented',

@@ -225,6 +225,24 @@ export const TEMPLATES = {
     body: 'A moderator reviewed a report about your messages and asks you to follow the community guidelines. Further reports may restrict messaging.',
     link: null,
   }),
+  'moderation.farm_archived': (p: {
+    farmName: string;
+    farmId: string;
+    reason: string;
+  }): Rendered => ({
+    title: 'Farm archived by FARM+',
+    body: `${p.farmName} was archived by the FARM+ team: ${p.reason}`,
+    link: `/farms/${p.farmId}`,
+  }),
+  'moderation.farm_restored': (p: {
+    farmName: string;
+    farmId: string;
+    reason: string;
+  }): Rendered => ({
+    title: 'Farm restored by FARM+',
+    body: `${p.farmName} was restored by the FARM+ team: ${p.reason}`,
+    link: `/farms/${p.farmId}`,
+  }),
   'message.new': (p: { count?: number; who: string; link?: string }): Rendered => ({
     title: `New message from ${p.who}`,
     body: (p.count ?? 1) > 1 ? `${p.count} new messages.` : 'You have a new message.',

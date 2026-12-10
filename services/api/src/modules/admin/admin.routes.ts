@@ -35,6 +35,9 @@ export function adminModuleRouter(ctx: AppContext): Router {
   // platform routes guarded by permission, not farm routes decided by membership.
   router.get('/farms', requireAnyPermission('farms.read', 'farms.manage'), c.listFarms);
   router.get('/farms/:id', requireAnyPermission('farms.read', 'farms.manage'), c.getFarm);
+  // D1: archive / restore by platform staff — a separate permission, never implied by farms.manage.
+  router.post('/farms/:id/archive', requirePermission('farms.archive'), c.archiveFarm);
+  router.post('/farms/:id/restore', requirePermission('farms.archive'), c.restoreFarm);
   const orders = adminOrdersController(ctx);
   router.get('/orders', requirePermission('payments.read'), orders.list);
   router.get('/orders/:id', requirePermission('payments.read'), orders.get);
