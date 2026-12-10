@@ -1,13 +1,16 @@
 import type { RequestHandler } from 'express';
 import {
   adminFarmListQuerySchema,
+  adminOrderListQuerySchema,
   adminUserListQuerySchema,
   setUserStatusSchema,
 } from '@farmplus/validation';
+import type { AppContext } from '../../context';
 import { parse, requireActor } from '../../lib/http';
 import { parseObjectId } from '../../lib/object-id';
 import { setUserStatus } from '../../services/user.service';
 import { getAdminFarmDetail, listAdminFarms } from './admin-farms.service';
+import { getAdminOrder, listAdminOrders, revealOrderContact } from './admin-orders.service';
 import { getAdminUserDetail, listAdminUsers } from './admin-users.service';
 import { buildDashboard } from './dashboard.service';
 
@@ -42,3 +45,21 @@ export const adminController = {
     res.json(await getAdminFarmDetail(requireActor(req), parseObjectId(req.params['id'])));
   }) satisfies RequestHandler,
 };
+
+/** Admin orders (read-only). Handlers need the server secret that encrypts delivery addresses. */
+export const adminOrdersController = (ctx: AppContext) => ({
+  list: (async (req, res) => {
+    res.json(await listAdminOrders(parse(adminOrderListQuerySchema, req.query)));
+  }) satisfies RequestHandler,
+
+  get: (async (req, res) => {
+    res.json(await getAdminOrder(parseObjectId(req.params['id']), ctx.mfaKey));
+  }) satisfies RequestHandler,
+
+  /** Unmasked delivery contact: audited and rate limited (see admin.routes.ts). */
+  contact: (async (req, res) => {
+    res.json(
+      await revealOrderContact(requireActor(req), parseObjectId(req.params['id']), ctx.mfaKey),
+    );
+  }) satisfies RequestHandler,
+});

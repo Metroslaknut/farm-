@@ -2,12 +2,13 @@ import { Router } from 'express';
 import type { AppContext } from '../../context';
 import { authenticate } from '../../middleware/authenticate';
 import { requireAnyPermission, requirePermission } from '../../middleware/authorize';
+import { rateLimits } from '../../middleware/rate-limit';
 import { auditLogsRoutes } from '../audit-logs/audit-logs.routes';
 import { permissionsRoutes } from '../permissions/permissions.routes';
 import { adminRegistrationsRoutes } from '../registrations/registrations.routes';
 import { rolesRoutes } from '../roles/roles.routes';
 import { settingsRoutes } from '../settings/settings.routes';
-import { adminController as c } from './admin.controller';
+import { adminController as c, adminOrdersController } from './admin.controller';
 
 /**
  * Everything under `/api/v1/admin`. Authentication is applied once here; EVERY route below also declares
@@ -15,9 +16,10 @@ import { adminController as c } from './admin.controller';
  * effective in an MFA-verified session (see rbac/access.ts).
  *
  * Business areas with their own admin routers are mounted beside this one in routes/v1.ts (`/admin/finance`,
- * `/admin/chat`, `/admin/ai`, `/admin/analytics`; listings, products and orders under their modules), so money
- * movement stays in the finance module rather than ad-hoc admin database updates. Farms are routed here read-only
- * (`/admin/farms`); admin order screens are planned in docs/architecture/admin-farms-orders-reports.md.
+ * `/admin/chat`, `/admin/ai`, `/admin/analytics`; listings and products under their modules), so money movement stays
+ * in the finance module rather than ad-hoc admin database updates. Farms (`farms.read`/`farms.manage`) and orders
+ * (`payments.read`, the permission finance staff already hold to work refunds) are read-only here: order state and
+ * money never change through this router.
  */
 export function adminModuleRouter(ctx: AppContext): Router {
   const router = Router();
@@ -33,6 +35,15 @@ export function adminModuleRouter(ctx: AppContext): Router {
   // platform routes guarded by permission, not farm routes decided by membership.
   router.get('/farms', requireAnyPermission('farms.read', 'farms.manage'), c.listFarms);
   router.get('/farms/:id', requireAnyPermission('farms.read', 'farms.manage'), c.getFarm);
+  const orders = adminOrdersController(ctx);
+  router.get('/orders', requirePermission('payments.read'), orders.list);
+  router.get('/orders/:id', requirePermission('payments.read'), orders.get);
+  router.post(
+    '/orders/:id/contact',
+    requirePermission('payments.read'),
+    rateLimits(ctx.env, 'adminModuleRouter').orderContact,
+    orders.contact,
+  );
 
   router.use('/registrations', adminRegistrationsRoutes());
   router.use('/roles', rolesRoutes());

@@ -176,9 +176,16 @@ describe('admin in Thai: roles, permissions, audit actions, placeholders (stagin
 
   it('a module that is not available yet names the permission in Thai, not only its key', async () => {
     setLocale('th');
-    // Orders have no admin backend yet (reports became a real catalogue of CSV exports).
-    const { default: OrdersPlaceholder } = await import('../src/pages/admin/orders');
-    renderAs(<OrdersPlaceholder />, { permissions: ['payments.read'], route: '/admin/orders' });
+    // Every admin area has a page now (farms, orders and reports were the last); the placeholder is still the component
+    // a future area starts with, so it is checked on its own.
+    const { ModuleUnavailable } = await import('../src/components/admin');
+    renderAs(
+      <ModuleUnavailable title="Future area" permission="payments.read" note="Coming later" />,
+      {
+        permissions: ['payments.read'],
+        route: '/admin/future',
+      },
+    );
     expect(screen.getByText(/ดูการชำระเงิน/)).toBeTruthy();
     expect(screen.getByText('payments.read').closest('small')).toBeTruthy();
   });
