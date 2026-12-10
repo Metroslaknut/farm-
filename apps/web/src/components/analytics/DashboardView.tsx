@@ -264,7 +264,10 @@ export function SectionView({
         />
       ))}
       {Object.entries(section.tables).map(([name, table]) => (
-        <div className="an-table-wrap" key={name}>
+        <div
+          className={`an-table-wrap${scope === 'farm' ? ' an-table-wrap--farm' : ''}`}
+          key={name}
+        >
           <table className="an-table">
             <caption>{text(`table.${id}.${name}`, humanizeKey(name))}</caption>
             <thead>
@@ -295,6 +298,31 @@ export function SectionView({
               ))}
             </tbody>
           </table>
+          {scope === 'farm' && (
+            <div
+              className="an-mobile-cards"
+              aria-label={text(`table.${id}.${name}`, humanizeKey(name))}
+            >
+              {table.rows.length === 0 ? (
+                <p>{t('analytics.nothingInPeriod')}</p>
+              ) : (
+                table.rows.map((row, i) => (
+                  <article className="an-mobile-card" key={i}>
+                    {row.map((cell, j) => (
+                      <div key={j}>
+                        <strong>{columnLabel(table.columns[j] ?? '')}</strong>
+                        <span>
+                          {typeof cell === 'string' && TABLE_VALUES[`${id}.${name}`]?.[j]
+                            ? valueLabel(TABLE_VALUES[`${id}.${name}`]![j]!, cell, animalTypeLabel)
+                            : formatCell(table, j, cell)}
+                        </span>
+                      </div>
+                    ))}
+                  </article>
+                ))
+              )}
+            </div>
+          )}
         </div>
       ))}
       {section.notes?.map((n) => (

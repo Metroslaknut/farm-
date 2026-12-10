@@ -2,7 +2,6 @@ import { createHash, randomBytes, webcrypto } from 'node:crypto';
 import type { LoginResponse } from '@farmplus/shared-types';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  OAUTH_RETURN_URL,
   PENDING_VERIFIER_KEY,
   base64url,
   callbackFromParams,
@@ -19,6 +18,7 @@ import type { SecureStoreLike } from '../src/auth/token-storage';
 
 /** Stand-in for expo-crypto `digest(SHA256, bytes)` — same contract: bytes in, ArrayBuffer out. */
 const sha256 = (data: Uint8Array<ArrayBuffer>) => webcrypto.subtle.digest('SHA-256', data);
+const REDIRECT_URL = 'farmplus://oauth-callback';
 const TICKET = 't'.repeat(43);
 
 describe('base64url', () => {
@@ -149,13 +149,15 @@ describe('signInWithProvider', () => {
   it('success: opens the auth session with the challenge, exchanges the ticket, sets the session', async () => {
     const { deps, tokensSet } = setup({
       type: 'success',
-      url: `${OAUTH_RETURN_URL}?ticket=${TICKET}`,
+      url: `${REDIRECT_URL}?ticket=${TICKET}`,
     });
-    await expect(signInWithProvider('google', deps)).resolves.toEqual({ status: 'authenticated' });
-    expect(deps.api.oauthStartUrl).toHaveBeenCalledWith('google', OAUTH_RETURN_URL, challenge);
+    await expect(signInWithProvider('google', REDIRECT_URL, deps)).resolves.toEqual({
+      status: 'authenticated',
+    });
+    expect(deps.api.oauthStartUrl).toHaveBeenCalledWith('google', REDIRECT_URL, challenge);
     expect(deps.openAuthSession).toHaveBeenCalledWith(
       expect.stringContaining(`challenge=${challenge}`),
-      'farmplus://oauth-callback',
+      REDIRECT_URL,
     );
     expect(deps.api.oauthExchange).toHaveBeenCalledWith(TICKET, verifier);
     expect(tokensSet).toEqual([authenticated]);
@@ -164,7 +166,9 @@ describe('signInWithProvider', () => {
 
   it.each(['cancel', 'dismiss'])('%s: nothing is exchanged, no message', async (type) => {
     const { deps } = setup({ type });
-    await expect(signInWithProvider('facebook', deps)).resolves.toEqual({ status: 'cancelled' });
+    await expect(signInWithProvider('facebook', REDIRECT_URL, deps)).resolves.toEqual({
+      status: 'cancelled',
+    });
     expect(deps.api.oauthExchange).not.toHaveBeenCalled();
     expect(deps.completeLogin).not.toHaveBeenCalled();
   });
@@ -174,17 +178,22 @@ describe('signInWithProvider', () => {
     ['account_suspended', oauthErrorMessage('account_suspended')],
     ['provider_error', oauthErrorMessage('provider_error')],
   ])('error=%s on the return URL → readable message, no exchange', async (code, message) => {
-    const { deps } = setup({ type: 'success', url: `${OAUTH_RETURN_URL}?error=${code}` });
-    await expect(signInWithProvider('google', deps)).resolves.toEqual({ status: 'error', message });
+    const { deps } = setup({ type: 'success', url: `${REDIRECT_URL}?error=${code}` });
+    await expect(signInWithProvider('google', REDIRECT_URL, deps)).resolves.toEqual({
+      status: 'error',
+      message,
+    });
     expect(deps.api.oauthExchange).not.toHaveBeenCalled();
   });
 
   it('mfa_required: handed to the MFA step, no tokens set', async () => {
     const { deps, tokensSet } = setup(
-      { type: 'success', url: `${OAUTH_RETURN_URL}?ticket=${TICKET}` },
+      { type: 'success', url: `${REDIRECT_URL}?ticket=${TICKET}` },
       async () => ({ status: 'mfa_required', mfaToken: 'm'.repeat(40) }),
     );
-    await expect(signInWithProvider('google', deps)).resolves.toEqual({ status: 'mfa_required' });
+    await expect(signInWithProvider('google', REDIRECT_URL, deps)).resolves.toEqual({
+      status: 'mfa_required',
+    });
     expect(deps.completeLogin).toHaveBeenCalledWith({
       status: 'mfa_required',
       mfaToken: 'm'.repeat(40),
@@ -194,7 +203,7 @@ describe('signInWithProvider', () => {
 
   it('ticket exchange failure → message, no session', async () => {
     const { deps, tokensSet } = setup(
-      { type: 'success', url: `${OAUTH_RETURN_URL}?ticket=${TICKET}` },
+      { type: 'success', url: `${REDIRECT_URL}?ticket=${TICKET}` },
       async () => {
         throw Object.assign(new Error('This sign-in has expired.'), {
           name: 'ApiClientError',
@@ -203,7 +212,7 @@ describe('signInWithProvider', () => {
         });
       },
     );
-    await expect(signInWithProvider('google', deps)).resolves.toEqual({
+    await expect(signInWithProvider('google', REDIRECT_URL, deps)).resolves.toEqual({
       status: 'error',
       message: 'This sign-in has expired. Please try again.',
     });
@@ -212,28 +221,30 @@ describe('signInWithProvider', () => {
 
   it('exchange offline → connection message', async () => {
     const { deps } = setup(
-      { type: 'success', url: `${OAUTH_RETURN_URL}?ticket=${TICKET}` },
+      { type: 'success', url: `${REDIRECT_URL}?ticket=${TICKET}` },
       async () => {
         throw Object.assign(new Error('Unable to reach'), { name: 'ApiClientError' });
       },
     );
-    const out = await signInWithProvider('google', deps);
+    const out = await signInWithProvider('google', REDIRECT_URL, deps);
     expect(out).toEqual({ status: 'error', message: expect.stringMatching(/connection/) });
   });
 
   it('auth session throws → generic error and the pending verifier is cleared', async () => {
     const { deps } = setup(new Error('no browser'));
-    expect((await signInWithProvider('google', deps)).status).toBe('error');
+    expect((await signInWithProvider('google', REDIRECT_URL, deps)).status).toBe('error');
     expect(await deps.pending.take()).toBeNull();
   });
 
   it('already completed by the deep-link screen → no second exchange', async () => {
-    const { deps } = setup({ type: 'success', url: `${OAUTH_RETURN_URL}?ticket=${TICKET}` });
+    const { deps } = setup({ type: 'success', url: `${REDIRECT_URL}?ticket=${TICKET}` });
     deps.openAuthSession.mockImplementationOnce(async () => {
       await deps.pending.take(); // the Android deep-link fallback won the race
-      return { type: 'success', url: `${OAUTH_RETURN_URL}?ticket=${TICKET}` };
+      return { type: 'success', url: `${REDIRECT_URL}?ticket=${TICKET}` };
     });
-    await expect(signInWithProvider('google', deps)).resolves.toEqual({ status: 'cancelled' });
+    await expect(signInWithProvider('google', REDIRECT_URL, deps)).resolves.toEqual({
+      status: 'cancelled',
+    });
     expect(deps.api.oauthExchange).not.toHaveBeenCalled();
   });
 });

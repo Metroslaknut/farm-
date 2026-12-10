@@ -107,7 +107,7 @@ There is no automatic refund and no "reject" path (an order in `REFUND_PENDING` 
 
 ## Withdrawals
 
-Seller adds a **payout account** (encrypted AES-256-GCM, only the last 4 digits returned or audited) and requests a withdrawal with an `Idempotency-Key`. Requires `finance.payoutsEnabled`, an amount ≥ `finance.minWithdrawalMinor`
+Seller adds a **payout account** (encrypted AES-256-GCM, only the last 4 digits returned or audited) and requests a withdrawal with an `Idempotency-Key`. Both need the seller's current password again (`currentPassword`, see "Password step-up" in auth.md). Requires `finance.payoutsEnabled`, an amount ≥ `finance.minWithdrawalMinor`
 and enough **available** balance (pending earnings cannot be withdrawn). The amount is held immediately; the seller can cancel while `requested`. A finance administrator (`withdrawals.approve`) approves (typed withdrawal number; not their own
 withdrawal) or rejects (reason) — rejection and failed payouts return the money exactly once. Approval sends one idempotent payout (`payout:<id>`) using the account **captured at request time** (later edits to the payout account cannot redirect it).
 

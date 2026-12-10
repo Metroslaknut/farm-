@@ -49,7 +49,8 @@ export default function RegistrationsPage() {
         query: { ...params, pageSize: 20 },
         signal,
       }),
-    [params],
+    [],
+    { keepDataOn: [params] },
   );
   const columns: Column<RegistrationSummary>[] = [
     {

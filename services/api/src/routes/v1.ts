@@ -6,6 +6,8 @@ import { animalTypesRouter } from '../modules/animal-types/animal-types.routes';
 import { growthStandardsRouter } from '../modules/growth-standards/growth-standards.routes';
 import { animalPhotosRouter, animalsRouter } from '../modules/animals/animals.routes';
 import { commentsRouter, postsRouter } from '../modules/community/community.routes';
+import { storiesRouter } from '../modules/community/stories.routes';
+import { groupsRouter } from '../modules/community/groups.routes';
 import { moderationRouter } from '../modules/community/moderation.routes';
 import { liveRouter, videosRouter } from '../modules/media/media.routes';
 import { marketplaceRouter } from '../modules/marketplace/marketplace.routes';
@@ -28,6 +30,7 @@ import { shopRouter } from '../modules/products/products.routes';
 import { ordersRouter, shippingRouter } from '../modules/orders/orders.routes';
 import { farmsRouter } from '../modules/farms/farms.routes';
 import { helpRouter } from '../modules/help/help.routes';
+import { assistantRouter, meAssistantTipsRouter } from '../modules/assistant/assistant.routes';
 import { meToursRouter } from '../modules/tours/tours.routes';
 import { myFarmInvitationsRouter } from '../modules/farms/invitations.routes';
 import { registrationsRouter } from '../modules/registrations/registrations.routes';
@@ -45,7 +48,9 @@ export function v1Router(ctx: AppContext, auth: AuthService): Router {
   router.use('/auth/oauth', oauthRouter(ctx, auth)); // before /auth: its routes are public
   router.use('/auth', authRouter(ctx, auth));
   router.use('/help', helpRouter(ctx)); // public: the help centre needs no account
+  router.use('/assistant', assistantRouter(ctx)); // public search; AI answers only when signed in
   router.use('/me/tours', meToursRouter(ctx)); // the caller's own guided-tour progress
+  router.use('/me/assistant-tips', meAssistantTipsRouter(ctx)); // the caller's own tip choices
   router.use('/users', usersRouter(ctx));
   router.use('/registrations', registrationsRouter(ctx));
   router.use('/farms', farmsRouter(ctx));
@@ -55,6 +60,8 @@ export function v1Router(ctx: AppContext, auth: AuthService): Router {
   router.use('/animal-types', animalTypesRouter(ctx));
   router.use('/growth-standards', growthStandardsRouter(ctx));
   router.use('/posts', postsRouter(ctx));
+  router.use('/stories', storiesRouter(ctx));
+  router.use('/groups', groupsRouter(ctx));
   router.use('/comments', commentsRouter(ctx));
   router.use('/moderation', moderationRouter(ctx));
   router.use('/marketplace', marketplaceRouter(ctx));

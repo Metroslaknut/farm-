@@ -19,5 +19,16 @@ overrides:
   follow-redirects@<1.16.2: ^1.16.2
   undici@>=8.0.0 <8.12.2: ^8.12.2
   node-forge@<1.4.3: ^1.4.3
+  # 2026-12-01: socket.io 4.8.4 asks for engine.io ~6.6.0 (GHSA-v775-f652-7rv6 fixed in 6.6.12).
+  engine.io@<6.6.12: ~6.6.12
+  # 2026-12-01: eslint (tooling) asks for cross-spawn ^7.0.6 (GHSA-ghv9-86vm-4v8m fixed in 7.1.0).
+  cross-spawn@>=7.0.0 <7.1.0: ^7.1.0
   # eslint-plugin-react-hooks and zod-validation-error accept "^3.25.0 || ^4.0.0": move them onto the patched zod 4.
   zod@<4.6.6: ^4.6.7
+  # 2026-12-07: GHSA-37g9-w4hg-h9qr (ws, high) fixed in 8.23.0 / 7.5.14; GHSA-6jpm-p5cq-9q44 (terser) in 5.51.3.
+  ws@>=8.0.0 <8.23.0: ^8.23.0
+  ws@>=7.0.0 <7.5.14: ~7.5.14
+  terser@>=5.0.0 <5.51.3: ^5.51.3
+  # 2026-12-09: GHSA-qmhq-mh7j-xr7c (mongodb driver SRV validation, critical) fixed in 7.8.0. Mongoose already uses
+  # 7.8; mongodb-memory-server-core (tests only) still asks for ~7.5.0.
+  mongodb@<7.8.0: ^7.8.0

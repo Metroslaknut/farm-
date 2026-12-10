@@ -13,6 +13,8 @@ export default tseslint.config(
       '**/coverage/**',
       '**/.expo/**',
       'apps/mobile/expo-env.d.ts',
+      // Local agent worktrees: full copies of the repository (already in .gitignore and .prettierignore).
+      '.claude/**',
     ],
   },
   js.configs.recommended,

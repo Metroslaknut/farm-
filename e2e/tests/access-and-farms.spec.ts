@@ -16,12 +16,12 @@ test.describe('signing in and access control in a real browser', () => {
     const user = await register(request);
     await page.getByLabel('Email or phone').fill(user.email);
     await page.getByLabel('Password').fill('not-the-password-123');
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(page.getByRole('alert')).toBeVisible();
     await expect(page).toHaveURL(/sign-in/);
 
     await page.getByLabel('Password').fill(PASSWORD);
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'My farms' })).toBeVisible();
   });
 

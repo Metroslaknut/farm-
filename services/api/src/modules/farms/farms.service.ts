@@ -9,6 +9,7 @@ import type {
   Page,
 } from '@farmplus/shared-types';
 import { thaiDayStart, type CreateFarmInput, type UpdateFarmInput } from '@farmplus/validation';
+import { escapeRegex } from '@farmplus/shared-utils';
 import type { Actor } from '../../context';
 import { HttpError, conflict, forbidden } from '../../lib/errors';
 import {
@@ -28,8 +29,6 @@ import { evaluateMeasurement } from '../growth-standards/evaluate';
 import { getBooleanSetting, getNumberSetting } from '../settings/settings.service';
 import { assertFarmActive, requireFarmPermission, type FarmAccess } from './farm-access';
 
-const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
 export function toFarmSummary(farm: FarmDoc, myRole: FarmRole | null): FarmSummary {
   return {
     id: String(farm._id),
@@ -45,7 +44,7 @@ export function toFarmSummary(farm: FarmDoc, myRole: FarmRole | null): FarmSumma
 }
 
 /** Creating farms is for approved farm owners (setting `farms.requireFarmOwnerRole`), or platform staff with farms.manage. */
-async function mayCreateFarm(actor: Actor): Promise<boolean> {
+export async function mayCreateFarm(actor: Actor): Promise<boolean> {
   if (actor.access.permissions.has('farms.manage')) return true;
   if (!(await getBooleanSetting('farms.requireFarmOwnerRole'))) return true;
   return actor.access.roleKeys.includes('farm_owner');

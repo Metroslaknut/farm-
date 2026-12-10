@@ -1,13 +1,16 @@
 import { Schema, model, type HydratedDocument, type Types } from 'mongoose';
 import {
   IDENTITY_VERIFICATION_STATUSES,
+  PROFILE_PRIVACIES,
   SELLER_VERIFICATION_STATUSES,
   SUBSCRIPTION_STATUSES,
   USER_STATUSES,
   type IdentityVerificationStatus,
+  type ProfilePrivacy,
   type SellerVerificationStatus,
   type SubscriptionStatus,
   type UserStatus,
+  PROFILE_LIMITS,
 } from '@farmplus/shared-types';
 
 export interface UserAttrs {
@@ -17,6 +20,12 @@ export interface UserAttrs {
   passwordHash: string;
   displayName: string;
   avatarUrl?: string | null;
+  avatarPhotoKey?: string | null;
+  coverUrl?: string | null;
+  coverPhotoKey?: string | null;
+  bio?: string | null;
+  profilePrivacy?: ProfilePrivacy;
+  lastSeenAt?: Date | null;
   locale?: string | null;
   status: UserStatus;
   /** Separate from `status`: see shared-types/admin.ts. */
@@ -49,6 +58,12 @@ const userSchema = new Schema<UserAttrs>(
     passwordHash: { type: String, required: true },
     displayName: { type: String, required: true, trim: true },
     avatarUrl: { type: String, default: null },
+    avatarPhotoKey: { type: String, default: null },
+    coverUrl: { type: String, default: null },
+    coverPhotoKey: { type: String, default: null },
+    bio: { type: String, default: null, maxlength: PROFILE_LIMITS.bio },
+    profilePrivacy: { type: String, enum: PROFILE_PRIVACIES, default: 'public' },
+    lastSeenAt: { type: Date, default: null },
     locale: { type: String, default: null },
     status: { type: String, enum: USER_STATUSES, required: true, index: true },
     identityVerification: {
@@ -76,6 +91,7 @@ const userSchema = new Schema<UserAttrs>(
 );
 
 userSchema.index({ createdAt: 1 }); // analytics: registrations by date
+userSchema.index({ status: 1, lastSeenAt: -1 });
 // Partial indexes: only index fields that are actually present.
 userSchema.index(
   { email: 1 },

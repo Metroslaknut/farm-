@@ -13,7 +13,7 @@ guarantees the code and pipeline enforce. Vendor-specific wiring is the one part
 | **Database**             | MongoDB Atlas (replica set, M10+ for continuous backup)                          | Private endpoint or IP allow-list (never `0.0.0.0/0`); TLS only; separate users per purpose (below).                                                              |
 | **Object storage + CDN** | Photos/documents/video files                                                     | The API stores **links**, not files; list the CDN host in `MEDIA_ALLOWED_HOSTS` (API) and `WEB_MEDIA_HOSTS` (web CSP).                                            |
 | **Streaming**            | Cloudflare Stream (`VIDEO_PROVIDER=cloudflare`)                                  | Webhook secret set; playback host in `WEB_MEDIA_HOSTS`.                                                                                                           |
-| **Redis**                | **Not required today.**                                                          | Becomes necessary when running more than one API instance with realtime or shared rate limits (see "Scaling limits").                                             |
+| **Redis**                | **Not required today.**                                                          | Becomes necessary when running more than one API instance with realtime (see "Scaling limits"); rate limits are already shared through MongoDB.                   |
 | **Logging / monitoring** | Any log platform that ingests JSON lines + an uptime/alerting service            | See [monitoring.md](monitoring.md).                                                                                                                               |
 
 ## Environments
@@ -62,10 +62,23 @@ Rotate database passwords at least yearly and immediately on suspected exposure 
 
 Every production release is a **tag that already ran in staging**. The `release` workflow does the same steps for both environments.
 
+Release tags are named `vMAJOR.MINOR.PATCH` (for example `v1.4.0`) and are never moved or reused. The workflow's first job (`gate`:
+no environment, no secrets, a read-only token) enforces the rules before anything is built:
+
+- the ref is resolved to one commit, and every later job uses that exact commit (moving the tag afterwards changes nothing);
+- the CI workflow (`ci.yml`) must have a **successful** run for that commit;
+- production only: the ref must be an existing tag matching `vMAJOR.MINOR.PATCH`, and a successful staging release of the same tag must
+  exist. Runs are titled `Release <ref> to <environment>`, and the gate looks the staging run up by that title, so staging releases
+  made before this check existed do not count.
+
+The build job then repeats the CI checks that need no services (types, lint, formatting, tests, dependency audit policy). In the
+repository settings, also protect `v*` tags (only maintainers may create them; nobody may update or delete them) and limit each GitHub
+Environment's deployment branches and tags to the default branch and `v*` tags.
+
 1. **Before**: CI green on the commit (`ci.yml`: types, lint, format, tests, build, secret scan, dependency audit). Release notes list schema/index/migration changes and any new environment variable (add it to the environment _first_).
 2. **Staging**: run _Release_ with `environment=staging` and the tag.
    1. Build artifacts once (web, API, worker) — the same artifacts are promoted, never rebuilt.
-   2. **Database step**: `node dist/scripts/db.js indexes` and `migrate` (dry run, output attached to the release), then `--apply --confirm-db <name>`. Creates missing indexes, runs pending migrations, **drops nothing**.
+   2. **Database step**: `node dist/scripts/db.js indexes` and `migrate` (dry run, output attached to the release), then `--apply --confirm-db <name>`, where `<name>` comes from the environment's `EXPECTED_DB_NAME` variable (never from the connection string itself). Creates missing indexes, runs pending migrations, **drops nothing**.
    3. Deploy (host-specific). Roll instances gradually; readiness gates traffic.
    4. **Verify**: `node scripts/ops/verify-deployment.mjs --api … --web … --origin …` (read-only: health, readiness, HSTS, HTTP→HTTPS, headers, CORS allow/deny, auth required, JSON errors, dev endpoints absent, unsigned webhooks rejected, rate limiting active, CSP, SPA fallback, caching).
    5. Manual smoke on staging (sign in, create an animal, make an offer, send a chat message, open the dashboard).
@@ -88,7 +101,7 @@ image in CI before relying on them. Without containers, `pnpm --filter @farmplus
 ## Scaling limits (read before running more than one API instance)
 
 - **Realtime** uses Socket.IO's in-memory adapter: with several instances, add the Redis adapter (and sticky sessions if long-polling is allowed). REST, unread counters and chat rate limits are already instance-safe (database-backed).
-- **Rate limits** (`express-rate-limit`) and the **analytics report cache** are in-process: limits are per instance, cached reports can differ between instances by up to the TTL.
+- **Rate limits** (`express-rate-limit`) keep their counters in MongoDB (`rate_limits`), so they hold across instances (one extra small write per limited request). The **analytics report cache** is in-process: cached reports can differ between instances by up to the TTL.
 - Housekeeping jobs (media/marketplace/orders cleanup) run on every instance every 10 minutes and are idempotent.
 - Request bodies are capped at 100 kB (JSON).
 

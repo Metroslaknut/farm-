@@ -13,6 +13,7 @@ import { useT, type KeyOf } from '@/i18n';
 /** Explanation under the title per stream state (resolved at render time, so it follows the language). */
 const BANNER: Record<LiveDTO['state'], KeyOf<'videos'> | undefined> = {
   created: 'live.banner.created',
+  scheduled: 'live.banner.scheduled',
   live: undefined,
   interrupted: 'live.banner.interrupted',
   ended: 'live.banner.ended',
@@ -20,6 +21,7 @@ const BANNER: Record<LiveDTO['state'], KeyOf<'videos'> | undefined> = {
 };
 const STATE_LABEL: Record<LiveDTO['state'], KeyOf<'videos'>> = {
   created: 'live.state.created',
+  scheduled: 'live.state.scheduled',
   live: 'live.state.live',
   interrupted: 'live.state.interrupted',
   ended: 'live.state.ended',

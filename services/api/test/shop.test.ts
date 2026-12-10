@@ -115,7 +115,8 @@ describe('categories and the compliance gate', () => {
       requiresRegistration: true,
     });
     expect(by.medicated_feed.salesEnabled).toBe(false);
-    expect((await request(h.app).get(`${API}/shop/categories`)).status).toBe(401);
+    // The catalogue is public (signed out too).
+    expect((await request(h.app).get(`${API}/shop/categories`)).status).toBe(200);
   });
 
   it('a product cannot be created in a category that is not open for sale, and an unknown category is refused', async () => {
@@ -617,7 +618,9 @@ describe('search and browse', () => {
     await ProductCategory.updateOne({ key: 'feed' }, { $set: { salesEnabled: true } });
     expect((await w.call('get', buyer, `/shop/products/${draft.id}`)).status).toBe(404);
     expect((await w.call('get', s.user, `/shop/products/${draft.id}`)).status).toBe(200);
-    expect((await request(h.app).get(`${API}/shop/products`)).status).toBe(401);
+    // Signed out: the same public rules (ACTIVE in an open category), nothing more.
+    expect((await request(h.app).get(`${API}/shop/products/${live.id}`)).status).toBe(200);
+    expect((await request(h.app).get(`${API}/shop/products/${draft.id}`)).status).toBe(404);
   });
 
   it('filters by text, category, price (what the buyer pays now), stock and promotion; sorts and paginates deterministically', async () => {
@@ -1639,10 +1642,22 @@ describe('access control', () => {
     const p = await w.live(s);
     const anon = (m: 'get' | 'post' | 'put' | 'delete', path: string) =>
       request(h.app)[m](`${API}${path}`).send({});
+    // Browsing (products, a product, its reviews, categories) is public; everything else needs an account.
+    for (const path of [
+      '/shop/products',
+      `/shop/products/${p.id}`,
+      `/shop/products/${p.id}/reviews`,
+    ]) {
+      const res = await anon('get', path);
+      expect(res.status, path).toBe(200);
+      expect(res.headers['cache-control'], path).toBe('public, max-age=60');
+    }
+    const reviews = await anon('get', `/shop/products/${p.id}/reviews`);
+    expect(reviews.body.eligibility).toMatchObject({ eligible: false, reviewed: false });
+    const product = (await anon('get', `/shop/products/${p.id}`)).body.product;
+    expect(product.viewer).toEqual({ isSellerSide: false });
+    expect(product).not.toHaveProperty('review');
     for (const [m, path] of [
-      ['get', '/shop/products'],
-      ['get', `/shop/products/${p.id}`],
-      ['get', `/shop/products/${p.id}/reviews`],
       ['post', `/shop/products/${p.id}/reviews`],
       ['get', '/shop/cart'],
       ['put', `/shop/cart/items/${p.id}`],

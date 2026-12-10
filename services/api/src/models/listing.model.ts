@@ -11,6 +11,7 @@ import {
   type DeliveryOption,
   type ListingStatus,
   type ShippingConfig,
+  LISTING_LIMITS,
 } from '@farmplus/shared-types';
 
 export interface ListingAttrs {
@@ -86,14 +87,14 @@ const schema = new Schema<ListingAttrs>(
       province: { type: String, default: null },
       district: { type: String, default: null },
     },
-    title: { type: String, required: true, maxlength: 120 },
-    description: { type: String, default: null, maxlength: 2000 },
+    title: { type: String, required: true, maxlength: LISTING_LIMITS.title },
+    description: { type: String, default: null, maxlength: LISTING_LIMITS.description },
     status: { type: String, enum: LISTING_STATUSES, default: 'DRAFT' },
     askingPriceMinor: { type: Number, required: true, min: 1 },
     currency: { type: String, enum: CURRENCIES, default: 'THB' },
     negotiable: { type: Boolean, default: true },
     minOfferMinor: { type: Number, default: null },
-    conditions: { type: String, default: null, maxlength: 1000 },
+    conditions: { type: String, default: null, maxlength: LISTING_LIMITS.conditions },
     deliveryOptions: { type: [{ type: String, enum: DELIVERY_OPTIONS }], default: ['pickup'] },
     shipping: { type: Schema.Types.Mixed, default: null },
     photos: {

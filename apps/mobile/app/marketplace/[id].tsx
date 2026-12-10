@@ -6,7 +6,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { api } from '@/api/client';
-import { RequireAuth } from '@/auth/RequireAuth';
+import { useSignInGate } from '@/auth/useSignInGate';
 import { Button, Card, Screen, StateView, StatusBadge, Text, TextField } from '@/components/ui';
 import { useAsync } from '@/hooks/useAsync';
 import { useLocale, useT } from '@/i18n';
@@ -29,6 +29,7 @@ function Detail() {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [fav, setFav] = useState<FavoriteResult>();
+  const gate = useSignInGate();
 
   if (listing.error)
     return <StateView kind="error" error={listing.error} onRetry={listing.reload} />;
@@ -38,6 +39,7 @@ function Detail() {
   const canOffer = l.status === 'ACTIVE' && !l.viewer.isSellerSide && !l.viewer.negotiationId;
 
   const toggleFavorite = async () => {
+    if (!gate.requireSignIn()) return;
     try {
       setFav(
         await api.request<FavoriteResult>(
@@ -51,6 +53,7 @@ function Detail() {
   };
 
   const submit = async () => {
+    if (!gate.requireSignIn()) return;
     const minor = l.negotiable ? parseBahtToMinor(amount) : l.askingPriceMinor;
     if (minor === undefined) return setError(t('detail.offerInvalid'));
     if (minor > l.askingPriceMinor) return setError(t('detail.offerTooHigh'));
@@ -191,12 +194,9 @@ function Detail() {
   );
 }
 
+/** Public: anyone may see a published listing (saving and making an offer ask a visitor to sign in). */
 export default function ListingScreen() {
-  return (
-    <RequireAuth>
-      <Detail />
-    </RequireAuth>
-  );
+  return <Detail />;
 }
 
 const styles = StyleSheet.create({

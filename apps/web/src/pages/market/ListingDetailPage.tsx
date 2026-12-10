@@ -8,6 +8,8 @@ import { api } from '../../api';
 import { Alert, Badge, Button, Card, TextField, Textarea } from '../../components/ui';
 import { errorMessage } from '../../lib/format';
 import { useAsync } from '../../lib/useAsync';
+import { usePageMeta } from '../../lib/usePageMeta';
+import { useSignInGate } from '../../components/auth/SignInPrompt';
 import {
   ListingStatusBadge,
   localizeError,
@@ -27,13 +29,16 @@ export default function ListingDetailPage() {
   const { data, error, loading } = useAsync(
     (signal) =>
       api.request<{ listing: ListingDTO }>('GET', `/marketplace/listings/${id}`, { signal }),
-    [id, version],
+    [id],
+    { keepDataOn: [version] },
   );
   const [amount, setAmount] = useState('');
   const [message, setMessage] = useState('');
   const [formError, setFormError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [fav, setFav] = useState<FavoriteResult>();
+  const gate = useSignInGate();
+  usePageMeta(data?.listing.title, data?.listing.description ?? undefined);
 
   if (error) return <Alert tone="danger">{error}</Alert>;
   if (loading && !data) return <p role="status">{t('loading')}</p>;
@@ -43,6 +48,7 @@ export default function ListingDetailPage() {
   const canOffer = l.status === 'ACTIVE' && !l.viewer.isSellerSide && !l.viewer.negotiationId;
 
   const toggleFavorite = async () => {
+    if (!gate.requireSignIn()) return;
     try {
       setFav(
         await api.request<FavoriteResult>(
@@ -57,6 +63,7 @@ export default function ListingDetailPage() {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (!gate.requireSignIn()) return;
     const minor = l.negotiable ? parseBahtToMinor(amount) : l.askingPriceMinor;
     if (minor === undefined) return setFormError(t('detail.err.amount'));
     const parsed = createOfferSchema.safeParse({
@@ -86,6 +93,7 @@ export default function ListingDetailPage() {
 
   return (
     <>
+      {gate.prompt}
       <p>
         <Link to="/market">{t('nav.marketplace')}</Link>
       </p>

@@ -167,7 +167,8 @@ export default function RoleForm() {
           ))}
         </fieldset>
         {error && (
-          <p className="adm-error" role="alert">
+          // data-form-error: lib/focusFirstInvalid moves focus here after a refused save.
+          <p className="adm-error" role="alert" data-form-error>
             {error}
           </p>
         )}

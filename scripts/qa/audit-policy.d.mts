@@ -18,4 +18,6 @@ export function evaluate(
   >,
   waivers: Waiver[],
   now?: Date,
-): { failures: string[]; notes: string[] };
+): { failures: string[]; notes: string[]; warnings: string[] };
+/** A waiver starts failing this many days before it expires. */
+export const WAIVER_RENEWAL_DAYS: number;

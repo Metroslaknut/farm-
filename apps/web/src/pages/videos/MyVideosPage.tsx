@@ -185,7 +185,7 @@ export default function MyVideosPage() {
   return (
     <>
       <p>
-        <Link to="/videos">{t('common.backToVideos')}</Link>
+        <Link to="/community">{t('common.backToCommunity')}</Link>
       </p>
       <div className="ds-row" style={{ justifyContent: 'space-between' }}>
         <h1>{t('common.myVideos')}</h1>

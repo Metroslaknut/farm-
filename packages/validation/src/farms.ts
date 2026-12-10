@@ -10,6 +10,7 @@ import {
   FARM_STATUSES,
   REPRODUCTION_MODES,
   MEDIA_KINDS,
+  FARM_LIMITS,
 } from '@farmplus/shared-types';
 import { listQuerySchema } from './auth';
 import { thaiToday } from './dates';
@@ -62,8 +63,8 @@ const animalTypeIdsSchema = z
 
 export const createFarmSchema = z
   .object({
-    name: text(120).min(2, 'At least 2 characters'),
-    description: optionalText(1000),
+    name: text(FARM_LIMITS.name).min(2, 'At least 2 characters'),
+    description: optionalText(FARM_LIMITS.description),
     location: locationSchema.default({}),
     contact: contactSchema.default({}),
     animalTypeIds: animalTypeIdsSchema.default([]),
@@ -72,8 +73,8 @@ export const createFarmSchema = z
 
 export const updateFarmSchema = z
   .object({
-    name: text(120).min(2).optional(),
-    description: z.union([text(1000), z.null()]).optional(),
+    name: text(FARM_LIMITS.name).min(2).optional(),
+    description: z.union([text(FARM_LIMITS.description), z.null()]).optional(),
     location: locationSchema.optional(),
     contact: contactSchema.optional(),
     animalTypeIds: animalTypeIdsSchema.optional(),

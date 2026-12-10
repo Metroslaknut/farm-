@@ -14,7 +14,11 @@ export type {
   PermissionSummary,
   AuditLogEntry,
   Page,
+  DevicePlatform,
+  DeviceDTO,
+  PasskeyDTO,
 } from './auth';
+export { DEVICE_UNLOCK, PASSKEY_LIMIT } from './auth';
 export { ROLE_KEYS, ADMIN_ROLE_KEYS, PERMISSION_KEYS, USER_STATUSES } from './rbac';
 export type { RoleKey, PermissionKey, UserStatus } from './rbac';
 export {
@@ -46,6 +50,7 @@ export {
   FARM_ROLE_PERMISSIONS,
   PLATFORM_FARM_PERMISSIONS,
   FARM_STATUSES,
+  FARM_LIMITS,
   FARM_SETUP_STATUSES,
   ANIMAL_TYPE_STATUSES,
   ANIMAL_SEXES,
@@ -150,6 +155,8 @@ export type {
   PedigreeNode,
 } from './records';
 export * from './community';
+export * from './stories';
+export * from './groups';
 export * from './video';
 export * from './marketplace';
 export * from './orders';
@@ -159,3 +166,4 @@ export * from './ai';
 export * from './analytics';
 export * from './notifications';
 export * from './tours';
+export * from './assistant';

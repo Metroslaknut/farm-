@@ -1,6 +1,7 @@
 import { Outlet } from 'react-router-dom';
 import { RouteErrorBoundary } from '../../components/layout/RouteErrorBoundary';
 import { Container } from '../../components/layout';
+import { CommunityTabs } from '../../components/layout/CommunityTabs';
 import { SiteFooter } from '../../components/layout/SiteFooter';
 import { SiteHeader } from '../../components/layout/SiteHeader';
 import { useT } from '../../i18n';
@@ -21,22 +22,40 @@ import '@fontsource/noto-sans-thai/700.css';
  * styles apply here only. The admin backoffice has its own layout (see ./AdminLayout) and never uses this one.
  * Header and footer follow a storefront structure (top bar, search, categories, account and cart; link columns).
  */
-export function PublicLayout({ wide = false }: { wide?: boolean }) {
+export function PublicLayout({
+  wide = false,
+  communityTabs = false,
+}: {
+  wide?: boolean;
+  /** Community, videos and live: show the phone-only section tabs above the page. */
+  communityTabs?: boolean;
+}) {
   const t = useT('layout');
   return (
     <InboxProvider>
-      <div className="ds-root site-shell">
+      <div
+        className={
+          communityTabs ? 'ds-root site-shell site-shell--community' : 'ds-root site-shell'
+        }
+      >
         <a href="#main" className="ds-skip">
           {t('skipToContent')}
         </a>
-        <SiteHeader />
+        <SiteHeader community={communityTabs} />
         {/* `wide`: the page lays out its own full-width bands (home); other pages keep the reading width. */}
         <main id="main" tabIndex={-1} className={wide ? 'site-main-wide' : 'ds-main'}>
           <RouteErrorBoundary>
-            {wide ? (
+            {wide && communityTabs ? (
+              // Community: as wide as the home page (the same site container), with its own page padding.
+              <div className="site-container ds-main">
+                <CommunityTabs />
+                <Outlet />
+              </div>
+            ) : wide ? (
               <Outlet />
             ) : (
               <Container>
+                {communityTabs && <CommunityTabs />}
                 <Outlet />
               </Container>
             )}

@@ -9,6 +9,7 @@ import { AuthContext } from './auth/AuthContext';
 import { Icon, type IconName } from './components/layout/Icon';
 import { categoryIcon } from './components/layout/SiteHeader';
 import { useLocale, useT, type Translate } from './i18n';
+import { useMinWidth } from './hooks/useMediaQuery';
 import { useAsync } from './lib/useAsync';
 import './home.css';
 
@@ -24,14 +25,12 @@ const SLIDES = [
   { key: 'farms', tone: 'ink', to: '/farms' },
 ] as const;
 
-/** Platform areas shown as category cards when the shop categories cannot be read (signed out). */
+/** Platform areas shown as category cards when the shop categories cannot be read. */
 const areas = (t: T): { to: string; label: string; icon: IconName }[] => [
   { to: '/shop', label: t('areas.shop'), icon: 'store' },
   { to: '/market', label: t('areas.market'), icon: 'cow' },
   { to: '/farms', label: t('areas.farms'), icon: 'home' },
   { to: '/community', label: t('areas.community'), icon: 'users' },
-  { to: '/videos', label: t('areas.videos'), icon: 'video' },
-  { to: '/live', label: t('areas.live'), icon: 'live' },
 ];
 
 const FEATURES: { icon: IconName; key: 'price' | 'payment' | 'delivery' | 'chat' }[] = [
@@ -44,12 +43,27 @@ const FEATURES: { icon: IconName; key: 'price' | 'payment' | 'delivery' | 'chat'
 // ---------------------------------------------------------------------------
 // Page
 // ---------------------------------------------------------------------------
+/** One home page for every screen size; phones get the same content laid out by home.css, plus a community card. */
 export function App() {
+  return <DesktopHome />;
+}
+
+function DesktopHome() {
   const auth = useContext(AuthContext);
   const signedIn = auth?.status === 'authenticated';
   const t = useT('home');
+  const isWide = useMinWidth('md');
+  // Phones only (below 768px). Test/SSR environments without matchMedia keep the desktop page unchanged.
+  const phone = typeof window.matchMedia === 'function' && !isWide;
+  const categories = (
+    <Band>
+      <Categories />
+    </Band>
+  );
   return (
     <div className="home">
+      {/* Phones: categories (shop, livestock market, …) first, so they are on the first screen under the search. */}
+      {phone && categories}
       <Band>
         <div className="home-hero" data-tour="home-welcome">
           <HeroSlider />
@@ -72,9 +86,13 @@ export function App() {
         </div>
       </Band>
 
-      <Band>
-        <Categories signedIn={signedIn} />
-      </Band>
+      {!phone && categories}
+
+      {phone && (
+        <Band tone="soft">
+          <CommunityTeaser signedIn={signedIn} />
+        </Band>
+      )}
 
       <Band>
         <ul className="home-features" aria-label={t('features.label')}>
@@ -92,21 +110,20 @@ export function App() {
         </ul>
       </Band>
 
+      {/* The shop and the marketplace are public: deals, listings and best sellers show signed out too. */}
+      <Band tone="soft">
+        <DealsSection />
+      </Band>
+      <Band>
+        <ListingsSection />
+      </Band>
+      <Band tone="soft">
+        <BestSellersSection />
+      </Band>
       {signedIn ? (
-        <>
-          <Band tone="soft">
-            <DealsSection />
-          </Band>
-          <Band>
-            <ListingsSection />
-          </Band>
-          <Band tone="soft">
-            <BestSellersSection />
-          </Band>
-          <Band>
-            <CommunitySection />
-          </Band>
-        </>
+        <Band>
+          <CommunitySection />
+        </Band>
       ) : (
         <Band tone="green">
           <section className="home-cta" aria-labelledby="home-signin-title">
@@ -233,23 +250,24 @@ function HeroSlider() {
 // ---------------------------------------------------------------------------
 // Category cards
 // ---------------------------------------------------------------------------
-function Categories({ signedIn }: { signedIn: boolean }) {
+function Categories() {
   const t = useT('home');
   const [locale] = useLocale();
-  const cats = useAsync(() => (signedIn ? shopCategories() : Promise.resolve(null)), [signedIn]);
-  const tiles =
-    cats.data?.categories
-      .filter((c) => c.salesEnabled)
-      .map((c) => ({
-        to: `/shop?category=${encodeURIComponent(c.key)}`,
-        label: localName(c, locale),
-        icon: categoryIcon(c.key),
-      })) ?? areas(t);
+  // Public (signed out too); the platform's areas are shown only when the categories cannot be read.
+  const cats = useAsync(() => shopCategories(), []);
+  const shopTiles = cats.data?.categories
+    .filter((c) => c.salesEnabled)
+    .map((c) => ({
+      to: `/shop?category=${encodeURIComponent(c.key)}`,
+      label: localName(c, locale),
+      icon: categoryIcon(c.key),
+    }));
+  const tiles = shopTiles?.length ? shopTiles : areas(t);
   return (
     <section className="home-section" aria-labelledby="home-cats-title">
       <SectionHead
         id="home-cats-title"
-        title={cats.data ? t('cats.shopTitle') : t('cats.browseTitle')}
+        title={shopTiles?.length ? t('cats.shopTitle') : t('cats.browseTitle')}
       />
       <ul className="home-cats">
         {tiles.map((tile) => (
@@ -266,7 +284,7 @@ function Categories({ signedIn }: { signedIn: boolean }) {
 }
 
 // ---------------------------------------------------------------------------
-// Signed-in sections (every browse API needs an account)
+// Catalogue sections (public) and the members' community section
 // ---------------------------------------------------------------------------
 function DealsSection() {
   const t = useT('home');
@@ -443,6 +461,54 @@ function CommunitySection() {
           </div>
         )}
       </Loaded>
+    </section>
+  );
+}
+
+/** Phones: a small "FARM+ community" card with the two latest posts and a way in (the full feed lives at /community). */
+function CommunityTeaser({ signedIn }: { signedIn: boolean }) {
+  const t = useT('home');
+  const [locale] = useLocale();
+  const feed = useAsync(
+    (signal) =>
+      api.request<CursorPage<PostDTO>>('GET', signedIn ? '/posts' : '/posts/public', {
+        signal,
+        query: { limit: 2, sort: 'recent' },
+      }),
+    [signedIn],
+  );
+  return (
+    <section className="home-teaser" aria-labelledby="home-teaser-title">
+      <div className="home-teaser__head">
+        <span className="home-teaser__icon" aria-hidden="true">
+          <Icon name="users" size={22} />
+        </span>
+        <div>
+          <h2 id="home-teaser-title">{t('teaser.title')}</h2>
+          <p>{t('teaser.text')}</p>
+        </div>
+      </div>
+      <Loaded state={feed} empty={t('community.empty')}>
+        {(data) => (
+          <ul className="home-teaser__posts">
+            {data.items.slice(0, 2).map((post) => (
+              <li key={post.id}>
+                <Link to={signedIn ? `/community/posts/${post.id}` : '/community'}>
+                  <span className="home-card__meta">
+                    {post.author.displayName}
+                    <span aria-hidden="true">·</span>
+                    {formatDate(post.createdAt, locale)}
+                  </span>
+                  <span className="home-teaser__excerpt">{post.body}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Loaded>
+      <Link to="/community" className="home-btn home-teaser__go">
+        {t('community.more')} <Icon name="arrowRight" size={16} />
+      </Link>
     </section>
   );
 }

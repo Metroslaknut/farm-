@@ -26,7 +26,7 @@ test('an admin sets a growth criterion; the farmer sees measurements compared, a
   await page.goto('/admin/growth-standards');
   await page.getByLabel('Email or phone').fill(admin.email);
   await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page
     .getByLabel('Authenticator code or recovery code')
     .fill(totpAt(secret, currentStep() + 1));

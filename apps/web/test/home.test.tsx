@@ -114,7 +114,7 @@ function Where() {
 }
 
 describe('home page (storefront structure)', () => {
-  it('signed out: hero, platform categories, features and a sign-in prompt — no private data is requested', () => {
+  it('signed out: the public catalogue (categories, deals, listings) and a sign-in prompt — no private data is requested', async () => {
     renderAs(
       <Routes>
         <Route path="/" element={<App />} />
@@ -123,14 +123,21 @@ describe('home page (storefront structure)', () => {
     );
     expect(screen.getByRole('region', { name: 'ข่าวสารและโปรโมชัน' })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'เลือกดูตามหมวดหมู่' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'ตลาดสัตว์' }).getAttribute('href')).toBe('/market');
+    // The shop and the marketplace are public: their categories and sections show signed out too.
+    expect(await screen.findByRole('heading', { name: 'หมวดหมู่สินค้า' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'สินค้าลดราคา' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'ราคาจากผู้ขายโดยตรง' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'เข้าสู่ระบบ' }).getAttribute('href')).toBe(
       '/farms/sign-in',
     );
     expect(screen.getByRole('heading', { name: 'แพลตฟอร์มเดียวสำหรับคนทำฟาร์ม' })).toBeTruthy();
-    expect(request).not.toHaveBeenCalled();
+    // Only public catalogue reads; never the member community feed, the cart or anything personal.
+    const paths = request.mock.calls.map((c) => c[1] as string);
+    expect(paths.length).toBeGreaterThan(0);
+    for (const path of paths)
+      expect(path).toMatch(
+        /^\/(shop\/categories|shop\/products|marketplace\/listings|posts\/public)$/,
+      );
   });
 
   it('signed in: shop categories, discounted products, latest listings, best sellers and community posts', async () => {
@@ -226,14 +233,14 @@ describe('site header and footer', () => {
     expect(screen.getByTestId('where').textContent).toBe('/market?q=pellets');
   });
 
-  it('signed out: a sign-in link, an empty cart and no API calls', () => {
+  it('signed out: a sign-in link, an empty cart and only the public shop categories are read', () => {
     renderAs(<SiteHeader />, { status: 'anonymous', route: '/' });
     expect(screen.getByRole('link', { name: /เข้าสู่ระบบ/ }).getAttribute('href')).toBe(
       '/farms/sign-in',
     );
     expect(screen.getByRole('link', { name: 'ตะกร้าสินค้า 0 ชิ้น' })).toBeTruthy();
     expect(screen.getByRole('navigation', { name: 'เมนูหลัก' })).toBeTruthy();
-    expect(request).not.toHaveBeenCalled();
+    expect(request.mock.calls.map((c) => c[1])).toEqual(['/shop/categories']);
   });
 
   it('the footer links only to pages that exist', () => {

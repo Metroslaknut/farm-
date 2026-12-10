@@ -22,7 +22,8 @@ import type { AppContext } from '../../context';
 import { HttpError, notFound } from '../../lib/errors';
 import { parse, requireActor } from '../../lib/http';
 import { parseObjectId } from '../../lib/object-id';
-import { authenticate } from '../../middleware/authenticate';
+import { authenticate, authenticateOptional } from '../../middleware/authenticate';
+import { forGuests, publicCache } from '../../middleware/public-read';
 import { requirePermission } from '../../middleware/authorize';
 import { rateLimits } from '../../middleware/rate-limit';
 import { assertFarmActive } from '../farms/farm-access';
@@ -61,23 +62,38 @@ const policy = (ctx: AppContext) => ({
 /** `/api/v1/shop` — browse, cart, checkout, reviews, and (permissioned) moderation and category compliance. */
 export function shopRouter(ctx: AppContext): Router {
   const router = Router();
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'shopRouter');
+
+  // ---- browse: public (signed-out visitors see ACTIVE products in open categories; no personal fields)
+  const browse = [authenticateOptional(ctx), forGuests(limits.publicBrowse)];
+  router.get('/categories', ...browse, async (req, res) => {
+    const categories = await listCategories();
+    publicCache(res, !!req.actor);
+    res.json({ categories });
+  });
+  router.get('/products', ...browse, async (req, res) => {
+    const page = await searchProducts(req.actor ?? null, parse(shopSearchSchema, req.query));
+    publicCache(res, !!req.actor);
+    res.json(page);
+  });
+  router.get('/products/:id', ...browse, async (req, res) => {
+    const product = await getProduct(req.actor ?? null, id(req));
+    publicCache(res, !!req.actor);
+    res.json({ product });
+  });
+  router.get('/products/:id/reviews', ...browse, async (req, res) => {
+    const page = await listReviews(
+      req.actor ?? null,
+      id(req),
+      parse(reviewsQuerySchema, req.query),
+    );
+    publicCache(res, !!req.actor);
+    res.json(page);
+  });
+
   router.use(authenticate(ctx));
 
-  router.get('/categories', async (_req, res) => {
-    res.json({ categories: await listCategories() });
-  });
-  router.get('/products', async (req, res) => {
-    res.json(await searchProducts(requireActor(req), parse(shopSearchSchema, req.query)));
-  });
-  router.get('/products/:id', async (req, res) => {
-    res.json({ product: await getProduct(requireActor(req), id(req)) });
-  });
-
   // ---- reviews
-  router.get('/products/:id/reviews', async (req, res) => {
-    res.json(await listReviews(requireActor(req), id(req), parse(reviewsQuerySchema, req.query)));
-  });
   router.post('/products/:id/reviews', limits.review, async (req, res) => {
     res.status(201).json({
       review: await createReview(requireActor(req), id(req), parse(createReviewSchema, req.body)),
@@ -198,7 +214,7 @@ export function shopRouter(ctx: AppContext): Router {
 /** Nested under `/farms/:farmId/products`: the seller side. Every lookup includes the farm id (IDOR-safe). */
 export function farmProductsRouter(ctx: AppContext): Router {
   const router = Router({ mergeParams: true });
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'farmProductsRouter');
 
   router.post('/', limits.listing, async (req, res) => {
     const { actor, access } = await farmContext(req);

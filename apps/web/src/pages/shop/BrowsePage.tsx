@@ -11,6 +11,7 @@ import { api } from '../../api';
 import { shopCategories } from '../../lib/shopCategories';
 import { Alert, Button, Checkbox, Select, TextField } from '../../components/ui';
 import { useAsync } from '../../lib/useAsync';
+import { usePageMeta } from '../../lib/usePageMeta';
 import { useUrlSeed } from '../../lib/useUrlSeed';
 import { ProductCard, categoryLabel, useShopT, ViewToggle, type View } from './common';
 import { useLocale } from '../../i18n';
@@ -49,6 +50,7 @@ const fromUrl = (search: URLSearchParams): Filters => ({
 /** `/shop` — sidebar filters + result bar + product grid. */
 export default function ShopBrowsePage() {
   const t = useShopT();
+  usePageMeta(t('browse.title'), t('browse.metaDescription'));
   const [locale] = useLocale();
   const [search] = useSearchParams();
   const [draft, setDraft] = useState<Filters>(() => fromUrl(search));
@@ -82,7 +84,8 @@ export default function ShopBrowsePage() {
           ...(applied.onSale ? { onSale: 'true' } : {}),
         },
       }),
-    [applied, page],
+    [],
+    { keepDataOn: [applied, page] },
   );
 
   /** Apply immediately (category, sort, stock/sale toggles). */

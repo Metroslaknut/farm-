@@ -78,7 +78,8 @@ function Queue() {
         signal,
         query: { status, page, pageSize: 10 },
       }),
-    [status, page, version],
+    [],
+    { keepDataOn: [status, page, version] },
   );
   const [pending, setPending] = useState<{ product: ProductDTO; action: Action } | null>(null);
   const [scan, setScan] = useState<string>();
@@ -266,7 +267,8 @@ function Categories() {
   const cats = useAsync(
     (signal) =>
       api.request<{ categories: ProductCategoryDTO[] }>('GET', '/shop/categories', { signal }),
-    [version],
+    [],
+    { keepDataOn: [version] },
   );
   const [pending, setPending] = useState<{ cat: ProductCategoryDTO; enable: boolean } | null>(null);
   const [reference, setReference] = useState('');

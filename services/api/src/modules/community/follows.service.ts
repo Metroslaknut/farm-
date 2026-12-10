@@ -4,6 +4,8 @@ import type { Actor } from '../../context';
 import { badRequest, notFound } from '../../lib/errors';
 import { Follow, Media, Post, User } from '../../models';
 import { recordAudit } from '../../services/audit.service';
+import { notify } from '../notifications/service';
+import { hub } from '../realtime/hub';
 import { isDuplicateKey } from './shared';
 
 async function activeUser(id: Types.ObjectId) {
@@ -25,7 +27,7 @@ export async function follow(actor: Actor, targetId: Types.ObjectId): Promise<Fo
       { $setOnInsert: { createdAt: new Date() } },
       { upsert: true },
     );
-    if (res.upsertedCount === 1)
+    if (res.upsertedCount === 1) {
       await recordAudit({
         actorId: actor.userId,
         action: 'user.followed',
@@ -33,6 +35,17 @@ export async function follow(actor: Actor, targetId: Types.ObjectId): Promise<Fo
         targetId,
         ip: actor.ip,
       });
+      await notify({
+        to: [targetId],
+        exclude: [actor.userId],
+        type: 'social.follower_new',
+        params: {
+          who: (await User.findById(actor.userId).select('displayName'))?.displayName ?? 'Someone',
+          link: `/community/users/${actor.userId}`,
+        },
+        eventKey: `follow:${actor.userId}:${targetId}`,
+      });
+    }
   } catch (error) {
     if (!isDuplicateKey(error)) throw error;
   }
@@ -49,6 +62,7 @@ export async function unfollow(actor: Actor, targetId: Types.ObjectId): Promise<
       targetId,
       ip: actor.ip,
     });
+  if (res.deletedCount === 1) await hub.revalidateUser(actor.userId);
   return { following: false, followerCount: await followerCount(targetId) };
 }
 
@@ -58,7 +72,12 @@ export async function profileOf(actor: Actor, id: Types.ObjectId): Promise<UserP
     followerCount(id),
     Follow.countDocuments({ followerId: id }),
     // Only what anyone may see: the profile must not leak how many private / followers-only posts exist.
-    Post.countDocuments({ authorId: id, status: 'published', visibility: 'public' }),
+    Post.countDocuments({
+      authorId: id,
+      groupId: null,
+      status: 'published',
+      visibility: 'public',
+    }),
     Media.countDocuments({
       ownerId: id,
       status: 'published',

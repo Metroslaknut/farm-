@@ -10,18 +10,20 @@ import {
   updateAnimalTypeSchema,
   updateBreedSchema,
 } from '@farmplus/validation';
-import { forbidden } from '../../lib/errors';
+import { forbidden, unauthorized } from '../../lib/errors';
 import { parse, requireActor } from '../../lib/http';
 import { parseObjectId } from '../../lib/object-id';
 import * as types from './animal-types.service';
 
 export const animalTypesController = {
-  /** Any signed-in user may read the catalogue (it feeds the animal forms). Inactive entries need the manage permission. */
+  /**
+   * Anyone may read the active catalogue (it feeds the animal forms and the marketplace filters, signed out too).
+   * Inactive entries need the manage permission.
+   */
   list: (async (req, res) => {
-    const actor = requireActor(req);
     const { includeInactive } = parse(animalTypeListQuerySchema, req.query);
-    if (includeInactive === 'true' && !actor.access.permissions.has('animal_types.manage'))
-      throw forbidden();
+    if (includeInactive === 'true' && !req.actor?.access.permissions.has('animal_types.manage'))
+      throw req.actor ? forbidden() : unauthorized();
     res.json({ animalTypes: await types.listAnimalTypes(includeInactive === 'true') });
   }) satisfies RequestHandler,
 

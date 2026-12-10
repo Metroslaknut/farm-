@@ -10,14 +10,31 @@ import { fileURLToPath } from 'node:url';
  *
  * Content-Security-Policy highlights:
  *  - `script-src 'self'` plus the SHA-256 of each inline script in index.html (the theme bootstrap) — no 'unsafe-inline' for scripts;
- *  - `connect-src` is this site, the API origin (https + the matching wss for Socket.IO), the streaming/CDN hosts and
- *    the Thai address dataset the farm form loads (`THIRD_PARTY_CONNECT`, a code dependency, not a media host);
+ *  - `connect-src` is this site, the API origin (https + the matching wss for Socket.IO), the streaming/CDN hosts (the
+ *    Stream host narrowed to `customer-<code>` when CLOUDFLARE_STREAM_CUSTOMER_CODE is set) and the Thai address dataset the farm form loads (`THIRD_PARTY_CONNECT`, a code dependency, not a media host);
  *  - `frame-src` allows only the OpenStreetMap embed used by the farm form's map pin picker (`THIRD_PARTY_FRAMES`);
  *  - `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'`, `upgrade-insecure-requests`.
  * Inline STYLES are allowed ('unsafe-inline' for style-src only): the design system sets style attributes. That is a
  * conscious, documented trade-off (docs/ops/deployment.md) — styles cannot execute code.
  */
-const DEFAULT_MEDIA_HOSTS = ['https://*.cloudflarestream.com'];
+/** Any Cloudflare customer's Stream host: the fallback when the build does not know this deployment's customer code. */
+export const ANY_STREAM_HOST = 'https://*.cloudflarestream.com';
+const DEFAULT_MEDIA_HOSTS = [ANY_STREAM_HOST];
+
+/**
+ * This deployment's own Stream playback host (`CLOUDFLARE_STREAM_CUSTOMER_CODE`, the same value the API uses). With
+ * it, the policy allows only `https://customer-<code>.cloudflarestream.com` instead of every Cloudflare customer's
+ * subdomain, which an injected script could otherwise use to send data out. Unset: the wildcard, as before.
+ */
+export function streamHostOf(customerCode) {
+  const code = String(customerCode ?? '').trim();
+  if (!code) return ANY_STREAM_HOST;
+  if (!/^[A-Za-z0-9]+$/.test(code))
+    throw new Error(
+      `CLOUDFLARE_STREAM_CUSTOMER_CODE must be the code only (letters and digits, without "customer-"), got "${code}"`,
+    );
+  return `https://customer-${code}.cloudflarestream.com`;
+}
 /** Fixed third-party origins the web code itself calls (independent of WEB_MEDIA_HOSTS). */
 // Province / district / subdistrict lists for the farm address selects (FarmFormPage).
 export const THIRD_PARTY_CONNECT = ['https://api.openadmindata.org'];
@@ -79,9 +96,17 @@ export function buildCsp({ apiOrigin, mediaHosts = DEFAULT_MEDIA_HOSTS, scriptHa
   ].join('; ');
 }
 
-export function buildHeaders({ html, apiBase, mediaHosts }) {
+export function buildHeaders({ html, apiBase, mediaHosts, streamCustomerCode }) {
   const apiOrigin = originOf(apiBase, 'VITE_API_BASE_URL');
-  const hosts = mediaHosts?.length ? mediaHosts : DEFAULT_MEDIA_HOSTS;
+  // The Stream wildcard (default, or listed in WEB_MEDIA_HOSTS) narrows to this deployment's host when it is known.
+  const streamHost = streamHostOf(streamCustomerCode);
+  const hosts = [
+    ...new Set(
+      (mediaHosts?.length ? mediaHosts : DEFAULT_MEDIA_HOSTS).map((h) =>
+        h === ANY_STREAM_HOST ? streamHost : h,
+      ),
+    ),
+  ];
   for (const h of hosts)
     if (!/^https:\/\/[A-Za-z0-9*.-]+(:\d+)?$/.test(h))
       throw new Error(`WEB_MEDIA_HOSTS entry "${h}" must look like https://host`);
@@ -93,7 +118,7 @@ export function buildHeaders({ html, apiBase, mediaHosts }) {
     '  X-Content-Type-Options: nosniff',
     '  X-Frame-Options: DENY',
     '  Referrer-Policy: no-referrer',
-    '  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+    '  Permissions-Policy: camera=(self), microphone=(self), geolocation=(), payment=(), usb=()',
     '  Cross-Origin-Opener-Policy: same-origin',
     '/assets/*',
     '  Cache-Control: public, max-age=31536000, immutable',
@@ -119,6 +144,7 @@ function main() {
     html: readFileSync(indexPath, 'utf8'),
     apiBase,
     mediaHosts: hostList(process.env.WEB_MEDIA_HOSTS),
+    streamCustomerCode: process.env.CLOUDFLARE_STREAM_CUSTOMER_CODE,
   });
   writeFileSync(join(dist, '_headers'), out.headers);
   writeFileSync(join(dist, '_redirects'), out.redirects);

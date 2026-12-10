@@ -64,11 +64,13 @@ test('switching record pages in the farm menu (weights → expenses → health) 
   const menu = page.getByRole('navigation', { name: 'My farm menu' });
   await menu.getByRole('link', { name: 'Costs', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Costs' })).toBeVisible();
-  await expect(page.getByText('Rice straw')).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Costs' }).getByText('Rice straw')).toBeVisible();
 
   await menu.getByRole('link', { name: 'Health', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Health records' })).toBeVisible();
-  await expect(page.getByText('Cough check')).toBeVisible();
+  await expect(
+    page.getByRole('table', { name: 'Health records' }).getByText('Cough check'),
+  ).toBeVisible();
 
   // The site around the page is still there, and nothing threw.
   await expect(menu).toBeVisible();

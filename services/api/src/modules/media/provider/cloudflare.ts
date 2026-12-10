@@ -128,26 +128,48 @@ export class CloudflareStreamProvider implements VideoProvider {
     await this.call('DELETE', `/${encodeURIComponent(id)}`); // 404 = already gone
   }
 
-  async createLiveInput(input: { liveId: string; title: string }): Promise<LiveInput> {
-    const r = await this.call<{ uid: string; rtmps: { url: string; streamKey: string } }>(
-      'POST',
-      '/live_inputs',
-      {
-        meta: { name: input.title.slice(0, 100), farmplusLiveId: input.liveId },
-        recording: { mode: 'off' },
-      },
-    );
-    if (!r?.rtmps) throw new ProviderError('Video provider returned no live input');
-    return { providerInputId: r.uid, rtmpsUrl: r.rtmps.url, streamKey: r.rtmps.streamKey };
+  async createLiveInput(input: {
+    liveId: string;
+    title: string;
+    mode?: 'rtmps' | 'whip';
+  }): Promise<LiveInput> {
+    const r = await this.call<{
+      uid: string;
+      rtmps?: { url: string; streamKey: string };
+      webRTC?: { url?: string };
+      webRTCPlayback?: { url?: string };
+    }>('POST', '/live_inputs', {
+      meta: { name: input.title.slice(0, 100), farmplusLiveId: input.liveId },
+      recording: { mode: 'off' },
+      requireSignedURLs: true,
+    });
+    if (!r?.uid || !r.rtmps) throw new ProviderError('Video provider returned no live input');
+    if (input.mode === 'whip' && (!r.webRTC?.url || !r.webRTCPlayback?.url))
+      throw new ProviderError('Video provider returned no WebRTC endpoints');
+    return {
+      providerInputId: r.uid,
+      rtmpsUrl: r.rtmps.url,
+      streamKey: r.rtmps.streamKey,
+      ...(r.webRTC?.url ? { whipUrl: r.webRTC.url } : {}),
+      ...(r.webRTCPlayback?.url ? { whepUrl: r.webRTCPlayback.url } : {}),
+    };
   }
 
   async getLiveInput(id: string): Promise<LiveInput | null> {
-    const r = await this.call<{ uid: string; rtmps?: { url: string; streamKey: string } }>(
-      'GET',
-      `/live_inputs/${encodeURIComponent(id)}`,
-    );
+    const r = await this.call<{
+      uid: string;
+      rtmps?: { url: string; streamKey: string };
+      webRTC?: { url?: string };
+      webRTCPlayback?: { url?: string };
+    }>('GET', `/live_inputs/${encodeURIComponent(id)}`);
     return r?.rtmps
-      ? { providerInputId: r.uid, rtmpsUrl: r.rtmps.url, streamKey: r.rtmps.streamKey }
+      ? {
+          providerInputId: r.uid,
+          rtmpsUrl: r.rtmps.url,
+          streamKey: r.rtmps.streamKey,
+          ...(r.webRTC?.url ? { whipUrl: r.webRTC.url } : {}),
+          ...(r.webRTCPlayback?.url ? { whepUrl: r.webRTCPlayback.url } : {}),
+        }
       : null;
   }
 
@@ -172,6 +194,24 @@ export class CloudflareStreamProvider implements VideoProvider {
       thumbnailUrl: `${host}/thumbnails/thumbnail.jpg?height=600`,
       expiresAt,
     };
+  }
+
+  async signedLivePlayback(providerInputId: string, ttlSeconds: number): Promise<SignedPlayback> {
+    const input = await this.getLiveInput(providerInputId);
+    if (!input?.whepUrl) throw new ProviderError('Video provider returned no WebRTC playback URL');
+    const expiresAt = new Date(Date.now() + ttlSeconds * 1000);
+    const tokenResult = await this.call<{ token: string }>(
+      'POST',
+      `/${encodeURIComponent(providerInputId)}/token`,
+      { exp: Math.floor(expiresAt.getTime() / 1000) },
+    );
+    if (!tokenResult?.token) throw new ProviderError('Video provider returned no playback token');
+    const url = new URL(input.whepUrl);
+    url.pathname = url.pathname.replace(
+      `/${providerInputId}/webRTC/play`,
+      `/${tokenResult.token}/webRTC/play`,
+    );
+    return { url: url.toString(), expiresAt };
   }
 
   parseWebhook(rawBody: Buffer, headers: IncomingHttpHeaders, now = new Date()): ProviderEvent {

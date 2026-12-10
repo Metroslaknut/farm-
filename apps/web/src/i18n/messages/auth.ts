@@ -15,6 +15,7 @@ export default defineMessages({
     'signIn.noAccount': 'ยังไม่มีบัญชี?',
     'signIn.register': 'สมัครสมาชิก',
     'signIn.forgot': 'ลืมรหัสผ่าน?',
+    'signIn.passkey': 'เข้าสู่ระบบด้วย Passkey',
     'signIn.resent': 'ถ้าบัญชีนี้ยังไม่ได้ยืนยัน เราได้ส่งลิงก์หรือรหัสยืนยันใหม่ให้แล้ว',
     'help.link': 'อ่านวิธีใช้',
     'forgot.title': 'ลืมรหัสผ่าน',
@@ -37,6 +38,12 @@ export default defineMessages({
     'reset.again': 'ขอลิงก์ใหม่',
 
     'guard.checking': 'กำลังตรวจสอบการเข้าสู่ระบบ…',
+    'prompt.title': 'เข้าสู่ระบบเพื่อดำเนินการต่อ',
+    'prompt.body':
+      'ดูประกาศและสินค้าได้โดยไม่ต้องเข้าสู่ระบบ แต่การส่งข้อเสนอ ใส่ตะกร้า บันทึก หรือส่งข้อความหาผู้ขายต้องมีบัญชี เข้าสู่ระบบแล้วจะกลับมาที่หน้านี้',
+    'prompt.signIn': 'เข้าสู่ระบบ',
+    'prompt.register': 'สมัครสมาชิก',
+    'prompt.cancel': 'ยกเลิก',
     'guard.signedInAs': 'เข้าสู่ระบบในชื่อ {name}',
     'guard.signOut': 'ออกจากระบบ',
 
@@ -144,6 +151,7 @@ export default defineMessages({
     'signIn.noAccount': 'No account yet?',
     'signIn.register': 'Register',
     'signIn.forgot': 'Forgot your password?',
+    'signIn.passkey': 'Sign in with a passkey',
     'signIn.resent': 'If this account is not verified yet, we have sent it a new link or code',
     'help.link': 'How to',
     'forgot.title': 'Forgot your password?',
@@ -167,6 +175,12 @@ export default defineMessages({
     'reset.again': 'Ask for a new link',
 
     'guard.checking': 'Checking your session…',
+    'prompt.title': 'Sign in to continue',
+    'prompt.body':
+      'You can look at listings and products without an account, but making an offer, adding to the cart, saving or messaging the seller needs one. After signing in you come back to this page.',
+    'prompt.signIn': 'Sign in',
+    'prompt.register': 'Register',
+    'prompt.cancel': 'Cancel',
     'guard.signedInAs': 'Signed in as {name}',
     'guard.signOut': 'Sign out',
 
