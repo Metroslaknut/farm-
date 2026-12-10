@@ -52,7 +52,7 @@ const SORTS: Record<ProductSort, Record<string, 1 | -1>> = {
  * Text search is a case-insensitive match on title, brand and SKU; price filters and sorting use the price a buyer pays now.
  */
 export async function searchProducts(
-  actor: Actor,
+  actor: Actor | null,
   q: ShopQuery,
   now = new Date(),
 ): Promise<Page<ProductDTO>> {
@@ -120,11 +120,15 @@ export async function searchProducts(
   };
 }
 
-/** One product. Anyone signed in sees an ACTIVE one; others are visible to the farm's seller side and to moderators only. */
-export async function getProduct(actor: Actor, id: Types.ObjectId): Promise<ProductDTO> {
+/**
+ * One product. Anyone (signed-out visitors too) sees an ACTIVE one in an open category; others are visible to the
+ * farm's seller side and to moderators only.
+ */
+export async function getProduct(actor: Actor | null, id: Types.ObjectId): Promise<ProductDTO> {
   const p = await Product.findById(id);
   if (!p) throw notFound('Product not found');
-  const privileged = isModerator(actor) || (await isSellerSide(actor.userId, p.farmId));
+  const privileged =
+    !!actor && (isModerator(actor) || (await isSellerSide(actor.userId, p.farmId)));
   if (p.status !== 'ACTIVE' && !privileged) throw notFound('Product not found');
   if (p.status === 'ACTIVE' && !privileged) {
     const cat = await ProductCategory.findOne({ key: p.categoryKey });

@@ -26,7 +26,8 @@ export default function RecordDetailPage({ config }: { config: KindConfig }) {
   const base = `/farms/${farmId}/${config.path}`;
   const { data, loading, error, reload } = useAsync(
     (signal) => api.request<{ record: Full }>('GET', `${base}/${id}`, { signal }),
-    [farmId, id, version],
+    [farmId, id],
+    { keepDataOn: [version] },
   );
   const [voiding, setVoiding] = useState(false);
   // "Correct" opens the form in a dialog over the record (the /edit page stays for links and new tabs). Breeding keeps

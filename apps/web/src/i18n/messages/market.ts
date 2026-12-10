@@ -146,6 +146,8 @@ export default defineMessages({
     'browse.err.maxPrice': 'กรอกราคาสูงสุดเป็นตัวเลข เช่น 90000',
     'browse.err.range': 'ราคาต่ำสุดสูงกว่าราคาสูงสุด',
     'browse.title': 'ตลาดซื้อขายสัตว์',
+    'browse.metaDescription':
+      'ซื้อขายวัว ควาย แพะ และสัตว์เลี้ยงจากฟาร์มทั่วประเทศ ดูราคา สายพันธุ์ และจังหวัดของผู้ขาย แล้วส่งข้อเสนอได้ทันที',
     'browse.saved': 'ที่บันทึกไว้',
     'browse.myOffers': 'ข้อเสนอของฉัน',
     'browse.sell': 'ขาย',
@@ -316,6 +318,8 @@ export default defineMessages({
     'form.photosHint': 'รูปภาพเป็นลิงก์จากที่เก็บสื่อของคุณ FARM+ ไม่ได้จัดเก็บไฟล์',
     'form.saveChanges': 'บันทึกการเปลี่ยนแปลง',
     'form.saveDraft': 'บันทึกเป็นฉบับร่าง',
+    'sell.sellerRequired':
+      'เฉพาะผู้ขายที่ได้รับอนุมัติเท่านั้นที่ลงประกาศขายสัตว์ได้ บัญชีของคุณยังไม่ได้รับอนุมัติเป็นผู้ขาย',
     'form.sellerRequired':
       'เฉพาะผู้ขายที่ได้รับอนุมัติเท่านั้นที่ลงประกาศขายได้ และบัญชีของคุณยังไม่ได้รับอนุมัติเป็นผู้ขาย จึงยังบันทึกประกาศนี้ไม่ได้',
     'neg.event.offer': 'ยื่นข้อเสนอ',
@@ -493,6 +497,9 @@ export default defineMessages({
     'payout.accountName': 'ชื่อบัญชี',
     'payout.hint': 'จัดเก็บแบบเข้ารหัส และจะแสดงเพียง 4 หลักสุดท้ายเท่านั้น',
     'payout.save': 'บันทึกบัญชีรับเงิน',
+    'stepUp.password': 'รหัสผ่านปัจจุบัน',
+    'stepUp.hint': 'เพื่อความปลอดภัยของเงินของคุณ กรุณากรอกรหัสผ่านอีกครั้ง',
+    'stepUp.required': 'กรอกรหัสผ่านปัจจุบันเพื่อยืนยัน',
     'withdraw.closed':
       'ยังไม่เปิดให้ถอนเงิน รายได้ของคุณถูกบันทึกไว้อย่างปลอดภัย และจะถอนได้เมื่อเปิดระบบการจ่ายเงิน',
     'withdraw.noAccount': 'เพิ่มบัญชีรับเงินก่อนถอนเงิน',
@@ -651,6 +658,8 @@ export default defineMessages({
     'browse.err.maxPrice': 'Enter the highest price as a number, e.g. 90000',
     'browse.err.range': 'The lowest price is above the highest price',
     'browse.title': 'Animal marketplace',
+    'browse.metaDescription':
+      'Buy and sell cattle, buffalo, goats and other livestock from farms across Thailand: prices, breeds and the seller’s province, and make an offer.',
     'browse.saved': 'Saved',
     'browse.myOffers': 'My offers',
     'browse.sell': 'Sell',
@@ -821,6 +830,8 @@ export default defineMessages({
     'form.photosHint': 'Photos are linked from your media storage; FARM+ does not store the files.',
     'form.saveChanges': 'Save changes',
     'form.saveDraft': 'Save as draft',
+    'sell.sellerRequired':
+      'Only approved sellers can list animals, and your account has not been approved as a seller yet.',
     'form.sellerRequired':
       'Only approved sellers can list animals, and your account has not been approved as a seller yet, so this listing cannot be saved.',
     'neg.event.offer': 'made an offer',
@@ -1002,6 +1013,9 @@ export default defineMessages({
     'payout.accountName': 'Account holder name',
     'payout.hint': 'Stored encrypted. Only the last 4 digits are ever shown again.',
     'payout.save': 'Save payout account',
+    'stepUp.password': 'Current password',
+    'stepUp.hint': 'To keep your money safe, enter your password again.',
+    'stepUp.required': 'Enter your current password to confirm',
     'withdraw.closed':
       'Withdrawals are not open yet. Your earnings are recorded safely and will be withdrawable once payouts are enabled.',
     'withdraw.noAccount': 'Add a payout account to withdraw.',

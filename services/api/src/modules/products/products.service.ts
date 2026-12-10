@@ -1,5 +1,6 @@
 import { Types } from 'mongoose';
 import { sellerSideUserIds } from '../notifications/events';
+import { SELLER_ROLES, maySell } from '../marketplace/seller-side';
 import { notify } from '../notifications/service';
 import {
   PRODUCT_TRANSITIONS,
@@ -24,7 +25,7 @@ import { recordAudit } from '../../services/audit.service';
 import { assertMediaUrlAllowed, type MediaPolicy } from '../animals/animals.service';
 import { authorOf, authorsById, invalid, isDuplicateKey } from '../community/shared';
 import { assertFarmActive, requireFarmPermission, type FarmAccess } from '../farms/farm-access';
-import { escapeRegex, isModerator, isSellerSide } from '../marketplace/common';
+import { escapeRegex, isModerator, isOnSellingTeam } from '../marketplace/common';
 import { getBooleanSetting } from '../settings/settings.service';
 import { assertCategoryOpen, assertContentAllowed, loadCategory } from './compliance';
 import { recordInitialStock } from './inventory.service';
@@ -66,23 +67,28 @@ export const priceNow = (p: Pick<ProductDoc, 'priceMinor' | 'promotion'>, now = 
     now,
   );
 
+/** `actor` null: a signed-out visitor (public browsing), who is never on a seller side. */
 export async function toProductDTOs(
-  actor: Actor,
+  actor: Actor | null,
   products: ProductDoc[],
   opts: { sellerView?: boolean } = {},
 ): Promise<ProductDTO[]> {
   const [people, cats, members] = await Promise.all([
     authorsById(products.map((p) => p.sellerId)),
     ProductCategory.find({ key: { $in: [...new Set(products.map((p) => p.categoryKey))] } }),
-    FarmMember.find({
-      userId: actor.userId,
-      role: { $in: ['owner', 'manager'] },
-      farmId: { $in: products.map((p) => p.farmId) },
-    }),
+    actor
+      ? FarmMember.find({
+          userId: actor.userId,
+          role: { $in: SELLER_ROLES },
+          farmId: { $in: products.map((p) => p.farmId) },
+        }).select('farmId role permissions')
+      : [],
   ]);
   const names = new Map(cats.map((c) => [c.key, c.name]));
   const namesTh = new Map(cats.map((c) => [c.key, c.nameTh]));
-  const sellerFarms = new Set(members.map((m) => String(m.farmId)));
+  const sellerFarms = new Set(
+    members.filter((m) => maySell(m.role, m.permissions)).map((m) => String(m.farmId)),
+  );
   return products.map((p) => {
     const price = priceNow(p);
     const mine = sellerFarms.has(String(p.farmId));
@@ -129,7 +135,7 @@ export async function toProductDTOs(
         count: p.ratingCount,
       },
       soldCount: p.soldCount,
-      ...(mine || isModerator(actor)
+      ...(mine || (actor && isModerator(actor))
         ? {
             review: {
               submittedAt: p.review.submittedAt?.toISOString() ?? null,
@@ -553,7 +559,7 @@ async function loadForModeration(actor: Actor, id: Types.ObjectId): Promise<Prod
   const p = await Product.findById(id);
   if (!p) throw notFound('Product not found');
   // Nobody moderates their own farm's products.
-  if (await isSellerSide(actor.userId, p.farmId))
+  if (await isOnSellingTeam(actor.userId, p.farmId))
     throw forbidden('You cannot moderate your own farm’s product', 'SELF_MODERATION');
   return p;
 }

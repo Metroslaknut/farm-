@@ -1,6 +1,8 @@
 export { User, type UserAttrs, type UserDoc } from './user.model';
 export { Role, Permission, UserRole, RolePermission } from './rbac.model';
-export { Session, RefreshToken } from './session.model';
+export { Session, RefreshToken, type SessionAttrs, type SessionOrigin } from './session.model';
+export { UserDevice, type UserDeviceAttrs, type UserDeviceDoc } from './user-device.model';
+export { Passkey, PasskeyChallenge, type PasskeyAttrs, type PasskeyDoc } from './passkey.model';
 export { VerificationToken, type VerificationPurpose } from './verification-token.model';
 export { AuditLog } from './audit-log.model';
 export { Registration, type RegistrationAttrs } from './registration.model';
@@ -23,6 +25,16 @@ export { Comment, type CommentAttrs, type CommentDoc } from './comment.model';
 export { Reaction } from './reaction.model';
 export { Follow } from './follow.model';
 export { ContentReport, type ContentReportDoc } from './content-report.model';
+export { Hashtag } from './hashtag.model';
+export { HiddenPost } from './hidden-post.model';
+export { SavedPost } from './saved-post.model';
+export { PollVote } from './poll-vote.model';
+export { Story, type StoryAttrs, type StoryDoc, type StoryItemAttrs } from './story.model';
+export { StoryView } from './story-view.model';
+export { StoryReaction } from './story-reaction.model';
+export { StoryReply } from './story-reply.model';
+export { Group, type GroupAttrs, type GroupDoc } from './group.model';
+export { GroupMember, type GroupMemberAttrs, type GroupMemberDoc } from './group-member.model';
 export { Media, type MediaAttrs, type MediaDoc } from './media.model';
 export {
   LiveSession,
@@ -31,6 +43,8 @@ export {
   type LiveSessionDoc,
 } from './live-session.model';
 export { VideoMetric } from './video-metric.model';
+export { LiveComment } from './live-comment.model';
+export { LiveViewer } from './live-viewer.model';
 export { Listing, type ListingAttrs, type ListingDoc } from './listing.model';
 export { Negotiation, type NegotiationAttrs, type NegotiationDoc } from './negotiation.model';
 export { ListingEvent } from './listing-event.model';
@@ -94,3 +108,4 @@ export {
   type AssistantTipStateAttrs,
   type AssistantTipStateDoc,
 } from './assistant-tip-state.model';
+export { RateLimitCounter, type RateLimitCounterAttrs } from './rate-limit-counter.model';

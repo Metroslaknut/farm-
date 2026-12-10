@@ -1,5 +1,6 @@
 import type { AssistantAnswerDTO, AssistantLink } from '@farmplus/shared-types';
 import { thaiDayBegins, thaiToday } from '@farmplus/validation';
+import type { Types } from 'mongoose';
 import { z } from 'zod';
 import type { Actor } from '../../context';
 import { AiUsageLog } from '../../models';
@@ -109,48 +110,77 @@ export function checkReply(
 
 const startOfThaiDay = (d: Date) => thaiDayBegins(thaiToday(d.getTime()));
 
-/** The assistant's daily limits, shared by answers and actions (one request = one unit). */
-export async function withinLimits(userId: string, now: Date): Promise<boolean> {
-  const since = startOfThaiDay(now);
-  const base = {
-    feature: { $in: ['assistant' as const, 'assistant_action' as const] },
-    createdAt: { $gte: since },
-    status: { $ne: 'skipped' as const },
-  };
-  const [platform, mine, platformMax, userMax] = await Promise.all([
-    AiUsageLog.countDocuments(base),
-    AiUsageLog.countDocuments({ ...base, userId }),
+/**
+ * Reserves one model call of today's quota before the call is made (L-02). The usage row is written first and the
+ * limits are counted afterwards, including it: of several parallel requests each one sees every row written before its
+ * count, so together they can never exceed a limit (near the limit a racing request may be refused although another
+ * one of the race also gave up; it falls back to search). Returns the reserved row, or null when over a limit.
+ *
+ * The row starts as an `error` with code `in_flight` and is completed by `finishUsage`, so a call that never finishes
+ * (crash) still counts against the quota and shows up as an error in the usage summary.
+ *
+ * Answers and actions (`assistant_action`) share the same daily limits: one model call is one unit, whichever it is.
+ */
+export async function reserveCall(
+  userId: string,
+  provider: AiProvider,
+  now: Date,
+  feature: 'assistant' | 'assistant_action' = 'assistant',
+): Promise<Types.ObjectId | null> {
+  const [platformMax, userMax] = await Promise.all([
     getNumberSetting('assistant.dailyLimit', 0, 1_000_000),
     getNumberSetting('assistant.perUserDaily', 0, 10_000),
   ]);
-  return platform < platformMax && mine < userMax;
+  if (platformMax < 1 || userMax < 1) return null;
+  const row = await AiUsageLog.create({
+    feature,
+    provider: provider.name,
+    model: provider.model,
+    status: 'error',
+    errorCode: 'in_flight',
+    userId,
+  });
+  const base = {
+    feature: { $in: ['assistant' as const, 'assistant_action' as const] },
+    createdAt: { $gte: startOfThaiDay(now) },
+    status: { $ne: 'skipped' as const },
+  };
+  const [platform, mine] = await Promise.all([
+    AiUsageLog.countDocuments(base),
+    AiUsageLog.countDocuments({ ...base, userId }),
+  ]);
+  if (platform <= platformMax && mine <= userMax) return row._id;
+  await AiUsageLog.deleteOne({ _id: row._id });
+  return null;
 }
 
-export async function logUsage(row: {
-  feature?: 'assistant' | 'assistant_action';
-  provider: string;
-  model: string;
-  status: 'ok' | 'error' | 'rejected';
-  errorCode?: string;
-  inputTokens?: number;
-  outputTokens?: number;
-  latencyMs: number;
-  userId: string;
-}) {
+export async function finishUsage(
+  id: Types.ObjectId,
+  row: {
+    model: string;
+    status: 'ok' | 'error' | 'rejected';
+    errorCode?: string;
+    inputTokens?: number;
+    outputTokens?: number;
+    latencyMs: number;
+  },
+) {
   const inputTokens = row.inputTokens ?? 0;
   const outputTokens = row.outputTokens ?? 0;
-  await AiUsageLog.create({
-    feature: row.feature ?? 'assistant',
-    provider: row.provider,
-    model: row.model,
-    status: row.status,
-    errorCode: row.errorCode ?? null,
-    inputTokens,
-    outputTokens,
-    costMicros: await costMicros(inputTokens, outputTokens),
-    latencyMs: row.latencyMs,
-    userId: row.userId,
-  }).catch(() => undefined); // monitoring must never break an answer
+  await AiUsageLog.updateOne(
+    { _id: id },
+    {
+      $set: {
+        model: row.model,
+        status: row.status,
+        errorCode: row.errorCode ?? null,
+        inputTokens,
+        outputTokens,
+        costMicros: await costMicros(inputTokens, outputTokens),
+        latencyMs: row.latencyMs,
+      },
+    },
+  ).catch(() => undefined); // monitoring must never break an answer
 }
 
 async function linkablePages(actor: Actor | null, locale: 'th' | 'en') {
@@ -180,7 +210,8 @@ export async function ask(
   if (!(await getBooleanSetting('assistant.enabled'))) return search('disabled');
   if (!provider) return search('unavailable');
   if (hits.length === 0) return search(); // nothing to answer from: no model call
-  if (!(await withinLimits(actor.userId, now))) return search('limit');
+  const reserved = await reserveCall(actor.userId, provider, now);
+  if (!reserved) return search('limit');
 
   const pages = await linkablePages(actor, input.locale);
   const started = Date.now();
@@ -193,13 +224,11 @@ export async function ask(
       timeoutMs: TIMEOUT_MS,
     });
   } catch (error) {
-    await logUsage({
-      provider: provider.name,
+    await finishUsage(reserved, {
       model: provider.model,
       status: 'error',
       errorCode: error instanceof AiProviderError ? error.code : 'unavailable',
       latencyMs: Date.now() - started,
-      userId: actor.userId,
     });
     return search('unavailable');
   }
@@ -208,15 +237,13 @@ export async function ask(
     new Set(hits.map((h) => h.chunk.slug)),
     new Map(pages.map((p) => [p.id, { route: p.route, label: p.name }])),
   );
-  await logUsage({
-    provider: provider.name,
+  await finishUsage(reserved, {
     model: response.model,
     status: checked ? 'ok' : 'rejected',
     ...(checked ? {} : { errorCode: 'unchecked' }),
     inputTokens: response.inputTokens,
     outputTokens: response.outputTokens,
     latencyMs: Date.now() - started,
-    userId: actor.userId,
   });
   if (!checked) return search('unchecked');
 

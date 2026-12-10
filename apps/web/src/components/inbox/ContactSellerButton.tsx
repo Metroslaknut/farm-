@@ -5,6 +5,7 @@ import { api } from '../../api';
 import { Alert, Button } from '../ui';
 import { useT } from '../../i18n';
 import { errorMessage } from '../../lib/format';
+import { useSignInGate } from '../auth/SignInPrompt';
 
 /** "Message seller": opens (or continues) the one conversation between this buyer and the farm, about a listing or product. */
 export function ContactSellerButton({
@@ -37,7 +38,15 @@ export function ContactSellerButton({
     }
   };
 
-  if (!open) return <Button onClick={() => setOpen(true)}>{t('contact.button')}</Button>;
+  const gate = useSignInGate();
+
+  if (!open)
+    return (
+      <>
+        {gate.prompt}
+        <Button onClick={() => gate.requireSignIn() && setOpen(true)}>{t('contact.button')}</Button>
+      </>
+    );
   return (
     <form onSubmit={(e) => void submit(e)} aria-label={t('contact.aria')}>
       {error && <Alert tone="danger">{error}</Alert>}

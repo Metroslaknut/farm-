@@ -363,7 +363,7 @@
   ],
   "id": "th:community-videos-live:1",
   "heading": "โพสต์ในชุมชน",
-  "text": "1. เปิด \"ชุมชน\" พิมพ์ในช่อง \"แบ่งปันกับชุมชน\"\n2. กด \"เพิ่มรูปหรือวิดีโอ\" ถ้าต้องการแนบไฟล์\n3. เลือก \"ใครเห็นโพสต์นี้ได้บ้าง\" แล้วกด \"โพสต์\""
+  "text": "1. เปิด \"ชุมชน\" หรือหน้าแรกบนมือถือ แล้วแตะช่องสร้างโพสต์\n2. เลือกรูปได้ไม่เกิน 4 รูป หรือวิดีโอ 1 ไฟล์ รอให้อัปโหลดและประมวลผลเสร็จก่อนโพสต์\n3. เลือก \"ใครเห็นโพสต์นี้ได้บ้าง\" แล้วกด \"โพสต์\""
  },
  {
   "slug": "community-videos-live",
@@ -388,8 +388,8 @@
    "/live/host"
   ],
   "id": "th:community-videos-live:2",
-  "heading": "อัปโหลดวิดีโอ",
-  "text": "1. เปิด \"วิดีโอ\" แล้วไปที่ \"อัปโหลดวิดีโอ\"\n2. เลือก \"ไฟล์วิดีโอ\" ใส่ \"ชื่อวิดีโอ\" และเลือก \"ใครดูได้บ้าง\"\n3. กด \"อัปโหลด\" แล้วดูสถานะที่ \"วิดีโอของฉัน\" วิดีโอจะแสดงเมื่อแปลงไฟล์เสร็จ"
+  "heading": "โพสต์วิดีโอ",
+  "text": "ไม่มีเมนูวิดีโอแยกแล้ว วิดีโออยู่ในฟีดชุมชน\n1. ใน \"ชุมชน\" กด \"วิดีโอ\" ใต้ช่อง \"วันนี้ที่ฟาร์มของคุณมีอะไรบ้าง?\" แล้วเลือกไฟล์วิดีโอ 1 ไฟล์\n2. รอให้อัปโหลดและแปลงไฟล์เสร็จ ใส่ข้อความ เลือก \"ใครเห็นโพสต์นี้ได้บ้าง\" แล้วกด \"โพสต์\"\n3. วิดีโอจะแสดงในฟีดเมื่อแปลงไฟล์เสร็จ"
  },
  {
   "slug": "community-videos-live",
@@ -415,7 +415,7 @@
   ],
   "id": "th:community-videos-live:3",
   "heading": "เริ่มไลฟ์",
-  "text": "เฉพาะเจ้าของฟาร์มและผู้ขายที่ได้รับอนุมัติเท่านั้นที่ไลฟ์ได้\n1. เปิด \"ไลฟ์\" แล้วไปที่หน้าเริ่มไลฟ์\n2. ใส่ \"ชื่อไลฟ์\" เลือก \"ใครดูได้บ้าง\" แล้วกด \"สร้างไลฟ์\"\n3. กด \"แสดงการตั้งค่าสตรีม\" นำที่อยู่และคีย์ไปใส่ในแอปสตรีม เช่น OBS แล้วเริ่มถ่ายทอด\n4. เมื่อจบ กด \"จบไลฟ์\"\nขึ้นว่ายังไม่เปิดให้อัปโหลดวิดีโอหรือเริ่มไลฟ์\nระบบยังไม่เปิดบริการนี้ ดูวิดีโอและไลฟ์ที่มีอยู่ได้ตามปกติ\nกด \"สร้างไลฟ์\" แล้วขึ้นว่าไม่มีสิทธิ์\nต้อง ขอสิทธิ์เจ้าของฟาร์ม หรือ สมัครเป็นผู้ขาย ก่อน"
+  "text": "เฉพาะเจ้าของฟาร์มและผู้ขายที่ได้รับอนุมัติเท่านั้นที่ไลฟ์ได้\n1. ใน \"ชุมชน\" กด \"ไลฟ์สด\" ใต้ช่อง \"วันนี้ที่ฟาร์มของคุณมีอะไรบ้าง?\" (ไม่มีเมนูไลฟ์แยกแล้ว)\n2. ใส่ \"ชื่อไลฟ์\" เลือกผู้ชม และเลือกใช้กล้องของอุปกรณ์นี้หรือแอปสตรีมอย่าง OBS\n3. หากใช้กล้องอุปกรณ์ ให้กดเริ่มถ่ายทอดและอนุญาตกล้อง/ไมโครโฟน หรือหากใช้ OBS ให้เปิดการตั้งค่าสตรีมแล้วนำที่อยู่และคีย์ไปใส่ในแอป\n4. เมื่อจบ กด \"จบไลฟ์\"\nไลฟ์ในชุมชนจะแสดงสถานะสด และเปลี่ยนเป็น \"ไลฟ์จบแล้ว\" เมื่อสิ้นสุด ระบบยังไม่บันทึกไลฟ์ย้อนหลัง\nขึ้นว่ายังไม่เปิดให้อัปโหลดวิดีโอหรือเริ่มไลฟ์\nระบบยังไม่เปิดบริการนี้ ดูวิดีโอและไลฟ์ที่มีอยู่ได้ตามปกติ\nกด \"สร้างไลฟ์\" แล้วขึ้นว่าไม่มีสิทธิ์\nต้อง ขอสิทธิ์เจ้าของฟาร์ม หรือ สมัครเป็นผู้ขาย ก่อน"
  },
  {
   "slug": "create-farm",
@@ -1883,7 +1883,7 @@
   ],
   "id": "en:community-videos-live:1",
   "heading": "Post in the community",
-  "text": "1. Open \"Community\" and type in \"Share with the community\".\n2. Press \"Add photo or video\" to attach a file.\n3. Choose \"Who can see this\", then press \"Post\"."
+  "text": "1. Open \"Community\" or mobile web Home and tap the post composer.\n2. Choose up to four photos or one video. Wait until the upload and processing finish before posting.\n3. Choose \"Who can see this\", then press \"Post\"."
  },
  {
   "slug": "community-videos-live",
@@ -1908,8 +1908,8 @@
    "/live/host"
   ],
   "id": "en:community-videos-live:2",
-  "heading": "Upload a video",
-  "text": "1. Open \"Videos\" and go to \"Upload a video\".\n2. Choose the \"Video file\", enter a \"Title\" and choose \"Who can watch\".\n3. Press \"Upload\" and follow the status under \"My videos\". The video shows once processing is done."
+  "heading": "Post a video",
+  "text": "There is no separate Videos menu any more: videos are in the community feed.\n1. In \"Community\", press \"Video\" under \"What is happening on your farm?\" and choose one video file.\n2. Wait until the upload and processing finish, add some text, choose \"Who can see this\", then press \"Post\".\n3. The video shows in the feed once processing is done."
  },
  {
   "slug": "community-videos-live",
@@ -1935,7 +1935,7 @@
   ],
   "id": "en:community-videos-live:3",
   "heading": "Go live",
-  "text": "Only approved farm owners and sellers can go live.\n1. Open \"Live\" and go to the page for starting a stream.\n2. Enter a \"Title\", choose \"Who can watch\", then press \"Create live stream\".\n3. Press \"Show stream settings\", put the address and key into a streaming app such as OBS, and start broadcasting.\n4. When you finish, press \"End stream\".\nIt says video uploads or going live are not available yet\nThe service is not switched on yet. You can still watch existing videos and streams.\n\"Create live stream\" says you are not allowed\nRequest farm-owner access or become a seller first."
+  "text": "Only approved farm owners and sellers can go live.\n1. In \"Community\", press \"Go live\" under \"What is happening on your farm?\" (there is no separate Live menu any more).\n2. Enter a \"Title\", choose the audience and select this device's camera or a streaming app such as OBS.\n3. For the device camera, start broadcasting and allow camera/microphone access. For OBS, open stream settings, copy the address and key into the app, then start broadcasting.\n4. When you finish, press \"End stream\".\nThe community post shows when the stream is live and changes to \"Live ended\" when it finishes. Streams are not recorded for replay.\nIt says video uploads or going live are not available yet\nThe service is not switched on yet. You can still watch existing videos and streams.\n\"Create live stream\" says you are not allowed\nRequest farm-owner access or become a seller first."
  },
  {
   "slug": "create-farm",

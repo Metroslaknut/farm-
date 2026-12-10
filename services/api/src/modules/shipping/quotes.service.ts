@@ -11,7 +11,7 @@ import type { Actor } from '../../context';
 import { conflict, notFound } from '../../lib/errors';
 import { Listing, ShippingQuote, type ListingDoc, type ShippingQuoteDoc } from '../../models';
 import { invalid } from '../community/shared';
-import { isSellerSide } from '../marketplace/common';
+import { isOnSellingTeam } from '../marketplace/common';
 import type { ShippingProvider } from './provider';
 
 const norm = (s: string) => s.trim().toLowerCase();
@@ -124,12 +124,12 @@ export async function createQuote(
   provider: ShippingProvider | null,
 ): Promise<ShippingQuoteDTO> {
   const listing = await Listing.findById(input.listingId);
-  if (listing && (await isSellerSide(actor.userId, listing.farmId)))
+  if (listing && (await isOnSellingTeam(actor.userId, listing.farmId)))
     throw conflict('You cannot buy from your own farm', 'OWN_LISTING');
   const mine = listing?.reservation && String(listing.reservation.buyerId) === actor.userId;
   if (!listing || !(listing.status === 'ACTIVE' || (listing.status === 'RESERVED' && mine)))
     throw notFound('Listing not found');
-  if (await isSellerSide(actor.userId, listing.farmId))
+  if (await isOnSellingTeam(actor.userId, listing.farmId))
     throw conflict('You cannot buy from your own farm', 'OWN_LISTING');
   const computed = await computeOptions(listing, input.destination, provider);
   const now = Date.now();

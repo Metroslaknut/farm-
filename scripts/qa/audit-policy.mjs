@@ -6,7 +6,8 @@
  *     moderate or higher FAILS. Nothing is waivable there.
  *  2. Everything else (mobile build tooling, e2e/dev tooling): critical/high FAIL unless waived in docs/qa/audit-waivers.json
  *     (reason + owner + expiry); moderate/low are reported but do not fail.
- *  3. An expired waiver fails, so exceptions cannot be forgotten.
+ *  3. A waiver fails from 30 days before it expires, so an exception is re-reviewed before it can lapse mid-release.
+ *  4. A waiver that no longer matches any current advisory is reported as a warning (remove it), without failing.
  *
  * The raw `pnpm audit` is deliberately not used as the gate: it cannot say WHERE a vulnerable package is used, so it either
  * blocks every release on build-tool advisories nobody can fix, or gets ignored. This policy keeps the strict part strict.
@@ -19,15 +20,31 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const RANK = { low: 1, moderate: 2, high: 3, critical: 4 };
 const RUNTIME_IMPORTERS = /^(services__|packages__|apps__web)/;
+/** A waiver starts failing this long before its expiry date. */
+export const WAIVER_RENEWAL_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function evaluate(advisories, waivers, now = new Date()) {
   const failures = [];
   const notes = [];
+  const warnings = [];
   const waiverById = new Map(waivers.map((w) => [w.id, w]));
-  for (const w of waivers)
-    if (new Date(w.expires) < now)
+  for (const w of waivers) {
+    const daysLeft = Math.ceil((new Date(w.expires).getTime() - now.getTime()) / DAY_MS);
+    if (daysLeft <= 0)
       failures.push(
         `waiver ${w.id} (${w.package}) expired on ${w.expires}: re-review or remove it`,
+      );
+    else if (daysLeft <= WAIVER_RENEWAL_DAYS)
+      failures.push(
+        `waiver ${w.id} (${w.package}) expires on ${w.expires} (in ${daysLeft} days): re-review it and set a new expiry, or remove it`,
+      );
+  }
+  const current = new Set(Object.values(advisories).map((a) => a.github_advisory_id));
+  for (const w of waivers)
+    if (!current.has(w.id))
+      warnings.push(
+        `waiver ${w.id} (${w.package}) no longer matches any advisory in the audit: remove it from docs/qa/audit-waivers.json`,
       );
   for (const a of Object.values(advisories)) {
     const sev = RANK[a.severity] ?? 0;
@@ -43,7 +60,7 @@ export function evaluate(advisories, waivers, now = new Date()) {
       else notes.push(`${line} — waived until ${w.expires}: ${w.reason.slice(0, 90)}…`);
     } else notes.push(`${line} — below the failing threshold`);
   }
-  return { failures, notes };
+  return { failures, notes, warnings };
 }
 
 function runPnpm(args) {
@@ -79,8 +96,11 @@ function main() {
     readFileSync(join(ROOT, 'docs/qa/audit-waivers.json'), 'utf8'),
   ).waivers;
   const merged = { ...audit(true).advisories, ...audit(false).advisories };
-  const { failures, notes } = evaluate(merged, waivers);
+  const { failures, notes, warnings } = evaluate(merged, waivers);
   for (const n of notes) process.stdout.write(`note  ${n}\n`);
+  // On GitHub Actions a warning also becomes an annotation on the run summary.
+  const prefix = process.env.GITHUB_ACTIONS === 'true' ? '::warning::' : 'warn  ';
+  for (const w of warnings) process.stdout.write(`${prefix}${w}\n`);
   for (const f of failures) process.stderr.write(`FAIL  ${f}\n`);
   process.stdout.write(`\n${Object.keys(merged).length} advisories, ${failures.length} failing\n`);
   process.exit(failures.length ? 1 : 0);

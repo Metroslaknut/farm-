@@ -224,9 +224,17 @@ describe('WalletPage (seller earnings)', () => {
     await userEvent.clear(amount);
     await userEvent.type(amount, '1500.50');
     await userEvent.click(screen.getByRole('button', { name: 'Request withdrawal' }));
+    // Password step-up: nothing is sent until the current password is typed.
+    expect(await screen.findByText('Enter your current password to confirm')).toBeTruthy();
+    expect(calls('POST', '/wallet/withdrawals')).toHaveLength(0);
+    await userEvent.type(screen.getByLabelText('Current password'), 'my secret password');
+    await userEvent.click(screen.getByRole('button', { name: 'Request withdrawal' }));
     await waitFor(() => expect(calls('POST', '/wallet/withdrawals')).toHaveLength(1));
     const opts = calls('POST', '/wallet/withdrawals')[0]![2];
-    expect(opts.body).toEqual({ amountMinor: 150_050 });
+    expect(opts.body).toEqual({ amountMinor: 150_050, currentPassword: 'my secret password' });
+    await waitFor(() =>
+      expect((screen.getByLabelText('Current password') as HTMLInputElement).value).toBe(''),
+    );
     expect(opts.headers['Idempotency-Key']).toMatch(/^web-/);
   });
 
@@ -238,15 +246,18 @@ describe('WalletPage (seller earnings)', () => {
     await userEvent.type(screen.getByLabelText(/Account holder/), 'Somchai');
     await userEvent.click(screen.getByRole('button', { name: 'Save payout account' }));
     expect(await screen.findByText(/8–20 digits/)).toBeTruthy();
+    expect(screen.getByText('Enter your current password to confirm')).toBeTruthy();
     expect(calls('PUT', '/wallet/payout-account')).toHaveLength(0);
     await userEvent.clear(screen.getByLabelText(/Account number/));
     await userEvent.type(screen.getByLabelText(/Account number/), '123-456-7890');
+    await userEvent.type(screen.getByLabelText('Current password'), 'my secret password');
     await userEvent.click(screen.getByRole('button', { name: 'Save payout account' }));
     await waitFor(() => expect(calls('PUT', '/wallet/payout-account')).toHaveLength(1));
     expect(calls('PUT', '/wallet/payout-account')[0]![2].body).toEqual({
       bankCode: 'KBANK',
       accountNumber: '1234567890',
       accountName: 'Somchai',
+      currentPassword: 'my secret password',
     });
   });
 });
@@ -413,6 +424,7 @@ describe('admin: commission rules', () => {
     const status = await screen.findByText(/rule “Standard”/);
     expect(status.textContent).toContain('฿2,000.00');
     expect(status.textContent).toContain('฿38,000.00');
+    expect(status.textContent).toContain('(5.00% →'); // L-39: the rate goes through the locale number formatter
     expect(calls('POST', /preview/)[0]![2].body).toEqual({
       priceMinor: 4_000_000,
       categoryKey: 'buffalo',

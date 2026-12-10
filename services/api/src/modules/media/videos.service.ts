@@ -13,7 +13,7 @@ import type { ApiEnv } from '@farmplus/config/server';
 import type { CreateVideoUploadInput } from '@farmplus/validation';
 import type { Actor } from '../../context';
 import { HttpError, conflict, notFound } from '../../lib/errors';
-import { Follow, Media, VideoMetric, type MediaDoc } from '../../models';
+import { Follow, Media, Post, VideoMetric, type MediaDoc } from '../../models';
 import { recordAudit } from '../../services/audit.service';
 import {
   MODERATION_NOTICE,
@@ -26,7 +26,9 @@ import {
   isDuplicateKey,
   reactedSet,
 } from '../community/shared';
+import { loadVisiblePost } from '../community/posts.service';
 import { ProviderError, type ProviderAsset, type VideoProvider } from './provider';
+import { cachedAssetPlayback } from './playback-cache';
 import { loadVisibleVideo } from './video-access';
 
 export const PLAYBACK_TTL_SECONDS = 3600;
@@ -230,8 +232,14 @@ export async function applyAsset(
     providerAssetId: asset.providerAssetId,
   });
   if (!video || video.status === 'deleted') return { applied: false };
+  const syncPostPublication = async (state: 'processing' | 'published' | 'failed') => {
+    await Post.updateMany({ 'media.mediaId': video._id }, { $set: { publicationState: state } });
+  };
   const from = video.processing.state;
-  if (from === 'ready' || from === 'failed') return { applied: false, video };
+  if (from === 'ready' || from === 'failed') {
+    await syncPostPublication(from === 'ready' ? 'published' : 'failed');
+    return { applied: false, video };
+  }
 
   if (asset.state === 'pending_upload') return { applied: false, video };
   if (asset.state === 'failed') {
@@ -240,6 +248,7 @@ export async function applyAsset(
       asset.failure?.code ?? 'processing_failed',
       asset.failure?.message ?? 'The video could not be processed',
     );
+    await syncPostPublication('failed');
     await audit(null, 'video.failed', video, { code: asset.failure?.code });
     return { applied: true, video: (await Media.findById(video._id)) ?? video };
   }
@@ -248,12 +257,14 @@ export async function applyAsset(
       { _id: video._id, 'processing.state': 'pending_upload' },
       { $set: { 'processing.state': 'processing', 'processing.updatedAt': new Date() } },
     );
+    await syncPostPublication('processing');
     return { applied: true, video: (await Media.findById(video._id)) ?? video };
   }
 
   // ready: re-check the limits against what the provider really received (declared values can be wrong or false)
   if (asset.sizeBytes && asset.sizeBytes > maxUploadBytes(deps.env)) {
     await failVideo(video._id, 'unsupported_format', 'The file is larger than allowed');
+    await syncPostPublication('failed');
     await deps.video.deleteAsset(asset.providerAssetId).catch(() => undefined);
     return { applied: true, video: (await Media.findById(video._id)) ?? video };
   }
@@ -263,6 +274,7 @@ export async function applyAsset(
       'too_long',
       `Videos can be at most ${deps.env.VIDEO_MAX_DURATION_SECONDS} seconds`,
     );
+    await syncPostPublication('failed');
     await deps.video.deleteAsset(asset.providerAssetId).catch(() => undefined);
     return { applied: true, video: (await Media.findById(video._id)) ?? video };
   }
@@ -285,6 +297,7 @@ export async function applyAsset(
   );
   if (updated)
     await audit(null, 'video.ready', updated, { durationSeconds: asset.durationSeconds });
+  await syncPostPublication('published');
   return { applied: Boolean(updated), video: updated ?? video };
 }
 
@@ -385,6 +398,18 @@ export interface VideoFeedQuery {
   mine?: boolean | undefined;
 }
 
+async function mayViewAttachedPost(actor: Actor, videoId: Types.ObjectId): Promise<boolean> {
+  const post = await Post.findOne({ 'media.mediaId': videoId }).select('_id');
+  if (!post) return true;
+  try {
+    await loadVisiblePost(actor, post._id);
+    return true;
+  } catch (error) {
+    if (error instanceof HttpError && error.status === 404) return false;
+    throw error;
+  }
+}
+
 export async function listVideos(
   actor: Actor,
   query: VideoFeedQuery,
@@ -432,12 +457,24 @@ export async function listVideos(
     .sort({ createdAt: -1, _id: -1 })
     .limit(query.limit + 1);
   const page = rows.slice(0, query.limit);
+  const visiblePage = (
+    await Promise.all(
+      page.map(async (video) =>
+        String(video.ownerId) === actor.userId || (await mayViewAttachedPost(actor, video._id))
+          ? video
+          : null,
+      ),
+    )
+  ).filter((video): video is MediaDoc => video !== null);
   const last = page[page.length - 1];
   const nextCursor =
     rows.length > query.limit && last
       ? encodeCursor(last.createdAt.getTime(), last._id)
       : undefined;
-  return { items: await toVideoDTOs(actor, page), ...(nextCursor ? { nextCursor } : {}) };
+  return {
+    items: await toVideoDTOs(actor, visiblePage),
+    ...(nextCursor ? { nextCursor } : {}),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -454,11 +491,55 @@ export async function videoPlayback(
   if (video.status !== 'published' && String(video.ownerId) !== actor.userId)
     throw notFound('Video not found');
   try {
-    const p = await deps.video.signedPlayback(
-      { kind: 'asset', providerId: video.providerAssetId },
+    const p = await cachedAssetPlayback(deps.video, video.providerAssetId, PLAYBACK_TTL_SECONDS);
+    return { url: p.url, thumbnailUrl: p.thumbnailUrl, expiresAt: p.expiresAt.toISOString() };
+  } catch (error) {
+    if (error instanceof ProviderError)
+      throw new HttpError(
+        502,
+        'PROVIDER_UNAVAILABLE',
+        'Playback is unavailable, try again shortly',
+      );
+    throw error;
+  }
+}
+
+/** Public playback for a published, ready, public video embedded in a public community post. */
+export async function publicVideoPlayback(
+  id: Types.ObjectId,
+  deps: VideoDeps,
+): Promise<PlaybackInfo> {
+  const video = await Media.findOne({
+    _id: id,
+    status: 'published',
+    visibility: 'public',
+    'processing.state': 'ready',
+    providerAssetId: { $type: 'string' },
+  }).select('providerAssetId');
+  if (!video?.providerAssetId) throw notFound('Video not found');
+  const attachedPost = await Post.findOne({ 'media.mediaId': id }).select(
+    'status visibility publicationState groupId groupPostState',
+  );
+  if (
+    attachedPost &&
+    (attachedPost.status !== 'published' ||
+      attachedPost.publicationState !== 'published' ||
+      attachedPost.groupId ||
+      attachedPost.groupPostState !== 'approved' ||
+      attachedPost.visibility !== 'public')
+  )
+    throw notFound('Video not found');
+  try {
+    const playback = await cachedAssetPlayback(
+      deps.video,
+      video.providerAssetId,
       PLAYBACK_TTL_SECONDS,
     );
-    return { url: p.url, thumbnailUrl: p.thumbnailUrl, expiresAt: p.expiresAt.toISOString() };
+    return {
+      url: playback.url,
+      thumbnailUrl: playback.thumbnailUrl,
+      expiresAt: playback.expiresAt.toISOString(),
+    };
   } catch (error) {
     if (error instanceof ProviderError)
       throw new HttpError(

@@ -12,7 +12,7 @@ import { Animal, AnimalType } from '../../models';
 import { AiProviderError, type AiProvider } from '../ai/provider';
 import { loadFarmAccess, type FarmAccess } from '../farms/farm-access';
 import { getBooleanSetting } from '../settings/settings.service';
-import { logUsage, withinLimits } from './assistant.service';
+import { finishUsage, reserveCall } from './assistant.service';
 import { PAGE_CATALOG, TOUR_IDS, mayOpen } from './catalog';
 import { normalise, parseQuantity, parseSex, parseThaiDate, parseWeightKg } from './parse-thai';
 import { redact } from './redact';
@@ -304,7 +304,8 @@ export async function act(
   if (!(await getBooleanSetting('assistant.actionsEnabled')))
     return { kind: 'none', reason: 'disabled' };
   if (!provider) return { kind: 'none', reason: 'unavailable' };
-  if (!(await withinLimits(actor.userId, now))) return { kind: 'none', reason: 'limit' };
+  const reserved = await reserveCall(actor.userId, provider, now, 'assistant_action');
+  if (!reserved) return { kind: 'none', reason: 'limit' };
 
   const roles = [...actor.access.roleKeys];
   const pages = [
@@ -338,28 +339,22 @@ export async function act(
       timeoutMs: 20_000,
     });
   } catch (error) {
-    await logUsage({
-      feature: 'assistant_action',
-      provider: provider.name,
+    await finishUsage(reserved, {
       model: provider.model,
       status: 'error',
       errorCode: error instanceof AiProviderError ? error.code : 'unavailable',
       latencyMs: Date.now() - started,
-      userId: actor.userId,
     });
     return { kind: 'none', reason: 'unavailable' };
   }
   const reply = parseReply(response.text);
-  await logUsage({
-    feature: 'assistant_action',
-    provider: provider.name,
+  await finishUsage(reserved, {
     model: response.model,
     status: reply ? 'ok' : 'rejected',
     ...(reply ? {} : { errorCode: 'unchecked' }),
     inputTokens: response.inputTokens,
     outputTokens: response.outputTokens,
     latencyMs: Date.now() - started,
-    userId: actor.userId,
   });
   if (!reply) return { kind: 'none', reason: 'unchecked' };
   if ('question' in reply) return { kind: 'question', missing: reply.question.slice(0, 5) };

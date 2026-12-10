@@ -1,7 +1,8 @@
 import type { Types } from 'mongoose';
 import type { Actor } from '../../context';
 import { notFound } from '../../lib/errors';
-import { Follow, Media, type MediaDoc } from '../../models';
+import { Follow, Media, Post, type MediaDoc } from '../../models';
+import { loadVisiblePost } from '../community/posts.service';
 
 /** True when `viewerId` may see a published video of `ownerId` with this visibility. */
 export async function mayViewVisibility(
@@ -27,6 +28,8 @@ export async function loadVisibleVideo(actor: Actor, id: Types.ObjectId): Promis
     throw notFound('Video not found');
   if (!(await mayViewVisibility(actor.userId, video.ownerId, video.visibility)))
     throw notFound('Video not found');
+  const post = await Post.findOne({ 'media.mediaId': video._id }).select('_id');
+  if (post) await loadVisiblePost(actor, post._id);
   return video;
 }
 

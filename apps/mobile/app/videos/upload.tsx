@@ -57,10 +57,16 @@ function Upload() {
   }, []);
 
   const pick = async () => {
-    const res = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['videos'],
-      allowsEditing: false,
-    });
+    let res: ImagePicker.ImagePickerResult;
+    try {
+      res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['videos'],
+        allowsEditing: false,
+      });
+    } catch {
+      setErrors({ file: t('upload.pickFailed') });
+      return;
+    }
     if (!res.canceled && res.assets[0]) {
       setFile(toPickedVideo(res.assets[0]));
       setErrors({});

@@ -1,5 +1,8 @@
 import { Types } from 'mongoose';
 import { sellerSideUserIds } from '../notifications/events';
+import { SELLER_ROLES, assertMaySell, maySell } from './seller-side';
+
+export { sellEligibility } from './seller-side';
 import { notify } from '../notifications/service';
 import {
   OPEN_LISTING_STATUSES,
@@ -9,7 +12,6 @@ import {
   type ListingDTO,
   type ListingEventDTO,
   type ListingStatus,
-  type SellEligibilityDTO,
 } from '@farmplus/shared-types';
 import type { CreateListingInput, UpdateListingInput } from '@farmplus/validation';
 import type { Actor } from '../../context';
@@ -64,25 +66,34 @@ type SearchQuery = {
 // ---------------------------------------------------------------------------
 // Presentation
 // ---------------------------------------------------------------------------
+/** `actor` null: a signed-out visitor (public browsing), who has no favourites, offers or seller side. */
 export async function toListingDTOs(
-  actor: Actor,
+  actor: Actor | null,
   listings: ListingDoc[],
   opts: { privileged?: boolean } = {},
 ): Promise<ListingDTO[]> {
   const ids = listings.map((l) => l._id);
   const [sellers, favs, negs, sellerFarms] = await Promise.all([
     authorsById(listings.map((l) => l.sellerId)),
-    ListingFavorite.find({ userId: actor.userId, listingId: { $in: ids } }).select('listingId'),
-    Negotiation.find({ buyerId: actor.userId, listingId: { $in: ids } }).select('listingId'),
-    FarmMember.find({
-      userId: actor.userId,
-      role: { $in: ['owner', 'manager'] },
-      farmId: { $in: listings.map((l) => l.farmId) },
-    }).select('farmId'),
+    actor
+      ? ListingFavorite.find({ userId: actor.userId, listingId: { $in: ids } }).select('listingId')
+      : [],
+    actor
+      ? Negotiation.find({ buyerId: actor.userId, listingId: { $in: ids } }).select('listingId')
+      : [],
+    actor
+      ? FarmMember.find({
+          userId: actor.userId,
+          role: { $in: SELLER_ROLES },
+          farmId: { $in: listings.map((l) => l.farmId) },
+        }).select('farmId role permissions')
+      : [],
   ]);
   const fav = new Set(favs.map((f) => String(f.listingId)));
   const neg = new Map(negs.map((n) => [String(n.listingId), String(n._id)]));
-  const mine = new Set(sellerFarms.map((m) => String(m.farmId)));
+  const mine = new Set(
+    sellerFarms.filter((m) => maySell(m.role, m.permissions)).map((m) => String(m.farmId)),
+  );
   return listings.map((l) => {
     const sellerSide = mine.has(String(l.farmId));
     const showReview = sellerSide || opts.privileged;
@@ -135,7 +146,7 @@ export async function toListingDTOs(
         : {}),
       // The reservation (and what was agreed) is for the two parties: buyers of other negotiations never see it.
       ...(l.reservation &&
-      (sellerSide || opts.privileged || String(l.reservation.buyerId) === actor.userId)
+      (sellerSide || opts.privileged || String(l.reservation.buyerId) === actor?.userId)
         ? {
             reservation: {
               negotiationId: String(l.reservation.negotiationId),
@@ -253,22 +264,6 @@ const stateError = (status: ListingStatus, action: string) =>
 // ---------------------------------------------------------------------------
 // Seller side (farm-scoped; every lookup includes the farm id)
 // ---------------------------------------------------------------------------
-/** `GET /marketplace/sell-eligibility`: the rule `assertMaySell` enforces, for the caller only. */
-export async function sellEligibility(actor: Actor): Promise<SellEligibilityDTO> {
-  if (!(await getBooleanSetting('marketplace.requireSellerRole'))) return { canSell: true };
-  return actor.access.roleKeys.includes('seller')
-    ? { canSell: true }
-    : { canSell: false, reason: 'SELLER_REQUIRED' };
-}
-
-async function assertMaySell(actor: Actor): Promise<void> {
-  if (!(await sellEligibility(actor)).canSell)
-    throw forbidden(
-      'Only approved sellers can list animals. Submit a seller registration first.',
-      'SELLER_REQUIRED',
-    );
-}
-
 function checkPhotos(photos: { url: string }[], policy: MediaPolicy): void {
   const seen = new Set<string>();
   photos.forEach((p, i) => {
@@ -627,8 +622,14 @@ export async function farmListingEvents(
 // ---------------------------------------------------------------------------
 const PUBLIC_STATUSES: ListingStatus[] = ['ACTIVE', 'RESERVED', 'SOLD'];
 
-/** Who may open a listing: everyone signed in for ACTIVE/RESERVED/SOLD; otherwise only its seller side and moderators. */
-export async function loadViewableListing(actor: Actor, id: Types.ObjectId): Promise<ListingDoc> {
+/**
+ * Who may open a listing: everyone (signed-out visitors too) for ACTIVE/RESERVED/SOLD; otherwise only its seller side
+ * and moderators.
+ */
+export async function loadViewableListing(
+  actor: Actor | null,
+  id: Types.ObjectId,
+): Promise<ListingDoc> {
   const l = await Listing.findById(id);
   if (!l) throw notFound('Listing not found');
   // An ACTIVE listing of an archived farm is not on offer: hidden like a paused one (RESERVED/SOLD stay visible).
@@ -637,17 +638,17 @@ export async function loadViewableListing(actor: Actor, id: Types.ObjectId): Pro
     !(l.status === 'ACTIVE' && (await isFarmArchived(l.farmId)))
   )
     return l;
-  if (isModerator(actor) || (await isSellerSide(actor.userId, l.farmId))) return l;
+  if (actor && (isModerator(actor) || (await isSellerSide(actor.userId, l.farmId)))) return l;
   throw notFound('Listing not found');
 }
 
-export async function getListing(actor: Actor, id: Types.ObjectId): Promise<ListingDTO> {
+export async function getListing(actor: Actor | null, id: Types.ObjectId): Promise<ListingDTO> {
   const l = await loadViewableListing(actor, id);
-  return (await toListingDTOs(actor, [l], { privileged: isModerator(actor) }))[0]!;
+  return (await toListingDTOs(actor, [l], { privileged: !!actor && isModerator(actor) }))[0]!;
 }
 
 export async function searchListings(
-  actor: Actor,
+  actor: Actor | null,
   q: SearchQuery,
 ): Promise<CursorPage<ListingDTO>> {
   const and: Record<string, unknown>[] = [

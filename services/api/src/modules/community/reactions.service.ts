@@ -2,7 +2,8 @@ import type { Types } from 'mongoose';
 import type { ReactionResult, ReactionType } from '@farmplus/shared-types';
 import type { Actor } from '../../context';
 import { conflict } from '../../lib/errors';
-import { Comment, Media, Post, Reaction } from '../../models';
+import { Comment, Media, Post, Reaction, User } from '../../models';
+import { notify } from '../notifications/service';
 import { isVideoOpen, loadVisibleVideo } from '../media/video-access';
 import { loadVisibleComment } from './comments.service';
 import { loadVisibleContainer } from './containers';
@@ -82,7 +83,27 @@ export async function react(
       { $setOnInsert: { type: reaction, createdAt: new Date() } },
       { upsert: true },
     );
-    if (res.upsertedCount === 1) return { reacted: true, reactionCount: await bump(type, id, 1) };
+    if (res.upsertedCount === 1) {
+      const reactionCount = await bump(type, id, 1);
+      if (type === 'post') {
+        const [post, sender] = await Promise.all([
+          Post.findById(id).select('authorId'),
+          User.findById(actor.userId).select('displayName'),
+        ]);
+        if (post)
+          await notify({
+            to: [post.authorId],
+            exclude: [actor.userId],
+            type: 'social.post_reacted',
+            params: {
+              who: sender?.displayName ?? 'Someone',
+              link: `/community/posts/${id}`,
+            },
+            eventKey: `post:${id}:reaction:${actor.userId}`,
+          });
+      }
+      return { reacted: true, reactionCount };
+    }
   } catch (error) {
     if (!isDuplicateKey(error)) throw error; // lost a race with the same user's other request: already reacted
   }

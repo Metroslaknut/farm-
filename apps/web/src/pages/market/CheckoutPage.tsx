@@ -14,7 +14,7 @@ import {
   type FieldErrors,
 } from '@farmplus/validation';
 import { api } from '../../api';
-import { Alert, Badge, Button, Card, TextField, Textarea } from '../../components/ui';
+import { Alert, Badge, Button, Card, TableScroll, TextField, Textarea } from '../../components/ui';
 import { errorMessage } from '../../lib/format';
 import { useAsync } from '../../lib/useAsync';
 import { localizeErrors, rich, useDateTime, useMarketT } from './common';
@@ -352,32 +352,34 @@ export default function CheckoutPage() {
             <br />
             <span className="ds-field__hint">{l.farmName}</span>
           </p>
-          <table className="ds-table" aria-label={t('checkout.summary')}>
-            <tbody>
-              <tr>
-                <th scope="row">{t('checkout.agreed')}</th>
-                <td style={{ textAlign: 'right' }}>{formatBaht(n.order.amountMinor)}</td>
-              </tr>
-              <tr>
-                <th scope="row">{t('totals.shipping')}</th>
-                <td style={{ textAlign: 'right' }}>
-                  {method === 'pickup'
-                    ? t('totals.pickupFree')
-                    : option
-                      ? formatBaht(option.priceMinor)
-                      : t('checkout.getAQuote')}
-                </td>
-              </tr>
-              <tr>
-                <th scope="row">
-                  <strong>{t('checkout.total')}</strong>
-                </th>
-                <td style={{ textAlign: 'right' }}>
-                  <strong>{formatBaht(total)}</strong>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <TableScroll label={t('checkout.summary')}>
+            <table className="ds-table" aria-label={t('checkout.summary')}>
+              <tbody>
+                <tr>
+                  <th scope="row">{t('checkout.agreed')}</th>
+                  <td style={{ textAlign: 'right' }}>{formatBaht(n.order.amountMinor)}</td>
+                </tr>
+                <tr>
+                  <th scope="row">{t('totals.shipping')}</th>
+                  <td style={{ textAlign: 'right' }}>
+                    {method === 'pickup'
+                      ? t('totals.pickupFree')
+                      : option
+                        ? formatBaht(option.priceMinor)
+                        : t('checkout.getAQuote')}
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <strong>{t('checkout.total')}</strong>
+                  </th>
+                  <td style={{ textAlign: 'right' }}>
+                    <strong>{formatBaht(total)}</strong>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </TableScroll>
           <Button
             variant="primary"
             loading={busy}

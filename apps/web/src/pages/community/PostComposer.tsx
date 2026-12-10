@@ -2,8 +2,8 @@ import { useState, type FormEvent } from 'react';
 import {
   POST_LIMITS,
   POST_MEDIA_KINDS,
-  POST_VISIBILITIES,
-  type PostVisibility,
+  COMMUNITY_POST_VISIBILITIES,
+  type CommunityPostVisibility,
 } from '@farmplus/shared-types';
 import {
   createPostSchema,
@@ -24,19 +24,21 @@ interface MediaRow {
 export interface ComposerValue {
   body: string;
   media: { kind: 'image' | 'video'; url: string; caption?: string }[];
-  visibility: PostVisibility;
+  visibility: CommunityPostVisibility;
 }
 
 const VISIBILITY_HINT = {
   public: 'visibilityHint.public',
   followers: 'visibilityHint.followers',
   private: 'visibilityHint.private',
-} as const satisfies Record<PostVisibility, string>;
+  custom: 'visibilityHint.custom',
+} as const satisfies Record<CommunityPostVisibility, string>;
 const VISIBILITY_LABEL = {
   public: 'visibility.public',
   followers: 'visibility.followers',
   private: 'visibility.private',
-} as const satisfies Record<PostVisibility, string>;
+  custom: 'visibility.custom',
+} as const satisfies Record<CommunityPostVisibility, string>;
 const MEDIA_KIND_LABEL = { image: 'mediaKind.image', video: 'mediaKind.video' } as const;
 
 /** Create-post / edit-post form. Validated with the same Zod schema the API uses; the API re-checks everything. */
@@ -49,7 +51,7 @@ export function PostComposer({
   initial?: {
     body: string;
     media: { kind: 'image' | 'video'; url: string; caption?: string | null }[];
-    visibility: PostVisibility;
+    visibility: CommunityPostVisibility;
   };
   submitLabel: string;
   onSubmit: (value: ComposerValue) => Promise<void>;
@@ -57,7 +59,9 @@ export function PostComposer({
 }) {
   const t = useT('community');
   const [body, setBody] = useState(initial?.body ?? '');
-  const [visibility, setVisibility] = useState<PostVisibility>(initial?.visibility ?? 'public');
+  const [visibility, setVisibility] = useState<CommunityPostVisibility>(
+    initial?.visibility ?? 'public',
+  );
   const [rows, setRows] = useState<MediaRow[]>(
     (initial?.media ?? []).map((m) => ({ kind: m.kind, url: m.url, caption: m.caption ?? '' })),
   );
@@ -168,10 +172,10 @@ export function PostComposer({
           data-tour={initial ? undefined : 'community-visibility'}
           label={t('composer.visibility')}
           value={visibility}
-          onChange={(e) => setVisibility(e.target.value as PostVisibility)}
+          onChange={(e) => setVisibility(e.target.value as CommunityPostVisibility)}
           hint={t(VISIBILITY_HINT[visibility])}
         >
-          {POST_VISIBILITIES.map((v) => (
+          {COMMUNITY_POST_VISIBILITIES.map((v) => (
             <option key={v} value={v}>
               {t(VISIBILITY_LABEL[v])}
             </option>

@@ -22,12 +22,13 @@ import {
   Card,
   Checkbox,
   Select,
+  TableScroll,
   TextField,
   Textarea,
 } from '../../components/ui';
 import { useLocale } from '../../i18n';
 import { errorMessage, toDateTimeLocal } from '../../lib/format';
-import { useSellEligibility } from '../../lib/sellEligibility';
+import { useCanSell, useSellEligibility } from '../../lib/sellEligibility';
 import { SellerRequiredNotice } from '../farms/SellerRequiredNotice';
 import { useAsync } from '../../lib/useAsync';
 import {
@@ -64,6 +65,7 @@ const movementLabel = (t: ShopT, type: string): string =>
 const signed = (n: number): string => `${n > 0 ? '+' : ''}${n}`;
 
 export function SellFarmsPage() {
+  const canSell = useCanSell();
   const t = useShopT();
   const farms = useAsync(
     (signal) =>
@@ -80,6 +82,8 @@ export function SellFarmsPage() {
       <h1>{t('browse.sell')}</h1>
       <p>{t('sell.intro')}</p>
       {farms.error && <Alert tone="danger">{farms.error}</Alert>}
+      {/* Not an approved seller yet: say so here, before a farm and a form (QA, 28 Nov). */}
+      {!canSell && <SellerRequiredNotice message={t('sell.sellerRequired')} />}
       {mine.map((f) => (
         <Card
           key={f.id}
@@ -114,7 +118,8 @@ export function SellProductsPage() {
         signal,
         query: { pageSize: 50, ...(status ? { status } : {}) },
       }),
-    [farmId, status],
+    [farmId],
+    { keepDataOn: [status] },
   );
   return (
     <>
@@ -138,46 +143,48 @@ export function SellProductsPage() {
       {list.error && <Alert tone="danger">{list.error}</Alert>}
       {list.loading && !list.data && <p role="status">{t('loading')}</p>}
       {list.data?.items.length === 0 && <p>{t('sell.noProducts')}</p>}
-      <table className="ds-table" aria-label={t('sell.tableAria')}>
-        <thead>
-          <tr>
-            <th scope="col">{t('sell.colProduct')}</th>
-            <th scope="col">{t('sell.colPrice')}</th>
-            <th scope="col">{t('sell.colStock')}</th>
-            <th scope="col">{t('sell.colStatus')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {list.data?.items.map((p) => (
-            <tr key={p.id}>
-              <td>
-                <Link to={`/shop/sell/${farmId}/${p.id}`}>{p.title}</Link>
-                <div className="ds-field__hint">{productCategoryLabel(p, locale)}</div>
-              </td>
-              <td>{formatBaht(p.effectivePriceMinor)}</td>
-              <td>
-                {p.inventory
-                  ? t('sell.stockHeld', {
-                      stock: p.inventory.stock,
-                      reserved: p.inventory.reserved,
-                    })
-                  : '—'}
-                {p.inventory &&
-                  p.inventory.lowStockThreshold != null &&
-                  p.inventory.stock - p.inventory.reserved <= p.inventory.lowStockThreshold && (
-                    <>
-                      {' '}
-                      <Badge tone="warning">{t('sell.low')}</Badge>
-                    </>
-                  )}
-              </td>
-              <td>
-                <ProductStatusBadge status={p.status} />
-              </td>
+      <TableScroll label={t('sell.tableAria')}>
+        <table className="ds-table" aria-label={t('sell.tableAria')}>
+          <thead>
+            <tr>
+              <th scope="col">{t('sell.colProduct')}</th>
+              <th scope="col">{t('sell.colPrice')}</th>
+              <th scope="col">{t('sell.colStock')}</th>
+              <th scope="col">{t('sell.colStatus')}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {list.data?.items.map((p) => (
+              <tr key={p.id}>
+                <td>
+                  <Link to={`/shop/sell/${farmId}/${p.id}`}>{p.title}</Link>
+                  <div className="ds-field__hint">{productCategoryLabel(p, locale)}</div>
+                </td>
+                <td>{formatBaht(p.effectivePriceMinor)}</td>
+                <td>
+                  {p.inventory
+                    ? t('sell.stockHeld', {
+                        stock: p.inventory.stock,
+                        reserved: p.inventory.reserved,
+                      })
+                    : '—'}
+                  {p.inventory &&
+                    p.inventory.lowStockThreshold != null &&
+                    p.inventory.stock - p.inventory.reserved <= p.inventory.lowStockThreshold && (
+                      <>
+                        {' '}
+                        <Badge tone="warning">{t('sell.low')}</Badge>
+                      </>
+                    )}
+                </td>
+                <td>
+                  <ProductStatusBadge status={p.status} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TableScroll>
     </>
   );
 }
@@ -262,7 +269,8 @@ export function ProductFormPage() {
             { signal },
           )
         : null,
-    [farmId, id, version],
+    [farmId, id],
+    { keepDataOn: [version] },
   );
   const cats = useAsync(
     (signal) =>
@@ -780,7 +788,8 @@ function StockPanel({
         `/farms/${farmId}/products/${product.id}/movements`,
         { signal, query: { limit: 10 } },
       ),
-    [product.id, product.inventory?.stock, product.inventory?.reserved],
+    [product.id],
+    { keepDataOn: [product.inventory?.stock, product.inventory?.reserved] },
   );
   const inv = product.inventory;
 

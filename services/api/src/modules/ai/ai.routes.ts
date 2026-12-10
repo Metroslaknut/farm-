@@ -44,7 +44,7 @@ const deps = (ctx: AppContext): AiDeps => ({
 /** Nested under `/farms/:farmId`: assessments of the farm's animals. Every lookup includes the farm id (IDOR-safe). */
 export function farmAssessmentsRouter(ctx: AppContext): Router {
   const router = Router({ mergeParams: true });
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'farmAssessmentsRouter');
 
   router.get('/', async (req, res) => {
     const { access } = await farmContext(req);
@@ -85,7 +85,7 @@ export function farmAssessmentsRouter(ctx: AppContext): Router {
 /** `POST /farms/:farmId/animals/:animalId/assessments` — mounted by the animals router. */
 export function animalAssessmentsRouter(ctx: AppContext): Router {
   const router = Router({ mergeParams: true });
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'animalAssessmentsRouter');
   router.post('/', limits.assessment, async (req, res) => {
     const { actor, access } = await farmContext(req);
     const { includeAiExplanation } = parse(createAssessmentSchema, req.body ?? {});
@@ -119,7 +119,7 @@ export function animalAssessmentsRouter(ctx: AppContext): Router {
 /** `/api/v1/admin/ai` — criteria, imported market data and usage monitoring. Each route names its own permission. */
 export function adminAiRouter(ctx: AppContext): Router {
   const router = Router();
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'adminAiRouter');
   router.use(authenticate(ctx));
   router.use((_req, res, next) => {
     res.setHeader('cache-control', 'no-store');

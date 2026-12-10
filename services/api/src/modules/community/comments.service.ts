@@ -3,9 +3,10 @@ import type { CommentDTO, ContentStatus, CursorPage } from '@farmplus/shared-typ
 import type { CreateCommentInput } from '@farmplus/validation';
 import type { Actor } from '../../context';
 import { conflict, notFound } from '../../lib/errors';
-import { Comment, type CommentDoc } from '../../models';
+import { Comment, User, type CommentDoc } from '../../models';
 import type { ModerationEntryAttrs } from '../../models/post.model';
 import { recordAudit } from '../../services/audit.service';
+import { notify } from '../notifications/service';
 import { bumpContainerComments, loadVisibleContainer, type CommentContainer } from './containers';
 import { authorOf, authorsById, decodeCursor, encodeCursor, invalid, reactedSet } from './shared';
 
@@ -154,6 +155,29 @@ export async function createComment(
     metadata: { postId: String(postId), reply: Boolean(parentId) },
     ip: actor.ip,
   });
+  if (type === 'post') {
+    const sender = await User.findById(actor.userId).select('displayName');
+    const who = sender?.displayName ?? 'Someone';
+    const link = `/community/posts/${postId}`;
+    await notify({
+      to: [container.authorId],
+      exclude: [actor.userId],
+      type: 'social.post_commented',
+      params: { who, link },
+      eventKey: `post:${postId}:comment:${comment._id}`,
+    });
+    if (parentId) {
+      const parent = await Comment.findById(parentId).select('authorId');
+      if (parent)
+        await notify({
+          to: [parent.authorId],
+          exclude: [actor.userId],
+          type: 'social.comment_replied',
+          params: { who, link },
+          eventKey: `comment:${parentId}:reply:${comment._id}`,
+        });
+    }
+  }
   return (await toCommentDTOs(actor, [comment]))[0]!;
 }
 

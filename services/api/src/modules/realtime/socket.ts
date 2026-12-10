@@ -3,12 +3,13 @@ import { reportError } from '../../lib/error-reporter';
 import { Server, type Socket } from 'socket.io';
 import type { ApiEnv } from '@farmplus/config/server';
 import { REALTIME_EVENTS } from '@farmplus/shared-types';
-import { joinConversationSchema } from '@farmplus/validation';
+import { joinConversationSchema, liveRoomSchema } from '@farmplus/validation';
 import type { TokenSigner } from '../../lib/jwt';
 import { authenticateToken } from '../../middleware/authenticate';
 import { accessConversation } from '../chat/chat.service';
 import { parseObjectId } from '../../lib/object-id';
 import { hub } from './hub';
+import { visibleLiveForUser } from '../media/live-access';
 
 export const RT_LIMITS = {
   /** Client events allowed per socket in a window; more are refused, and persistent abuse drops the connection. */
@@ -39,8 +40,8 @@ type Ack = (response: { ok: boolean; error?: string; role?: string }) => void;
  *  - **Authentication**: the access token (handshake `auth.token`) is verified exactly like an HTTP request — signature,
  *    live session, active account — before the connection is accepted. The connection never outlives the token, and is
  *    re-checked every minute so logout/suspension cuts it off.
- *  - **Authorization**: a socket automatically joins only `user:<its own id>`. Joining `conv:<id>` goes through the same
- *    `accessConversation` gate as the REST API; failure is indistinguishable from "no such conversation".
+ *  - **Authorization**: a socket automatically joins only `user:<its own id>`. Conversation and live rooms are rechecked
+ *    against their REST access rules before joining; failure is indistinguishable from "no such room".
  *  - **Abuse control**: per-socket event budget, bounded payload size and room count, validated payloads.
  *  - Events are hints: clients refetch after a gap, so a missed event never loses data.
  */
@@ -147,19 +148,50 @@ export function attachRealtime(
         return { ok: true };
       }),
     );
+    socket.on(
+      REALTIME_EVENTS.joinLive,
+      handle(async (payload) => {
+        const parsed = liveRoomSchema.safeParse(payload);
+        if (!parsed.success) return { ok: false, error: 'INVALID' };
+        const liveRooms = [...socket.rooms].filter((r) => r.startsWith('live:'));
+        if (liveRooms.length >= RT_LIMITS.maxRoomsPerSocket)
+          return { ok: false, error: 'TOO_MANY_ROOMS' };
+        const live = await visibleLiveForUser(userId, parseObjectId(parsed.data.liveId));
+        if (!live) return { ok: false, error: 'NOT_FOUND' };
+        await socket.join(`live:${String(live._id)}`);
+        return { ok: true };
+      }),
+    );
+    socket.on(
+      REALTIME_EVENTS.leaveLive,
+      handle(async (payload) => {
+        const parsed = liveRoomSchema.safeParse(payload);
+        if (!parsed.success) return { ok: false, error: 'INVALID' };
+        await socket.leave(`live:${parsed.data.liveId.toLowerCase()}`);
+        return { ok: true };
+      }),
+    );
   });
 
   hub.attach(io, async (userId) => {
     for (const socket of await io.in(`user:${userId}`).fetchSockets()) {
       for (const room of socket.rooms) {
-        if (!room.startsWith('conv:')) continue;
-        const access = await accessConversation(userId, parseObjectId(room.slice(5)));
-        if (!access) {
-          socket.leave(room);
-          socket.emit(REALTIME_EVENTS.conversation, {
-            conversationId: room.slice(5),
-            revoked: true,
-          });
+        if (room.startsWith('conv:')) {
+          const access = await accessConversation(userId, parseObjectId(room.slice(5)));
+          if (!access) {
+            socket.leave(room);
+            socket.emit(REALTIME_EVENTS.conversation, {
+              conversationId: room.slice(5),
+              revoked: true,
+            });
+          }
+        } else if (room.startsWith('live:')) {
+          const liveId = room.slice(5);
+          const access = await visibleLiveForUser(userId, parseObjectId(liveId));
+          if (!access) {
+            socket.leave(room);
+            socket.emit(REALTIME_EVENTS.liveViewers, { liveId, revoked: true });
+          }
         }
       }
     }

@@ -2,8 +2,10 @@ import { Router, type RequestHandler } from 'express';
 import {
   commentListQuerySchema,
   createCommentSchema,
+  createLiveCommentSchema,
   createLiveSchema,
   createVideoUploadSchema,
+  liveCommentListQuerySchema,
   liveListQuerySchema,
   reactionSchema,
   reportSchema,
@@ -15,12 +17,27 @@ import type { AppContext } from '../../context';
 import { HttpError } from '../../lib/errors';
 import { absoluteUrl, parse, requireActor } from '../../lib/http';
 import { parseObjectId } from '../../lib/object-id';
-import { authenticate } from '../../middleware/authenticate';
+import { authenticate, authenticateOptional } from '../../middleware/authenticate';
 import { rateLimits } from '../../middleware/rate-limit';
 import { createComment, listComments } from '../community/comments.service';
 import { reportContent } from '../community/moderation.service';
 import { react, unreact } from '../community/reactions.service';
-import { createLive, endLive, getIngest, getLive, listLive, livePlayback } from './live.service';
+import {
+  createLive,
+  endLive,
+  getIngest,
+  getLive,
+  hostEligibility,
+  listLive,
+  livePlayback,
+  listPublicLive,
+} from './live.service';
+import {
+  createLiveComment,
+  heartbeatLiveViewer,
+  leaveLiveViewer,
+  listLiveComments,
+} from './live-interactions.service';
 import {
   createUpload,
   deleteVideo,
@@ -31,6 +48,7 @@ import {
   updateVideo,
   videoLimits,
   videoPlayback,
+  publicVideoPlayback,
 } from './videos.service';
 
 const id = (req: { params: Record<string, unknown> }) => parseObjectId(req.params['id']);
@@ -52,8 +70,22 @@ const requireVideoProvider =
 /** `/api/v1/videos` — every route needs a signed-in, active user. */
 export function videosRouter(ctx: AppContext): Router {
   const router = Router();
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'videosRouter');
   const deps = { env: ctx.env, video: ctx.video };
+  router.get(
+    '/public/:id/playback',
+    authenticateOptional(ctx),
+    limits.playback,
+    async (req, res) => {
+      const playback = await publicVideoPlayback(id(req), deps);
+      res.setHeader('cache-control', 'no-store');
+      res.json({
+        ...playback,
+        url: absoluteUrl(req, playback.url)!,
+        thumbnailUrl: absoluteUrl(req, playback.thumbnailUrl),
+      });
+    },
+  );
   router.use(authenticate(ctx));
 
   router.get('/limits', (_req, res) => {
@@ -140,7 +172,13 @@ export function videosRouter(ctx: AppContext): Router {
 /** `/api/v1/live` */
 export function liveRouter(ctx: AppContext): Router {
   const router = Router();
-  const limits = rateLimits(ctx.env);
+  const limits = rateLimits(ctx.env, 'liveRouter');
+  router.get('/public', authenticateOptional(ctx), limits.assistant, async (req, res) => {
+    const limit = Number(req.query['limit'] ?? 20);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 50)
+      throw new HttpError(400, 'VALIDATION_ERROR', 'Invalid limit');
+    res.json(await listPublicLive(limit));
+  });
   router.use(authenticate(ctx));
 
   router.get('/', async (req, res) => {
@@ -151,11 +189,39 @@ export function liveRouter(ctx: AppContext): Router {
       .status(201)
       .json(await createLive(requireActor(req), parse(createLiveSchema, req.body), ctx.video));
   });
+  // Whether the caller may host (their own roles + one setting): the host page says so before the form (QA, 28 Nov).
+  router.get('/eligibility', async (req, res) => {
+    res.json(await hostEligibility(requireActor(req)));
+  });
   router.get('/:id', async (req, res) => {
     res.json({ live: await getLive(requireActor(req), id(req)) });
   });
   router.post('/:id/end', async (req, res) => {
     res.json({ live: await endLive(requireActor(req), id(req), ctx.video) });
+  });
+  router.get('/:id/comments', async (req, res) => {
+    res.json(
+      await listLiveComments(
+        requireActor(req),
+        id(req),
+        parse(liveCommentListQuerySchema, req.query),
+      ),
+    );
+  });
+  router.post('/:id/comments', limits.comment, async (req, res) => {
+    res.status(201).json({
+      comment: await createLiveComment(
+        requireActor(req),
+        id(req),
+        parse(createLiveCommentSchema, req.body),
+      ),
+    });
+  });
+  router.post('/:id/viewers/heartbeat', limits.view, async (req, res) => {
+    res.json(await heartbeatLiveViewer(requireActor(req), id(req)));
+  });
+  router.delete('/:id/viewers/heartbeat', async (req, res) => {
+    res.json(await leaveLiveViewer(requireActor(req), id(req)));
   });
   // POST (not GET): the response carries the stream key, which must never end up in URLs, caches or logs.
   router.post('/:id/ingest', limits.sensitive, async (req, res) => {

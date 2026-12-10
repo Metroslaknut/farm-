@@ -35,6 +35,8 @@ export interface LiveInput {
   providerInputId: string;
   rtmpsUrl: string;
   streamKey: string;
+  whipUrl?: string | undefined;
+  whepUrl?: string | undefined;
 }
 
 export interface SignedPlayback {
@@ -72,7 +74,11 @@ export interface VideoProvider {
   createDirectUpload(input: DirectUploadInput): Promise<DirectUpload>;
   getAsset(providerAssetId: string): Promise<ProviderAsset | null>;
   deleteAsset(providerAssetId: string): Promise<void>;
-  createLiveInput(input: { liveId: string; title: string }): Promise<LiveInput>;
+  createLiveInput(input: {
+    liveId: string;
+    title: string;
+    mode?: 'rtmps' | 'whip';
+  }): Promise<LiveInput>;
   /** Re-read the ingest address (the stream key is never stored in FARM+'s database). */
   getLiveInput(providerInputId: string): Promise<LiveInput | null>;
   deleteLiveInput(providerInputId: string): Promise<void>;
@@ -81,6 +87,7 @@ export interface VideoProvider {
     target: { kind: 'asset' | 'live'; providerId: string },
     ttlSeconds: number,
   ): Promise<SignedPlayback>;
+  signedLivePlayback(providerInputId: string, ttlSeconds: number): Promise<SignedPlayback>;
   /** Authenticate (throws `WebhookAuthError`) and normalise a webhook request. `rawBody` is the exact bytes received. */
   parseWebhook(rawBody: Buffer, headers: IncomingHttpHeaders, now?: Date): ProviderEvent;
 }

@@ -2,7 +2,7 @@
 import { Types } from 'mongoose';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AuditLog, LiveSession } from '../src/models';
+import { AuditLog, LiveComment, LiveSession, LiveViewer } from '../src/models';
 import { runMediaCleanup } from '../src/modules/media/cleanup.service';
 import {
   createFarmer,
@@ -30,7 +30,7 @@ afterAll(async () => {
 });
 
 const get = (s: Session, path: string) => request(h.app).get(`${API}${path}`).set(s.auth);
-const send = (m: 'post' | 'patch' | 'delete', s: Session, path: string, body?: object) =>
+const send = (m: 'get' | 'post' | 'patch' | 'delete', s: Session, path: string, body?: object) =>
   request(h.app)[m](`${API}${path}`).set(s.auth).send(body);
 const host = () => createFarmer(h.app);
 const goLive = async (s: Session, body: object = {}) => {
@@ -45,6 +45,14 @@ const disconnected = (input: string) =>
   postWebhook(h.app, { type: 'live.disconnected', providerInputId: input });
 
 describe('host authorization', () => {
+  it('creates a WHIP browser session and returns a browser ingest URL without a stream key', async () => {
+    const res = await send('post', await host(), '/live', { title: 'Browser live', mode: 'whip' });
+    expect(res.status).toBe(201);
+    expect(res.body.live.mode).toBe('whip');
+    expect(res.body.ingest.whipUrl).toContain('/webRTC/publish');
+    expect(res.body.ingest.streamKey).toBeUndefined();
+  });
+
   it('requires authentication', async () => {
     expect((await request(h.app).post(`${API}/live`).send({ title: 'x' })).status).toBe(401);
     expect((await request(h.app).get(`${API}/live`)).status).toBe(401);
@@ -56,6 +64,13 @@ describe('host authorization', () => {
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe('LIVE_HOST_REQUIRED');
     expect((await goLive(await host())).live.state).toBe('created');
+  });
+
+  it('the host page can ask first: members may not, farm owners may (and only for themselves)', async () => {
+    expect((await request(h.app).get(`${API}/live/eligibility`)).status).toBe(401);
+    const member = await createUser(h.app);
+    expect((await send('get', member, '/live/eligibility')).body).toEqual({ canHost: false });
+    expect((await send('get', await host(), '/live/eligibility')).body).toEqual({ canHost: true });
   });
 
   it('the setting live.requireHostRole opens hosting to every member', async () => {
@@ -252,6 +267,63 @@ describe('states and provider webhooks', () => {
 });
 
 describe('viewer access', () => {
+  it('persists live chat and tracks active and peak viewers', async () => {
+    const s = await host();
+    const viewer = await createUser(h.app);
+    const viewer2 = await createUser(h.app);
+    const { live } = await goLive(s);
+    const input = await inputOf(live.id);
+    await connected(input);
+
+    expect((await send('post', viewer, `/live/${live.id}/viewers/heartbeat`)).body).toMatchObject({
+      liveId: live.id,
+      viewerCount: 1,
+      peakViewerCount: 1,
+    });
+    expect((await send('post', viewer2, `/live/${live.id}/viewers/heartbeat`)).body).toMatchObject({
+      viewerCount: 2,
+      peakViewerCount: 2,
+    });
+    expect(await LiveViewer.countDocuments({ liveSessionId: live.id })).toBe(2);
+    expect((await get(s, `/live/${live.id}`)).body.live).toMatchObject({
+      viewerCount: 2,
+      peakViewerCount: 2,
+    });
+
+    const created = await send('post', viewer, `/live/${live.id}/comments`, {
+      body: 'Good morning!',
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.comment).toMatchObject({
+      liveId: live.id,
+      author: { id: viewer.id },
+      body: 'Good morning!',
+    });
+    expect(await LiveComment.countDocuments({ liveSessionId: live.id })).toBe(1);
+    expect((await get(s, `/live/${live.id}/comments`)).body.items).toMatchObject([
+      { id: created.body.comment.id, body: 'Good morning!' },
+    ]);
+
+    await send('delete', viewer2, `/live/${live.id}/viewers/heartbeat`);
+    expect((await get(s, `/live/${live.id}`)).body.live).toMatchObject({
+      viewerCount: 1,
+      peakViewerCount: 2,
+    });
+    await send('post', s, `/live/${live.id}/end`);
+    expect(
+      (await send('post', viewer, `/live/${live.id}/comments`, { body: 'too late' })).status,
+    ).toBe(404);
+  });
+
+  it('does not expose follower-only live chat or viewer heartbeats to non-followers', async () => {
+    const s = await host();
+    const stranger = await createUser(h.app);
+    const { live } = await goLive(s, { access: 'followers' });
+    await connected(await inputOf(live.id));
+    expect((await send('post', stranger, `/live/${live.id}/viewers/heartbeat`)).status).toBe(404);
+    expect((await get(stranger, `/live/${live.id}/comments`)).status).toBe(404);
+  });
+
   it('public streams are playable by anyone once live; not before, not after', async () => {
     const s = await host();
     const viewer = await createUser(h.app);

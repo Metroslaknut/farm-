@@ -81,9 +81,9 @@ BOOTSTRAP_ADMIN_PASSWORD='choose-a-long-passphrase' \
 | Admin  | `pnpm dev:web` → http://localhost:5173/admin | Sign in with a staff account; admins must enrol MFA first (Security page) |
 | Worker | `pnpm dev:worker`                            | Logs startup and idles until SIGINT/SIGTERM                               |
 
-Start the API first so Web and Mobile can show the API health status.
-On a **physical phone or simulator** nothing needs configuring in development: the app finds the API on the machine serving the
-bundle (port 4000). Override with `EXPO_PUBLIC_API_BASE_URL` in `apps/mobile/.env` (Expo reads env files from the app folder);
+Start the API first: Web and Mobile load their data from it (in the browser a `502` means the API is not running).
+On a **physical phone, simulator or emulator** nothing needs configuring in development: the app finds the API on the machine serving
+the bundle (port 4000; `10.0.2.2` on the Android emulator, see `docs/ops/environments.md` for each target and for social sign-in). Override with `EXPO_PUBLIC_API_BASE_URL` in `apps/mobile/.env` (Expo reads env files from the app folder);
 production builds require an `https://` value. Start the API with `CORS_ORIGINS` including `http://localhost:8081` only if you use Expo web.
 
 ### Production-style run
@@ -94,6 +94,9 @@ NODE_ENV=production CORS_ORIGINS=https://your-web-origin \
   pnpm --filter @farmplus/api start
 pnpm --filter @farmplus/worker start
 ```
+
+With `NODE_ENV=production` the API reads no `.env*` file: pass every required variable (`MONGODB_URI`,
+`JWT_ACCESS_SECRET`, `MFA_ENCRYPTION_KEY`, …) in the environment, as a host or secret manager would.
 
 The Web build output is `apps/web/dist` (static files). Mobile production builds use EAS (not set up yet).
 
@@ -131,8 +134,7 @@ curl http://localhost:4000/api/v1/health
 ## Assumptions & limitations (Part 01)
 
 - Workspace root is the current folder (`farm+`); package name is `farm-plus`. The folder is not yet a git repo.
-- Web and Mobile screens are minimal placeholders that only show API health. Mobile uses the default Expo
-  template icons/splash as placeholders (`apps/mobile/assets`) — replace with brand assets.
+- Mobile includes the Home community feed, photo/video posting, native video playback, and live viewing; livestream hosting opens the configured web host page. App icons/splash still use Expo placeholders (`apps/mobile/assets`).
 - Redis/BullMQ, Socket.IO and media storage are intentionally **not** installed yet.
 - API tests run against `mongodb-memory-server`, which downloads a `mongod` binary on first use (needs network once).
 - See the limitations list in [docs/architecture/auth.md](docs/architecture/auth.md) (no email/SMS provider yet, in-memory rate limits, etc.).

@@ -9,7 +9,15 @@ import type {
 import { formatBaht, parseBahtToMinor } from '@farmplus/shared-utils';
 import { createWithdrawalSchema, payoutAccountSchema } from '@farmplus/validation';
 import { api } from '../../api';
-import { Alert, Badge, Button, Card, TextField, type Tone } from '../../components/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  PasswordField,
+  TextField,
+  type Tone,
+} from '../../components/ui';
 import { errorMessage } from '../../lib/format';
 import { useAsync } from '../../lib/useAsync';
 import { usePagedList } from '../community/usePagedList';
@@ -146,6 +154,8 @@ function PayoutAccountForm({
   const t = useMarketT();
   const [editing, setEditing] = useState(account === null);
   const [f, setF] = useState({ bankCode: '', accountNumber: '', accountName: '' });
+  // Password step-up: the API asks for the current password again before the account can change.
+  const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
@@ -155,15 +165,19 @@ function PayoutAccountForm({
       bankCode: f.bankCode.trim().toUpperCase(),
       accountNumber: f.accountNumber.replace(/[\s-]/g, ''),
       accountName: f.accountName,
+      currentPassword: password,
     });
-    if (!parsed.success) {
-      setErrors(
-        localizeErrors(
-          Object.fromEntries(
-            parsed.error.issues.map((i) => [String(i.path[0] ?? '_form'), i.message]),
-          ),
-        ),
-      );
+    if (!parsed.success || !password) {
+      setErrors({
+        ...(parsed.success
+          ? {}
+          : localizeErrors(
+              Object.fromEntries(
+                parsed.error.issues.map((i) => [String(i.path[0] ?? '_form'), i.message]),
+              ),
+            )),
+        ...(password ? {} : { currentPassword: t('stepUp.required') }),
+      });
       return;
     }
     setBusy(true);
@@ -176,6 +190,7 @@ function PayoutAccountForm({
     } catch (err) {
       setErrors({ _form: errorMessage(err) });
     } finally {
+      setPassword(''); // never kept after an attempt
       setBusy(false);
     }
   };
@@ -216,6 +231,14 @@ function PayoutAccountForm({
           error={errors['accountName']}
         />
         <p className="ds-field__hint">{t('payout.hint')}</p>
+        <PasswordField
+          label={t('stepUp.password')}
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          hint={t('stepUp.hint')}
+          error={errors['currentPassword']}
+        />
         <Button type="submit" variant="primary" loading={busy}>
           {t('payout.save')}
         </Button>
@@ -227,6 +250,8 @@ function PayoutAccountForm({
 function WithdrawForm({ wallet, onDone }: { wallet: WalletDTO; onDone: () => void }) {
   const t = useMarketT();
   const [amount, setAmount] = useState('');
+  const [password, setPassword] = useState('');
+  const [passwordError, setPasswordError] = useState<string>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [key, setKey] = useState(newKey);
@@ -246,11 +271,13 @@ function WithdrawForm({ wallet, onDone }: { wallet: WalletDTO; onDone: () => voi
     if (minor < wallet.minWithdrawalMinor)
       return setError(t('withdraw.err.min', { amount: formatBaht(wallet.minWithdrawalMinor) }));
     if (minor > wallet.availableMinor) return setError(t('withdraw.err.over'));
+    if (!password) return setPasswordError(t('stepUp.required'));
     setBusy(true);
     setError(undefined);
+    setPasswordError(undefined);
     try {
       await api.request('POST', '/wallet/withdrawals', {
-        body: parsed.data,
+        body: { ...parsed.data, currentPassword: password },
         headers: { 'Idempotency-Key': key },
       });
       setAmount('');
@@ -263,6 +290,7 @@ function WithdrawForm({ wallet, onDone }: { wallet: WalletDTO; onDone: () => voi
       const status = (err as { status?: unknown } | null)?.status;
       if (typeof status === 'number' && status >= 400 && status < 500) setKey(newKey());
     } finally {
+      setPassword(''); // never kept after an attempt
       setBusy(false);
     }
   };
@@ -283,6 +311,14 @@ function WithdrawForm({ wallet, onDone }: { wallet: WalletDTO; onDone: () => voi
             available: formatBaht(wallet.availableMinor),
             min: formatBaht(wallet.minWithdrawalMinor),
           })}
+        />
+        <PasswordField
+          label={t('stepUp.password')}
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          hint={t('stepUp.hint')}
+          error={passwordError}
         />
         <Button type="submit" variant="primary" loading={busy}>
           {t('withdraw.submit')}

@@ -141,7 +141,7 @@ export default function UploadPage() {
   return (
     <>
       <p>
-        <Link to="/videos">{t('common.backToVideos')}</Link>
+        <Link to="/community">{t('common.backToCommunity')}</Link>
       </p>
       <h1>{t('upload.title')}</h1>
       {limits.error && <Alert tone="danger">{limits.error}</Alert>}

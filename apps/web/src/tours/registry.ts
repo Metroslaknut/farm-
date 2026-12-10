@@ -86,7 +86,8 @@ export const TOURS: TourDefinition[] = [
       step('welcome', 2, 'main-menu', { optional: true }),
       step('welcome', 3, 'main-menu-toggle', { optional: true }),
       step('welcome', 4, 'nav-my-farm', { optional: true, helpSlug: 'create-farm' }),
-      step('welcome', 5, 'account-menu', { helpSlug: 'verify-identity-seller' }),
+      // Phones have no account button in the header (it is under "Menu", step 3), so this step is skipped there.
+      step('welcome', 5, 'account-menu', { optional: true, helpSlug: 'verify-identity-seller' }),
     ],
   },
   {
@@ -102,7 +103,8 @@ export const TOURS: TourDefinition[] = [
         optional: true,
         helpSlug: 'request-farm-owner',
       }),
-      step('farm-list-empty', 3, 'farm-create', { helpSlug: 'create-farm' }),
+      // Only for people who may create a farm (the others see the request link of step 2 instead).
+      step('farm-list-empty', 3, 'farm-create', { optional: true, helpSlug: 'create-farm' }),
     ],
   },
   {
@@ -290,16 +292,16 @@ export const TOURS: TourDefinition[] = [
   },
   {
     id: 'community',
-    version: 1,
+    // v2: the composer became a pop-up, so the steps inside it (visibility, "Post") left the tour.
+    version: 2,
     routes: ['/community'],
     startPath: '/community',
     audience: 'member',
     steps: [
       step('community', 1, 'community-composer', { helpSlug: 'community-videos-live' }),
-      step('community', 2, 'community-add-media'),
-      step('community', 3, 'community-visibility'),
-      step('community', 4, 'community-post'),
-      step('community', 5, 'community-feed-filters'),
+      step('community', 2, 'community-add-media', { helpSlug: 'community-videos-live' }),
+      step('community', 3, 'community-feed-filters'),
+      step('community', 4, 'community-feed'),
     ],
   },
   {

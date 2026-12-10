@@ -109,6 +109,8 @@ beforeEach(() => {
   m.register.mockResolvedValue(USER);
   m.login.mockResolvedValue({ status: 'authenticated', tokens: TOKENS, user: USER });
   m.publicRequest.mockResolvedValue(undefined);
+  // The header reads the public shop categories, signed out too.
+  m.request.mockResolvedValue({ categories: [] });
 });
 afterEach(() => {
   vi.clearAllMocks();
