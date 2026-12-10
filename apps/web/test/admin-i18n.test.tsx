@@ -176,9 +176,10 @@ describe('admin in Thai: roles, permissions, audit actions, placeholders (stagin
 
   it('a module that is not available yet names the permission in Thai, not only its key', async () => {
     setLocale('th');
-    const { default: ReportsPlaceholder } = await import('../src/pages/admin/reports');
-    renderAs(<ReportsPlaceholder />, { permissions: ['reports.read'], route: '/admin/reports' });
-    expect(screen.getByText(/ดูรายงานและการวิเคราะห์/)).toBeTruthy();
-    expect(screen.getByText('reports.read').closest('small')).toBeTruthy();
+    // Orders have no admin backend yet (reports became a real catalogue of CSV exports).
+    const { default: OrdersPlaceholder } = await import('../src/pages/admin/orders');
+    renderAs(<OrdersPlaceholder />, { permissions: ['payments.read'], route: '/admin/orders' });
+    expect(screen.getByText(/ดูการชำระเงิน/)).toBeTruthy();
+    expect(screen.getByText('payments.read').closest('small')).toBeTruthy();
   });
 });
