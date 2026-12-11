@@ -50,9 +50,11 @@ import { activeGroup, groupMember, requireGroupMember } from './group-access';
 
 const TRENDING_DAYS = 7;
 const MAX_FOLLOWEES_IN_FEED = 2000;
-/** Newest saved / hidden posts considered by one feed request (the lists go into `$in` / `$nin`). */
-const MAX_SAVED_IN_FEED = 1000;
+/** Newest hidden posts considered by one feed request (the list goes into `$nin`). */
 const MAX_HIDDEN_IN_FEED = 1000;
+/** The saved list reads saves in batches (newest saved first) and skips posts the caller may no longer see. */
+const SAVED_BATCH = 100;
+const MAX_SAVED_ROUNDS = 10;
 /** Free-text search is an unanchored regex over post bodies: bound it so one request cannot scan the whole collection. */
 const MIN_PUBLIC_SEARCH_LENGTH = 2;
 const SEARCH_MAX_TIME_MS = 2000;
@@ -698,7 +700,20 @@ export interface FeedQuery {
   q?: string | undefined;
 }
 
+/** Who may see a post outside groups in a list: anyone (public), the author, their followers, or the chosen people. */
+function feedAudience(me: string, followeeIds: Types.ObjectId[]): Record<string, unknown> {
+  return {
+    $or: [
+      { visibility: 'public' },
+      { authorId: me },
+      { visibility: 'followers', authorId: { $in: followeeIds } },
+      { visibility: 'custom', allowedUserIds: me },
+    ],
+  };
+}
+
 export async function listFeed(actor: Actor, query: FeedQuery): Promise<CursorPage<PostDTO>> {
+  if (query.scope === 'saved' && !query.authorId) return listSaved(actor, query);
   const me = actor.userId;
   const and: Record<string, unknown>[] = [{ groupId: null }];
   const own = query.authorId === me;
@@ -739,27 +754,10 @@ export async function listFeed(actor: Actor, query: FeedQuery): Promise<CursorPa
     }
     if (query.sort === 'recommended')
       and.push({ authorId: { $nin: [...followeeIds, me] }, visibility: 'public' });
-    else
-      and.push({
-        $or: [
-          { visibility: 'public' },
-          { authorId: me },
-          { visibility: 'followers', authorId: { $in: followeeIds } },
-          { visibility: 'custom', allowedUserIds: me },
-        ],
-      });
+    else and.push(feedAudience(me, followeeIds));
   }
 
   if (query.scope === 'videos') and.push({ 'media.kind': 'video' });
-  if (query.scope === 'saved') {
-    // The newest saves only: the list goes into `$in`, so it must stay bounded.
-    const saved = await SavedPost.find({ userId: me })
-      .sort({ createdAt: -1, _id: -1 })
-      .limit(MAX_SAVED_IN_FEED)
-      .select('postId')
-      .lean();
-    and.push({ _id: { $in: saved.map((item) => item.postId) } });
-  }
   const hidden = await HiddenPost.find({ userId: me })
     .sort({ _id: -1 })
     .limit(MAX_HIDDEN_IN_FEED)
@@ -801,6 +799,109 @@ export async function listFeed(actor: Actor, query: FeedQuery): Promise<CursorPa
         )
       : undefined;
   return { items: await toPostDTOs(actor, page), ...(nextCursor ? { nextCursor } : {}) };
+}
+
+/**
+ * "Saved posts", newest SAVE first (not newest post). Saves are read in bounded batches; a post that was deleted,
+ * moderated, is still processing, moved out of the caller's audience, was hidden by the caller, or whose author is
+ * no longer active is skipped, never shown. The cursor points at a save, so a page that only skipped (many saves of
+ * gone posts) still returns a cursor and the next page continues after it.
+ */
+async function listSaved(
+  actor: Actor,
+  query: Pick<FeedQuery, 'cursor' | 'limit' | 'hashtag' | 'q'>,
+): Promise<CursorPage<PostDTO>> {
+  const me = actor.userId;
+  const [followees, hidden] = await Promise.all([
+    Follow.find({ followerId: me })
+      .sort({ _id: -1 })
+      .limit(MAX_FOLLOWEES_IN_FEED)
+      .select('followeeId')
+      .lean(),
+    HiddenPost.find({ userId: me })
+      .sort({ _id: -1 })
+      .limit(MAX_HIDDEN_IN_FEED)
+      .select('postId')
+      .lean(),
+  ]);
+  const audience = feedAudience(
+    me,
+    followees.map((follow) => follow.followeeId),
+  );
+  const hiddenIds = new Set(hidden.map((item) => String(item.postId)));
+
+  type SaveRow = { _id: Types.ObjectId; postId: Types.ObjectId; createdAt: Date };
+  const picked: { save: SaveRow; post: PostDoc }[] = [];
+  let after = decodeCursor(query.cursor);
+  let lastScanned: SaveRow | undefined;
+  let exhausted = false;
+  for (let round = 0; round < MAX_SAVED_ROUNDS && picked.length <= query.limit; round += 1) {
+    const saves = await SavedPost.find({
+      userId: me,
+      ...(after
+        ? {
+            $or: [
+              { createdAt: { $lt: new Date(after.k) } },
+              { createdAt: new Date(after.k), _id: { $lt: after.id } },
+            ],
+          }
+        : {}),
+    })
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(SAVED_BATCH)
+      .select('postId createdAt')
+      .lean<SaveRow[]>();
+    if (saves.length < SAVED_BATCH) exhausted = true;
+    if (!saves.length) break;
+    const and: Record<string, unknown>[] = [
+      { _id: { $in: saves.map((save) => save.postId) } },
+      { groupId: null },
+      { status: 'published' },
+      { publicationState: 'published' },
+      audience,
+    ];
+    if (query.hashtag) and.push({ hashtags: query.hashtag.toLowerCase() });
+    if (query.q) and.push({ body: { $regex: escapeRegex(query.q), $options: 'i' } });
+    const posts = await Post.find({ $and: and });
+    const activeAuthors = new Set(
+      (
+        await User.find({
+          _id: { $in: [...new Set(posts.map((p) => String(p.authorId)))] },
+          status: 'active',
+        })
+          .select('_id')
+          .lean()
+      ).map((u) => String(u._id)),
+    );
+    const byId = new Map(
+      posts
+        .filter((p) => activeAuthors.has(String(p.authorId)) && !hiddenIds.has(String(p._id)))
+        .map((p) => [String(p._id), p]),
+    );
+    for (const save of saves) {
+      lastScanned = save;
+      const post = byId.get(String(save.postId));
+      if (post) picked.push({ save, post });
+      if (picked.length > query.limit) break;
+    }
+    if (exhausted) break;
+    const last = saves[saves.length - 1]!;
+    after = { k: last.createdAt.getTime(), id: last._id };
+  }
+
+  const page = picked.slice(0, query.limit);
+  // More to read: a further visible save was found, or the scan stopped (round cap) before the end.
+  const cursorSave =
+    picked.length > query.limit ? page[page.length - 1]?.save : exhausted ? undefined : lastScanned;
+  return {
+    items: await toPostDTOs(
+      actor,
+      page.map((item) => item.post),
+    ),
+    ...(cursorSave
+      ? { nextCursor: encodeCursor(cursorSave.createdAt.getTime(), cursorSave._id) }
+      : {}),
+  };
 }
 
 export async function voteOnPoll(

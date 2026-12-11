@@ -54,6 +54,12 @@ export function usePagedList<T extends { id: string }>(
     if (enabled) void fetchPage(undefined, true);
   }, [key, fetchPage, enabled]);
 
+  // Stable (it only uses the state setter), so effects may depend on it.
+  const replaceItem = useCallback(
+    (item: T) => setItems((all) => all.map((i) => (i.id === item.id ? item : i))),
+    [],
+  );
+
   return {
     items,
     loading,
@@ -61,7 +67,7 @@ export function usePagedList<T extends { id: string }>(
     hasMore: next !== undefined,
     loadMore: () => (next ? fetchPage(next, false) : Promise.resolve()),
     reload: () => fetchPage(undefined, true),
-    replaceItem: (item: T) => setItems((all) => all.map((i) => (i.id === item.id ? item : i))),
+    replaceItem,
     removeItem: (id: string) => setItems((all) => all.filter((i) => i.id !== id)),
     prepend: (item: T) => setItems((all) => [item, ...all.filter((i) => i.id !== item.id)]),
     append: (item: T) => setItems((all) => [...all.filter((i) => i.id !== item.id), item]),

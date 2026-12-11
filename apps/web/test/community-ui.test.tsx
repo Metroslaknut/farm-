@@ -98,7 +98,7 @@ describe('PostCard', () => {
     const user = userEvent.setup();
     wrap(<PostCard post={post()} onChange={onChange} onRemoved={onRemoved} />);
     await user.click(screen.getByRole('button', { name: 'Post actions' }));
-    await user.click(screen.getByRole('menuitem', { name: 'Save post' }));
+    await user.click(screen.getByRole('menuitem', { name: /Save post/ }));
     await waitFor(() => expect(request).toHaveBeenCalledWith('POST', `/posts/${ID(1)}/saved`));
     expect(onChange).toHaveBeenCalledWith(
       expect.objectContaining({ viewer: expect.objectContaining({ saved: true }) }),
@@ -144,7 +144,7 @@ describe('PostCard', () => {
     wrap(<PostCard post={post()} onChange={vi.fn()} onRemoved={vi.fn()} />);
     await user.click(screen.getByRole('button', { name: 'Post actions' }));
     expect(screen.getByRole('menuitem', { name: 'Report' })).toBeTruthy();
-    expect(screen.getByRole('menuitem', { name: 'Save post' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: /Save post/ })).toBeTruthy();
     expect(screen.getByRole('menuitem', { name: 'Hide post' })).toBeTruthy();
     expect(screen.queryByRole('menuitem', { name: 'Edit' })).toBeNull();
     expect(screen.queryByRole('menuitem', { name: 'Delete' })).toBeNull();

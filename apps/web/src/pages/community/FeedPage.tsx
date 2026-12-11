@@ -16,6 +16,8 @@ import { usePageMeta } from '../../lib/usePageMeta';
 import { StoryCarousel } from './StoryCarousel';
 import { ChatPanel } from './ChatPanel';
 import { LiveSetupDialog } from './LiveSetupDialog';
+import { takePendingSave } from './pendingSave';
+import { errorMessage } from '../../lib/format';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { usePullToRefresh } from './usePullToRefresh';
 import './community-feed.css';
@@ -54,6 +56,25 @@ export default function FeedPage() {
     [signedIn],
   );
   const liveItems = live.data?.items.filter((item) => Boolean(item.host?.displayName)) ?? [];
+  // A guest tapped "Save post" and signed in: save it now and say so (fix prompt round 2, task 5).
+  const [pendingSaved, setPendingSaved] = useState<{ ok: boolean; message?: string }>();
+  const { replaceItem } = feed;
+  useEffect(() => {
+    if (!signedIn) return;
+    const postId = takePendingSave();
+    if (!postId) return;
+    api.request('POST', `/posts/${postId}/saved`).then(
+      () => {
+        setPendingSaved({ ok: true });
+        // The card shows "Unsave" now if the post is in the list (a failure here changes nothing: it is saved).
+        api
+          .request<{ post: PostDTO }>('GET', `/posts/${postId}`)
+          .then((res) => replaceItem(res.post))
+          .catch(() => undefined);
+      },
+      (e: unknown) => setPendingSaved({ ok: false, message: errorMessage(e) }),
+    );
+  }, [signedIn, replaceItem]);
   const wide = useMediaQuery('(min-width: 1200px)');
   const sentinel = useRef<HTMLDivElement>(null);
   const { hasMore, loading, loadMore } = feed;
@@ -203,6 +224,15 @@ export default function FeedPage() {
           </section>
         )}
 
+        {pendingSaved &&
+          (pendingSaved.ok ? (
+            <Alert tone="success" role="status">
+              {t('post.savedNotice')} ·{' '}
+              <Link to="/community?scope=saved">{t('post.viewSaved')}</Link>
+            </Alert>
+          ) : (
+            <Alert tone="danger">{pendingSaved.message}</Alert>
+          ))}
         {feed.error && (
           <Alert tone="danger">
             {feed.error}{' '}
@@ -220,6 +250,7 @@ export default function FeedPage() {
               onRemoved={feed.removeItem}
               readOnly={!signedIn}
               onLoginRequired={() => setLoginPrompt(true)}
+              onUnsaved={scope === 'saved' ? feed.removeItem : undefined}
             />
           ))}
         </div>
@@ -239,7 +270,18 @@ export default function FeedPage() {
           </div>
         )}
         {feed.loading && feed.items.length > 0 && <p role="status">{t('common.loading')}</p>}
-        {!feed.loading && !feed.error && feed.items.length === 0 && (
+        {!feed.loading && !feed.error && feed.items.length === 0 && scope === 'saved' && (
+          <div className="community-feed__empty">
+            <h2>{t('saved.emptyTitle')}</h2>
+            <p>{t('saved.empty')}</p>
+            <div className="ds-row">
+              <Link className={buttonClass()} to="/community">
+                {t('saved.backToFeed')}
+              </Link>
+            </div>
+          </div>
+        )}
+        {!feed.loading && !feed.error && feed.items.length === 0 && scope !== 'saved' && (
           <div className="community-feed__empty">
             <h2>{t('feed.emptyTitle')}</h2>
             <p>{t('feed.empty')}</p>

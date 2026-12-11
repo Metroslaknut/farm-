@@ -57,8 +57,14 @@ returns `{ items, nextCursor? }`. Hashtags are extracted from post text and norm
 before matching. Trending hashtags include only public, published posts from the last 30 days.
 Search (`q`) is an unanchored, case-insensitive match, so it is bounded: the query may run for at most 2 s (`503 TIMEOUT`
 after that), and on the public feed (`/posts/public`, open to guests) a term shorter than 2 characters returns no posts.
-The per-user lists that feed `$in` / `$nin` are capped to the newest 2,000 follows, 1,000 saved posts (the `saved` scope
-shows only those) and 1,000 hidden posts. The feeds are served by the `post_feed_recent` / `post_feed_engagement`
+The per-user lists that feed `$in` / `$nin` are capped to the newest 2,000 follows and 1,000 hidden posts.
+`scope=saved` is its own path (`listSaved`): newest **save** first, read from `saved_posts` in batches of 100 (at most 10
+per request, index `(userId, createdAt, _id)`); the cursor points at a save, so a page that only skipped still returns a
+cursor. A saved post is shown only while it is published, outside groups, in the caller's audience, not hidden by the
+caller and by an active author (deleted, moderated, lost access or suspended author → silently left out). Saving is
+idempotent (`POST`/`DELETE /posts/:id/saved`); `viewer.saved` is only present for signed-in callers. Web: "🔖 Save post /
+Unsave" in every card's ⋯ menu (optimistic, "Saved · View saved" notice); a guest is asked to sign in and the post is
+saved once they are back (`pendingSave.ts`, this tab only). The feeds are served by the `post_feed_recent` / `post_feed_engagement`
 indexes (migration `0006`; `test/qa/query-plans.test.ts` fails on a COLLSCAN or in-memory SORT).
 
 Poll ballots are stored once per `(postId, userId)` with selected option IDs. Existing single-option vote records are
