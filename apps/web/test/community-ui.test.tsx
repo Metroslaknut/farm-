@@ -26,7 +26,7 @@ const post = (over: Partial<PostDTO> = {}): PostDTO => ({
   visibility: 'public',
   status: 'published',
   reactionCount: 2,
-  commentCount: 1,
+  commentCount: 0, // a count > 0 also loads the comment preview under the card
   createdAt: '2026-03-01T00:00:00Z',
   viewer: { reacted: false, isAuthor: false, followsAuthor: false },
   ...over,
@@ -579,5 +579,87 @@ describe('community in Thai', () => {
     await user.selectOptions(screen.getByLabelText('เหตุผล'), 'spam');
     await user.click(screen.getByRole('button', { name: 'ส่งรายงาน' }));
     expect(await screen.findByText(/ทีมผู้ดูแลจะตรวจสอบ/)).toBeTruthy();
+  });
+});
+
+describe('comments under a feed card (fix prompt 2026-12-11, task 6)', () => {
+  const comment = (n: number, body: string) => ({
+    id: ID(100 + n),
+    postId: ID(1),
+    parentId: null,
+    author: { id: ID(200 + n), displayName: `Reader ${n}` },
+    body,
+    status: 'published',
+    reactionCount: 0,
+    replyCount: 0,
+    createdAt: '2026-12-11T03:00:00.000Z',
+    editedAt: null,
+    viewer: { reacted: false, isAuthor: false },
+  });
+
+  it('shows the latest two comments without a click and opens the whole thread under the card', async () => {
+    request.mockImplementation(async (_m: string, path: string, opts?: { query?: object }) => {
+      if (path === `/posts/${ID(1)}/comments` && (opts?.query as { sort?: string })?.sort)
+        return { items: [comment(3, 'third'), comment(2, 'second')] };
+      if (path === `/posts/${ID(1)}/comments`)
+        return { items: [comment(1, 'first'), comment(2, 'second'), comment(3, 'third')] };
+      return {};
+    });
+    wrap(<PostCard post={post({ commentCount: 3 })} onChange={vi.fn()} onRemoved={vi.fn()} />);
+    const latest = await screen.findByRole('list', { name: 'Latest comments' });
+    // Newest two, shown oldest of them first.
+    expect(
+      within(latest)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['Reader 2 second', 'Reader 3 third']);
+    expect(request).toHaveBeenCalledWith('GET', `/posts/${ID(1)}/comments`, {
+      query: { limit: 2, sort: 'newest', count: 3 },
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'View all 3 comments' }));
+    expect(await screen.findByText('first')).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'Add a comment' })).toBeTruthy();
+  });
+
+  it('a visitor reads the comments; writing and liking ask to sign in', async () => {
+    request.mockImplementation(async (_m: string, path: string) =>
+      path === `/posts/${ID(1)}/comments` ? { items: [comment(1, 'hello')] } : {},
+    );
+    const login = vi.fn();
+    wrap(
+      <PostCard
+        post={post({ commentCount: 1 })}
+        onChange={vi.fn()}
+        onRemoved={vi.fn()}
+        readOnly
+        onLoginRequired={login}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Comment', expanded: false }));
+    expect(await screen.findAllByText('hello')).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: 'Add a comment' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in to comment' }));
+    expect(login).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Like · 0' }));
+    expect(login).toHaveBeenCalledTimes(2);
+    expect(request.mock.calls.every((c) => c[0] === 'GET')).toBe(true);
+  });
+
+  it('a new comment shows at once and raises the count', async () => {
+    request.mockImplementation(async (m: string, path: string) => {
+      if (m === 'POST') return { comment: comment(9, 'just now') };
+      return path.endsWith('/comments') ? { items: [] } : {};
+    });
+    const onChange = vi.fn();
+    wrap(<PostCard post={post({ commentCount: 0 })} onChange={onChange} onRemoved={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Comment', expanded: false }));
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Add a comment' }), 'just now');
+    await userEvent.click(
+      within(screen.getByRole('form', { name: 'Add a comment' })).getByRole('button', {
+        name: 'Comment',
+      }),
+    );
+    expect(await screen.findByText('just now', { selector: 'p' })).toBeTruthy();
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ commentCount: 1 }));
   });
 });

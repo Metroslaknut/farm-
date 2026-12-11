@@ -8,17 +8,24 @@ import type { ModerationEntryAttrs } from '../../models/post.model';
 import { recordAudit } from '../../services/audit.service';
 import { notify } from '../notifications/service';
 import { bumpContainerComments, loadVisibleContainer, type CommentContainer } from './containers';
+import { loadPublicPost } from './posts.service';
 import { authorOf, authorsById, decodeCursor, encodeCursor, invalid, reactedSet } from './shared';
 
 const MAX_EDIT_HISTORY = 10;
 
-export async function toCommentDTOs(actor: Actor, comments: CommentDoc[]): Promise<CommentDTO[]> {
+/** `actor` is null for a visitor reading a public post's comments: no viewer state. */
+export async function toCommentDTOs(
+  actor: Actor | null,
+  comments: CommentDoc[],
+): Promise<CommentDTO[]> {
   const authors = await authorsById(comments.map((c) => c.authorId));
-  const reacted = await reactedSet(
-    actor.userId,
-    'comment',
-    comments.map((c) => c._id),
-  );
+  const reacted = actor
+    ? await reactedSet(
+        actor.userId,
+        'comment',
+        comments.map((c) => c._id),
+      )
+    : new Set<string>();
   return comments.map((c) => {
     const shown = c.status === 'published';
     return {
@@ -35,7 +42,7 @@ export async function toCommentDTOs(actor: Actor, comments: CommentDoc[]): Promi
       editedAt: c.editedAt?.toISOString() ?? null,
       viewer: {
         reacted: reacted.has(String(c._id)),
-        isAuthor: String(c.authorId) === actor.userId,
+        isAuthor: actor !== null && String(c.authorId) === actor.userId,
       },
     };
   });
@@ -88,13 +95,26 @@ export async function transitionComment(
 const targetFilter = (type: CommentContainer): Record<string, unknown> =>
   type === 'video' ? { targetType: 'video' } : { targetType: { $ne: 'video' } };
 
+/**
+ * Signed in: the comments of any post the caller may see. A visitor (`actor` null): only those of a public post
+ * outside groups (the posts of the public feed); anything else is 404, like a post that does not exist.
+ */
 export async function listComments(
-  actor: Actor,
+  actor: Actor | null,
   postId: Types.ObjectId,
-  query: { cursor?: string | undefined; limit: number; parentId?: string | undefined },
+  query: {
+    cursor?: string | undefined;
+    limit: number;
+    parentId?: string | undefined;
+    sort?: string | undefined;
+  },
   type: CommentContainer = 'post',
 ): Promise<CursorPage<CommentDTO>> {
-  await loadVisibleContainer(actor, type, postId);
+  // `newest` serves the preview under a feed card (the latest comments); everything else reads oldest first.
+  const newest = query.sort === 'newest';
+  if (actor) await loadVisibleContainer(actor, type, postId);
+  else if (type === 'post') await loadPublicPost(postId);
+  else throw notFound('Not found');
   const cursor = decodeCursor(query.cursor);
   const and: Record<string, unknown>[] = [{ postId }, targetFilter(type)];
   if (query.parentId) {
@@ -102,15 +122,18 @@ export async function listComments(
   } else {
     and.push({ parentId: null, $or: [{ status: 'published' }, { replyCount: { $gt: 0 } }] });
   }
-  if (cursor)
+  if (cursor) {
+    const after = newest ? '$lt' : '$gt';
     and.push({
       $or: [
-        { createdAt: { $gt: new Date(cursor.k) } },
-        { createdAt: new Date(cursor.k), _id: { $gt: cursor.id } },
+        { createdAt: { [after]: new Date(cursor.k) } },
+        { createdAt: new Date(cursor.k), _id: { [after]: cursor.id } },
       ],
     });
+  }
+  const order = newest ? -1 : 1;
   const rows = await Comment.find({ $and: and })
-    .sort({ createdAt: 1, _id: 1 })
+    .sort({ createdAt: order, _id: order })
     .limit(query.limit + 1);
   const page = rows.slice(0, query.limit);
   const last = page[page.length - 1];

@@ -66,6 +66,10 @@ through the documented release process before enabling this deployment.
   no time decay inside the window, no personalisation.
 - `following` = people you follow plus yourself. Followers-only posts reach followers only; private posts are only returned to the author.
 - Comments: oldest first, top-level (`parentId` omitted) or replies of one comment (`?parentId=`), also cursor-paginated.
+  `?sort=newest` reads newest first (the two-comment preview under a feed card). Visitors may read
+  `GET /posts/:id/comments` of a published public post outside groups (`loadPublicPost`, the same set as the public
+  feed; everything else is `404`, no viewer state). Writing, reacting and reporting still need an account. On the web,
+  feed cards show the latest two comments and open the full thread under the card; the post page keeps its own thread.
 
 ## API summary
 

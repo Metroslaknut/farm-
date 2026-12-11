@@ -46,13 +46,22 @@ function policy(ctx: AppContext) {
   };
 }
 
-/** `/api/v1/posts` and `/api/v1/comments`. Every route needs a signed-in, active user. */
+/**
+ * `/api/v1/posts` and `/api/v1/comments`. Every route needs a signed-in, active user, except reading: the public feed and
+ * the comments of a public post are open to visitors too.
+ */
 export function postsRouter(ctx: AppContext): Router {
   const router = Router();
   const limits = rateLimits(ctx.env, 'postsRouter');
   router.get('/public', authenticateOptional(ctx), limits.assistant, async (req, res) => {
     const query = parse(feedQuerySchema, req.query);
     res.json(await listPublicFeed(req.actor ?? null, query));
+  });
+  // Comments of a public post can be read without an account (writing, reacting and reporting still need one).
+  router.get('/:id/comments', authenticateOptional(ctx), limits.assistant, async (req, res) => {
+    res.json(
+      await listComments(req.actor ?? null, id(req), parse(commentListQuerySchema, req.query)),
+    );
   });
   router.use(authenticate(ctx));
 
@@ -140,11 +149,6 @@ export function postsRouter(ctx: AppContext): Router {
     res.json(await unreact(requireActor(req), 'post', id(req)));
   });
 
-  router.get('/:id/comments', async (req, res) => {
-    res.json(
-      await listComments(requireActor(req), id(req), parse(commentListQuerySchema, req.query)),
-    );
-  });
   router.post('/:id/comments', limits.comment, async (req, res) => {
     res.status(201).json({
       comment: await createComment(

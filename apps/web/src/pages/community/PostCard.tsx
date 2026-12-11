@@ -14,6 +14,7 @@ import { useDateFormat } from './localize';
 import { MediaGrid } from './MediaViewer';
 import { PostComposer } from './PostComposer';
 import { ReportDialog } from './ReportDialog';
+import { CommentPreview, CommentThread } from './CommentThread';
 
 const VISIBILITY_LABEL = {
   public: 'visibility.public',
@@ -54,6 +55,9 @@ export function PostCard({
   const plural = (n: number) =>
     t(n === 1 ? 'post.commentCount.one' : 'post.commentCount.other', { count: n });
   const [editing, setEditing] = useState(false);
+  // Feed cards: the comments open under the card (the post page has its own thread below).
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const toggleComments = () => setCommentsOpen((v) => !v);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [report, setReport] = useState(false);
   const [reported, setReported] = useState(false);
@@ -324,7 +328,18 @@ export function PostCard({
             {post.reactionCount}
           </span>
           <span className="community-post__counts-rest">
-            <span>{plural(post.commentCount)}</span>
+            {detail || post.commentCount === 0 ? (
+              <span>{plural(post.commentCount)}</span>
+            ) : (
+              <button
+                type="button"
+                className="community-post__count-button"
+                aria-expanded={commentsOpen}
+                onClick={toggleComments}
+              >
+                {plural(post.commentCount)}
+              </button>
+            )}
             {post.shareCount ? (
               <span>
                 {t(post.shareCount === 1 ? 'post.shareCount.one' : 'post.shareCount.other', {
@@ -349,19 +364,35 @@ export function PostCard({
             <a href="#comments">
               <span aria-hidden="true">💬</span> {t('post.comment')}
             </a>
-          ) : readOnly ? (
-            <button type="button" onClick={onLoginRequired}>
+          ) : (
+            <button type="button" aria-expanded={commentsOpen} onClick={toggleComments}>
               <span aria-hidden="true">💬</span> {t('post.comment')}
             </button>
-          ) : (
-            <Link to={`/community/posts/${post.id}`}>
-              <span aria-hidden="true">💬</span> {t('post.comment')}
-            </Link>
           )}
           <button type="button" onClick={() => void share()}>
             <span aria-hidden="true">↗</span> {shared ? t('post.shared') : t('post.share')}
           </button>
         </footer>
+        {!detail &&
+          (commentsOpen ? (
+            <div className="community-post__comments">
+              <CommentThread
+                postId={post.id}
+                open={post.status === 'published'}
+                headingLevel={3}
+                onLoginRequired={readOnly ? onLoginRequired : undefined}
+                onCountChange={(delta) =>
+                  onChange({ ...post, commentCount: Math.max(0, post.commentCount + delta) })
+                }
+              />
+            </div>
+          ) : (
+            <CommentPreview
+              postId={post.id}
+              count={post.commentCount}
+              onOpen={() => setCommentsOpen(true)}
+            />
+          ))}
       </article>
 
       <Modal

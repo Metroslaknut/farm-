@@ -64,7 +64,7 @@ describe('posts: create / validation', () => {
       ['post', '/posts'],
       ['get', `/posts/${'a'.repeat(24)}`],
       ['post', `/posts/${'a'.repeat(24)}/reactions`],
-      ['get', `/posts/${'a'.repeat(24)}/comments`],
+      ['post', `/posts/${'a'.repeat(24)}/comments`],
       ['post', `/users/${alice.id}/follow`],
       ['get', '/moderation/reports'],
     ] as const) {
@@ -1097,5 +1097,59 @@ describe('reporting and moderation', () => {
         })
       ).status,
     ).toBe(400);
+  });
+});
+
+describe("comments: visitors read a public post's comments (fix prompt 2026-12-11, task 6)", () => {
+  it('a visitor reads the comments of a public post, without viewer state or private data', async () => {
+    const author = await createUser(h.app);
+    const p = await post(author, { body: 'open to all' });
+    await send('post', bob, `/posts/${p.id}/comments`, { body: 'Nice calves' });
+    const res = await request(h.app).get(`${API}/posts/${p.id}/comments`);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body.items).toHaveLength(1);
+    const [c] = res.body.items;
+    expect(c.body).toBe('Nice calves');
+    expect(c.viewer).toEqual({ reacted: false, isAuthor: false });
+    // Only the public author card: never e-mail, phone or location.
+    for (const key of Object.keys(c.author))
+      expect(['id', 'displayName', 'avatarUrl']).toContain(key);
+  });
+
+  it('sort=newest returns the latest comments first and pages backwards', async () => {
+    const p = await post(alice, { body: 'many comments' });
+    for (const body of ['one', 'two', 'three'])
+      await send('post', bob, `/posts/${p.id}/comments`, { body });
+    const first = await request(h.app).get(`${API}/posts/${p.id}/comments?sort=newest&limit=2`);
+    expect(first.body.items.map((c: { body: string }) => c.body)).toEqual(['three', 'two']);
+    const next = await request(h.app).get(
+      `${API}/posts/${p.id}/comments?sort=newest&limit=2&cursor=${first.body.nextCursor}`,
+    );
+    expect(next.body.items.map((c: { body: string }) => c.body)).toEqual(['one']);
+    const oldest = await request(h.app).get(`${API}/posts/${p.id}/comments?limit=2`);
+    expect(oldest.body.items.map((c: { body: string }) => c.body)).toEqual(['one', 'two']);
+  });
+
+  it('a signed-in reader still gets their own viewer state', async () => {
+    const p = await post(alice, { body: 'mine to comment' });
+    await send('post', bob, `/posts/${p.id}/comments`, { body: 'from bob' });
+    const res = await get(bob, `/posts/${p.id}/comments`);
+    expect(res.status).toBe(200);
+    expect(res.body.items[0].viewer.isAuthor).toBe(true);
+  });
+
+  it('followers-only, private and missing posts are 404 to a visitor; writing needs an account', async () => {
+    const author = await createUser(h.app);
+    const fol = await post(author, { body: 'fol', visibility: 'followers' });
+    const priv = await post(author, { body: 'priv', visibility: 'private' });
+    for (const id of [fol.id, priv.id, new Types.ObjectId().toHexString()]) {
+      const res = await request(h.app).get(`${API}/posts/${id}/comments`);
+      expect(res.status, id).toBe(404);
+    }
+    const open = await post(author, { body: 'open' });
+    const write = await request(h.app)
+      .post(`${API}/posts/${open.id}/comments`)
+      .send({ body: 'guest' });
+    expect(write.status).toBe(401);
   });
 });

@@ -64,5 +64,6 @@ export function usePagedList<T extends { id: string }>(
     replaceItem: (item: T) => setItems((all) => all.map((i) => (i.id === item.id ? item : i))),
     removeItem: (id: string) => setItems((all) => all.filter((i) => i.id !== id)),
     prepend: (item: T) => setItems((all) => [item, ...all.filter((i) => i.id !== item.id)]),
+    append: (item: T) => setItems((all) => [...all.filter((i) => i.id !== item.id), item]),
   };
 }

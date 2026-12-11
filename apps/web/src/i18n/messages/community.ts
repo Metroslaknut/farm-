@@ -237,6 +237,10 @@ export default defineMessages({
     'comment.closed': 'ปิดการแสดงความคิดเห็นแล้ว',
     'comment.empty': 'ยังไม่มีความคิดเห็น',
     'comment.loadMore': 'โหลดความคิดเห็นเพิ่ม',
+    'comment.signInToComment': 'เข้าสู่ระบบเพื่อแสดงความคิดเห็น',
+    'comment.viewAll': 'ดูความคิดเห็นทั้งหมด {count} รายการ',
+    'comment.latest': 'ความคิดเห็นล่าสุด',
+    'comment.hide': 'ซ่อนความคิดเห็น',
 
     'report.title.post': 'รายงานโพสต์นี้',
     'report.title.comment': 'รายงานความคิดเห็นนี้',
@@ -513,6 +517,10 @@ export default defineMessages({
     'comment.closed': 'Comments are closed here.',
     'comment.empty': 'No comments yet.',
     'comment.loadMore': 'Load more comments',
+    'comment.signInToComment': 'Sign in to comment',
+    'comment.viewAll': 'View all {count} comments',
+    'comment.latest': 'Latest comments',
+    'comment.hide': 'Hide comments',
 
     'report.title.post': 'Report this post',
     'report.title.comment': 'Report this comment',

@@ -158,6 +158,55 @@
   display: flex;
   gap: var(--ds-space-3);
 }
+/* "N comments" opens the comments under the card: looks like the count it replaces. */
+.community-post__count-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.community-post__count-button:hover {
+  text-decoration: underline;
+}
+/* The latest comments under a feed card, and the full thread when it is opened. */
+.community-post__comment-preview,
+.community-post__comments {
+  padding-top: var(--ds-space-2);
+  border-top: 1px solid var(--ds-border);
+  font-size: var(--ds-text-sm);
+}
+.community-post__comment-preview ul {
+  display: grid;
+  gap: var(--ds-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.community-post__comment-preview li {
+  padding: var(--ds-space-2) var(--ds-space-3);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-surface-2);
+  overflow-wrap: anywhere;
+}
+.community-post__comment-preview li > a {
+  font-weight: 600;
+}
+.community-post__more-comments {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ds-text-muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.community-post__comments h3 {
+  margin: 0 0 var(--ds-space-2);
+  font-size: var(--ds-text-md, 1rem);
+}
 .community-post__actions {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
