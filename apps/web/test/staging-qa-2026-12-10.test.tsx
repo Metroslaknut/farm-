@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -112,6 +112,33 @@ describe('Q1 community media from the API', () => {
     expect(screen.getByRole('img', { name: 'Calf' }).getAttribute('src')).toBe(
       'https://cdn.example.test/x.jpg',
     );
+  });
+});
+
+describe('Q1 a photo that cannot be loaded', () => {
+  it('shows a placeholder with a note instead of a broken image', () => {
+    render(
+      <MediaItem
+        media={{ id: 'm3', kind: 'image', url: '/api/v1/animal-photos/gone', caption: null }}
+      />,
+    );
+    fireEvent.error(screen.getByRole('img', { name: 'Photo' }));
+    expect(document.querySelector('img')).toBeNull();
+    expect(screen.getByRole('img', { name: 'Photo' }).textContent).toContain('Photo unavailable');
+  });
+});
+
+describe('Q1 web Worker for /api/*', () => {
+  it('answers 404 JSON (never the SPA page) for an API path on the web host', async () => {
+    // @ts-expect-error plain JS module outside the TypeScript project
+    const worker = (await import('../worker/api-not-found.mjs')).default as {
+      fetch: (r: Request) => Response;
+    };
+    const res = worker.fetch(new Request('https://web.example.test/api/v1/animal-photos/x'));
+    expect(res.status).toBe(404);
+    expect(res.headers.get('content-type')).toContain('application/json');
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe('NOT_FOUND');
   });
 });
 

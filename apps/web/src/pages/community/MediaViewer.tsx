@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { PlaybackInfo, PostMedia } from '@farmplus/shared-types';
 import { Button } from '../../components/ui';
+import { Icon } from '../../components/layout/Icon';
 import { useT } from '../../i18n';
 import { api } from '../../api';
 import { apiFileUrl } from '../../lib/fileUrl';
@@ -18,23 +19,37 @@ export function MediaItem({
 }) {
   const t = useT('community');
   const label = media.caption ?? (media.kind === 'image' ? t('media.photo') : t('media.video'));
-  if (media.kind === 'image')
-    return (
-      <img
-        src={apiFileUrl(media.url)}
-        alt={label}
-        loading="lazy"
-        referrerPolicy="no-referrer"
-        style={{
-          width: '100%',
-          height: full ? 'auto' : '100%',
-          maxHeight: full ? '70vh' : undefined,
-          objectFit: full ? 'contain' : 'cover',
-          display: 'block',
-        }}
-      />
-    );
+  if (media.kind === 'image') return <ImageMedia media={media} label={label} full={full} />;
   return <VideoPostMedia media={media} label={label} full={full} publicOnly={publicOnly} />;
+}
+
+/** A photo; one that cannot be loaded shows a placeholder with an icon instead of a broken image and its alt text. */
+function ImageMedia({ media, label, full }: { media: PostMedia; label: string; full: boolean }) {
+  const t = useT('community');
+  const [broken, setBroken] = useState(false);
+  if (broken)
+    return (
+      <div className="community-media__missing" role="img" aria-label={label}>
+        <Icon name="alert" size={28} />
+        <span>{t('media.unavailable')}</span>
+      </div>
+    );
+  return (
+    <img
+      src={apiFileUrl(media.url)}
+      alt={label}
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      onError={() => setBroken(true)}
+      style={{
+        width: '100%',
+        height: full ? 'auto' : '100%',
+        maxHeight: full ? '70vh' : undefined,
+        objectFit: full ? 'contain' : 'cover',
+        display: 'block',
+      }}
+    />
+  );
 }
 
 function VideoPostMedia({

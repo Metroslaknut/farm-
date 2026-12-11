@@ -105,12 +105,16 @@ How a deploy runs:
 
 ## 5. Cloudflare Workers (web)
 
-The web app is a **Workers static-assets** project, with no Worker script. It is not a Pages project: Cloudflare is
+The web app is a **Workers static-assets** project. Its only Worker script handles `/api/*`. It is not a Pages project: Cloudflare is
 folding Pages into Workers, and accounts in that migration can no longer create Pages projects.
 
 - **Config:** `apps/web/wrangler.jsonc` defines `farmplus-web-staging` and `farmplus-web`.
 - **Headers:** `dist/_headers` (CSP, HSTS, caching) applies as it did on Pages.
 - **SPA fallback:** it comes from `not_found_handling`. The release removes `dist/_redirects`.
+- **`/api/*` on the web host:** `assets.run_worker_first: ["/api/*"]` sends only these paths to
+  `apps/web/worker/api-not-found.mjs`, which answers `404` JSON in the API's error shape (`no-store`). The API has its
+  own host, so such a request is a client bug (for example a relative media URL). Without the script, the SPA fallback
+  would answer it with `index.html` and `200`. Every other path is served from the assets and never runs the script.
 
 1. Nothing has to be created by hand. The first `wrangler deploy --env <env>` creates the Worker. To create it ahead of
    time (so that you know its URL for `CORS_ORIGINS`), deploy any one-file folder:

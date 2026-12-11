@@ -37,6 +37,11 @@ export default tseslint.config(
     languageOptions: { globals: globals.node },
   },
   {
+    // The web host's Cloudflare Worker script (runs only for `/api/*`, see apps/web/wrangler.jsonc).
+    files: ['apps/web/worker/**/*.mjs'],
+    languageOptions: { globals: globals.serviceworker },
+  },
+  {
     files: ['apps/web/**/*.{ts,tsx}'],
     languageOptions: { globals: globals.browser },
     plugins: { 'react-hooks': reactHooks },
