@@ -114,8 +114,10 @@ describe('PostCard', () => {
     const onChange = vi.fn();
     const user = userEvent.setup();
     wrap(<PostCard post={post({ shareCount: 2 })} onChange={onChange} onRemoved={vi.fn()} />);
+    // Share → the share sheet → "Share in the FARM+ community" → the reshare popup.
     await user.click(screen.getByRole('button', { name: /Share/ }));
-    const dialog = screen.getByRole('dialog');
+    await user.click(screen.getByRole('button', { name: 'Share in the FARM+ community' }));
+    const dialog = screen.getByRole('dialog', { name: 'Share post' });
     await user.type(within(dialog).getByLabelText('Write a caption'), 'Useful farm advice');
     await user.click(within(dialog).getByRole('button', { name: 'Share' }));
     await waitFor(() =>

@@ -1,0 +1,92 @@
+/* Share sheet (fix prompt round 2, task 6). A popup on wider screens, a bottom sheet on phones. Design tokens only. */
+.share-sheet__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  gap: var(--ds-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.share-sheet__item {
+  display: flex;
+  width: 100%;
+  min-height: 5.5rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ds-space-1);
+  padding: var(--ds-space-2);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-surface);
+  color: var(--ds-text);
+  font: inherit;
+  font-size: var(--ds-text-sm);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.share-sheet__item:hover {
+  background: var(--ds-surface-2);
+}
+.share-sheet__item:focus-visible {
+  outline: 2px solid var(--ds-focus, var(--ds-primary));
+  outline-offset: 2px;
+}
+.share-sheet__icon {
+  display: inline-grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--ds-surface-2);
+  font-size: 1.25rem;
+}
+/* The X and TikTok marks are black: keep them visible on a dark theme. */
+.share-sheet__icon svg path[fill='#000000'] {
+  fill: var(--ds-text);
+}
+.share-sheet__panel {
+  display: grid;
+  gap: var(--ds-space-3);
+  justify-items: start;
+}
+.share-sheet__hint {
+  margin: 0;
+  color: var(--ds-text-muted);
+}
+.share-sheet__convs {
+  display: grid;
+  width: 100%;
+  gap: var(--ds-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.share-sheet__convs li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2);
+  min-height: 44px;
+}
+
+@media (max-width: 767px) {
+  .ds-modal.share-sheet {
+    width: 100%;
+    max-width: none;
+    max-height: 85dvh;
+    margin: auto 0 0;
+    border-radius: var(--ds-radius-lg) var(--ds-radius-lg) 0 0;
+    overflow-y: auto;
+  }
+  .share-sheet__grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .share-sheet__item {
+    min-height: 5rem;
+    border: 0;
+    padding-inline: 0;
+    font-size: var(--ds-text-xs, 0.75rem);
+  }
+}

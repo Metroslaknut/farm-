@@ -64,7 +64,17 @@ cursor. A saved post is shown only while it is published, outside groups, in the
 caller and by an active author (deleted, moderated, lost access or suspended author → silently left out). Saving is
 idempotent (`POST`/`DELETE /posts/:id/saved`); `viewer.saved` is only present for signed-in callers. Web: "🔖 Save post /
 Unsave" in every card's ⋯ menu (optimistic, "Saved · View saved" notice); a guest is asked to sign in and the post is
-saved once they are back (`pendingSave.ts`, this tab only). The feeds are served by the `post_feed_recent` / `post_feed_engagement`
+saved once they are back (`pendingSave.ts`, this tab only).
+
+**Sharing.** "Share" opens the share sheet (`ShareSheet.tsx`; a popup, a bottom sheet on phones): the FARM+ reshare,
+send the link in a chat, Facebook / LINE / X / WhatsApp share links (Messenger's app link on touch screens), Instagram
+and TikTok through `navigator.share` (with the first photo or video as a file when `canShare({ files })`; without a
+system share sheet: copy link + download + instructions), "another app" (`navigator.share`) and copy link. Links are
+`/community/posts/:id?utm_source=<platform>&utm_medium=social`. A signed-in user's share is reported with
+`POST /posts/:id/shares` (`post_shares`, unique `(postId, userId, platform, day)`): `shareCount` goes up once per user,
+post, platform and UTC day; guests' shares are not counted. `/community/posts/:id` is open to guests (public read; other
+posts ask them to sign in) and gets link-preview tags from the web Worker (`apps/web/worker/og.mjs`, see
+`docs/ops/deploy-render-cloudflare.md`). Brand marks: Simple Icons (CC0), unaltered, in brand colours. The feeds are served by the `post_feed_recent` / `post_feed_engagement`
 indexes (migration `0006`; `test/qa/query-plans.test.ts` fails on a COLLSCAN or in-memory SORT).
 
 Poll ballots are stored once per `(postId, userId)` with selected option IDs. Existing single-option vote records are
@@ -95,6 +105,8 @@ through the documented release process before enabling this deployment.
 | POST / DELETE    | `/posts/:id/saved`                            | save / unsave a visible post                      |
 | POST / DELETE    | `/posts/:id/hide`                             | hide from / restore to the caller's feed          |
 | POST             | `/posts/:id/share`                            | create a captioned post linking to the original   |
+| POST             | `/posts/:id/shares`                           | share sheet: record a share (`platform`)          |
+| GET              | `/posts/:id/public`                           | one public post, also for guests (else 404)       |
 | GET / POST       | `/posts/:id/comments`                         | list (`?parentId`) / create (`{body, parentId?}`) |
 | PATCH / DELETE   | `/comments/:id`                               | author only                                       |
 | POST / DELETE    | `/comments/:id/reactions`                     |                                                   |

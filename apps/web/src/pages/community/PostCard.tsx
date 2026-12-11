@@ -15,6 +15,7 @@ import { MediaGrid } from './MediaViewer';
 import { PostComposer } from './PostComposer';
 import { ReportDialog } from './ReportDialog';
 import { rememberPendingSave } from './pendingSave';
+import { ShareSheet } from './ShareSheet';
 import { CommentPreview, CommentThread } from './CommentThread';
 
 const VISIBILITY_LABEL = {
@@ -104,8 +105,10 @@ export function PostCard({
     }
   };
 
-  const share = async () => {
-    if (readOnly) return shareLink();
+  // "Share" opens the share sheet (networks, chat, copy link); its "FARM+ community" item opens the reshare popup.
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const share = () => setSheetOpen(true);
+  const openReshare = () => {
     setShareCaption('');
     setShareVisibility('public');
     setShareOpen(true);
@@ -400,7 +403,7 @@ export function PostCard({
               <span aria-hidden="true">💬</span> {t('post.comment')}
             </button>
           )}
-          <button type="button" onClick={() => void share()}>
+          <button type="button" onClick={share}>
             <span aria-hidden="true">↗</span> {shared ? t('post.shared') : t('post.share')}
           </button>
         </footer>
@@ -481,6 +484,15 @@ export function PostCard({
         target={report ? { type: 'post', id: post.id } : null}
         onClose={() => setReport(false)}
         onReported={() => setReported(true)}
+      />
+      <ShareSheet
+        post={post}
+        open={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        signedIn={!readOnly}
+        onInternal={openReshare}
+        onLoginRequired={onLoginRequired}
+        onShareCount={(shareCount) => onChange({ ...post, shareCount })}
       />
     </Card>
   );

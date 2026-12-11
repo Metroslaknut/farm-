@@ -28,6 +28,7 @@ export { ContentReport, type ContentReportDoc } from './content-report.model';
 export { Hashtag } from './hashtag.model';
 export { HiddenPost } from './hidden-post.model';
 export { SavedPost } from './saved-post.model';
+export { PostShare } from './post-share.model';
 export { PollVote } from './poll-vote.model';
 export { Story, type StoryAttrs, type StoryDoc, type StoryItemAttrs } from './story.model';
 export { StoryView } from './story-view.model';

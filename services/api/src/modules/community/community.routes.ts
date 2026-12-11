@@ -6,6 +6,7 @@ import {
   feedQuerySchema,
   pollVoteSchema,
   reactionSchema,
+  recordShareSchema,
   reportSchema,
   sharePostSchema,
   updateCommentSchema,
@@ -36,6 +37,7 @@ import {
 } from './posts.service';
 import { removeCommunityPhoto, uploadCommunityPhoto } from './photos.service';
 import { react, unreact } from './reactions.service';
+import { getPublicPost, recordShare } from './shares.service';
 
 const id = (req: Request, name = 'id') => parseObjectId(req.params[name]);
 
@@ -62,6 +64,10 @@ export function postsRouter(ctx: AppContext): Router {
     res.json(
       await listComments(req.actor ?? null, id(req), parse(commentListQuerySchema, req.query)),
     );
+  });
+  // One public post (a shared link's landing page, the web Worker's link preview). Not public → 404.
+  router.get('/:id/public', authenticateOptional(ctx), limits.assistant, async (req, res) => {
+    res.json({ post: await getPublicPost(req.actor ?? null, id(req)) });
   });
   router.use(authenticate(ctx));
 
@@ -141,6 +147,11 @@ export function postsRouter(ctx: AppContext): Router {
     res.status(201).json({ post: shared });
   });
 
+  // The share sheet: where the post was shared (Facebook, LINE, copy link, …); counted once per platform and day.
+  router.post('/:id/shares', limits.react, async (req, res) => {
+    const { platform } = parse(recordShareSchema, req.body ?? {});
+    res.json(await recordShare(requireActor(req), id(req), platform));
+  });
   router.post('/:id/reactions', limits.react, async (req, res) => {
     const { type } = parse(reactionSchema, req.body ?? {});
     res.json(await react(requireActor(req), 'post', id(req), type));

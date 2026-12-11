@@ -1228,3 +1228,58 @@ describe("comments: visitors read a public post's comments (fix prompt 2026-12-1
     expect(write.status).toBe(401);
   });
 });
+
+describe('sharing (share sheet) and the public post read', () => {
+  it('GET /posts/:id/public: public posts for anyone; followers-only, private, deleted and group posts are 404', async () => {
+    const pub = await post(alice, { body: 'public calf news' });
+    const followersOnly = await post(alice, { body: 'only followers', visibility: 'followers' });
+    const anon = await request(h.app).get(`${API}/posts/${pub.id}/public`);
+    expect(anon.status).toBe(200);
+    expect(anon.body.post).toMatchObject({ id: pub.id, body: 'public calf news' });
+    expect(Object.keys(anon.body.post.author).sort()).toEqual(
+      expect.arrayContaining(['displayName', 'id']),
+    );
+    expect(JSON.stringify(anon.body)).not.toMatch(/email|phone|passwordHash/);
+    expect(anon.body.post.viewer.saved).toBeFalsy();
+    // Not public: 404, the same answer as a post that does not exist (signed in or not).
+    expect((await request(h.app).get(`${API}/posts/${followersOnly.id}/public`)).status).toBe(404);
+    expect((await get(alice, `/posts/${followersOnly.id}/public`)).status).toBe(404);
+    expect(
+      (await request(h.app).get(`${API}/posts/${new Types.ObjectId().toString()}/public`)).status,
+    ).toBe(404);
+    const gone = await post(alice, { body: 'to delete' });
+    await send('delete', alice, `/posts/${gone.id}`);
+    expect((await request(h.app).get(`${API}/posts/${gone.id}/public`)).status).toBe(404);
+  });
+
+  it('POST /posts/:id/shares counts once per user, post, platform and day', async () => {
+    const sharer = await createUser(h.app);
+    const p = await post(alice, { body: 'share me out' });
+    const first = await send('post', sharer, `/posts/${p.id}/shares`, { platform: 'facebook' });
+    expect(first.status).toBe(200);
+    expect(first.body).toEqual({ counted: true, shareCount: 1 });
+    const again = await send('post', sharer, `/posts/${p.id}/shares`, { platform: 'facebook' });
+    expect(again.body).toEqual({ counted: false, shareCount: 1 });
+    const line = await send('post', sharer, `/posts/${p.id}/shares`, { platform: 'line' });
+    expect(line.body).toEqual({ counted: true, shareCount: 2 });
+    const other = await send('post', bob, `/posts/${p.id}/shares`, { platform: 'facebook' });
+    expect(other.body).toEqual({ counted: true, shareCount: 3 });
+    expect((await get(sharer, `/posts/${p.id}`)).body.post.shareCount).toBe(3);
+  });
+
+  it('rejects unknown platforms, guests and posts the caller cannot see', async () => {
+    const p = await post(alice, { body: 'secret', visibility: 'private' });
+    const pub = await post(alice, { body: 'open' });
+    expect(
+      (await send('post', bob, `/posts/${pub.id}/shares`, { platform: 'myspace' })).status,
+    ).toBe(400);
+    expect((await send('post', bob, `/posts/${pub.id}/shares`, {})).status).toBe(400);
+    expect(
+      (await request(h.app).post(`${API}/posts/${pub.id}/shares`).send({ platform: 'copy' }))
+        .status,
+    ).toBe(401);
+    expect((await send('post', bob, `/posts/${p.id}/shares`, { platform: 'copy' })).status).toBe(
+      404,
+    );
+  });
+});

@@ -111,15 +111,19 @@ export function buildHeaders({ html, apiBase, mediaHosts, streamCustomerCode }) 
     if (!/^https:\/\/[A-Za-z0-9*.-]+(:\d+)?$/.test(h))
       throw new Error(`WEB_MEDIA_HOSTS entry "${h}" must look like https://host`);
   const csp = buildCsp({ apiOrigin, mediaHosts: hosts, scriptHashes: inlineScriptHashes(html) });
+  /** Every page's security headers (`/*`). */
+  const siteHeaders = {
+    'Content-Security-Policy': csp,
+    'Strict-Transport-Security': 'max-age=15552000; includeSubDomains',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'no-referrer',
+    'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(), payment=(), usb=()',
+    'Cross-Origin-Opener-Policy': 'same-origin',
+  };
   const headers = [
     '/*',
-    `  Content-Security-Policy: ${csp}`,
-    '  Strict-Transport-Security: max-age=15552000; includeSubDomains',
-    '  X-Content-Type-Options: nosniff',
-    '  X-Frame-Options: DENY',
-    '  Referrer-Policy: no-referrer',
-    '  Permissions-Policy: camera=(self), microphone=(self), geolocation=(), payment=(), usb=()',
-    '  Cross-Origin-Opener-Policy: same-origin',
+    ...Object.entries(siteHeaders).map(([name, value]) => `  ${name}: ${value}`),
     '/assets/*',
     '  Cache-Control: public, max-age=31536000, immutable',
     '/index.html',
@@ -128,7 +132,10 @@ export function buildHeaders({ html, apiBase, mediaHosts, streamCustomerCode }) 
   ].join('\n');
   // Single-page app: every path that is not a file serves index.html (client-side routing).
   const redirects = '/*  /index.html  200\n';
-  return { headers, redirects, csp };
+  // `_headers` is not applied to responses a Worker script builds (the shared-post link preview, worker/og.mjs), so
+  // the Worker sets the same headers itself from this file (kept off the public site by `.assetsignore`).
+  const workerHeaders = { ...siteHeaders, 'Cache-Control': 'no-cache' };
+  return { headers, redirects, csp, workerHeaders };
 }
 
 function main() {
@@ -148,7 +155,12 @@ function main() {
   });
   writeFileSync(join(dist, '_headers'), out.headers);
   writeFileSync(join(dist, '_redirects'), out.redirects);
-  process.stdout.write('wrote dist/_headers and dist/_redirects\n');
+  writeFileSync(
+    join(dist, '_worker-headers.json'),
+    `${JSON.stringify(out.workerHeaders, null, 2)}\n`,
+  );
+  writeFileSync(join(dist, '.assetsignore'), '_worker-headers.json\n');
+  process.stdout.write('wrote dist/_headers, dist/_redirects and dist/_worker-headers.json\n');
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main();

@@ -3,16 +3,20 @@
 // Cloudflare Pages is being folded into Workers; accounts in that migration can no longer create Pages projects, so the
 // site is a Workers static-assets project. `_headers` (CSP, HSTS, caching) applies as on Pages; the SPA fallback that
 // Pages took from `_redirects` is `not_found_handling` here (release.yml removes `_redirects` before deploying).
-// One tiny Worker script runs only for `/api/*` and answers 404 JSON there (the API has its own host; without it the SPA
-// fallback answered those paths with index.html and status 200). Every other path never reaches the script.
+// A small Worker script (worker/index.mjs) runs only for the `run_worker_first` paths; every other path never reaches it:
+// - `/api/*` answers 404 JSON (the API has its own host; without it the SPA fallback answered with index.html, 200).
+// - `/community/posts/*` serves index.html with link-preview (Open Graph) tags for a shared post. It reads the post from
+//   the API's public read at `API_ORIGIN`, which release.yml passes at deploy (`--var API_ORIGIN:<vars.API_BASE_URL>`);
+//   without it the generic FARM+ preview is used.
 {
   "name": "farmplus-web",
   "compatibility_date": "2026-11-01",
-  "main": "./worker/api-not-found.mjs",
+  "main": "./worker/index.mjs",
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"],
+    "run_worker_first": ["/api/*", "/community/posts/*"],
   },
   "workers_dev": true,
   "preview_urls": false,

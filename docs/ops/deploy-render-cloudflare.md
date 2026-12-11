@@ -115,6 +115,15 @@ folding Pages into Workers, and accounts in that migration can no longer create 
   `apps/web/worker/api-not-found.mjs`, which answers `404` JSON in the API's error shape (`no-store`). The API has its
   own host, so such a request is a client bug (for example a relative media URL). Without the script, the SPA fallback
   would answer it with `index.html` and `200`. Every other path is served from the assets and never runs the script.
+- **Shared post previews (`/community/posts/*`):** also run the script (`worker/index.mjs` → `worker/og.mjs`). It
+  serves `index.html` with Open Graph / Twitter tags for the post, read from the API's public read
+  (`GET /api/v1/posts/:id/public`) at `API_ORIGIN`. The release passes `--var API_ORIGIN:<vars.API_BASE_URL>`, so no
+  new variable is needed. A post that is not public, or an API that does not answer within 2.5 s, gets the generic
+  FARM+ tags. `_headers` is **not** applied to responses a Worker builds, so the build also writes
+  `dist/_worker-headers.json` (the same `/*` security headers, kept off the site by `dist/.assetsignore`) and the script
+  sets them itself. Check after a release:
+  `curl -sI -A facebookexternalhit/1.1 <web>/community/posts/<public id>` shows `content-security-policy`, and
+  `curl -s … | grep og:` shows the post's tags.
 
 1. Nothing has to be created by hand. The first `wrangler deploy --env <env>` creates the Worker. To create it ahead of
    time (so that you know its URL for `CORS_ORIGINS`), deploy any one-file folder:

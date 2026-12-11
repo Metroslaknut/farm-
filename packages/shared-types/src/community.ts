@@ -24,6 +24,24 @@ export type ReactionType = (typeof REACTION_TYPES)[number];
 
 export const FEED_SCOPES = ['all', 'following', 'videos', 'saved'] as const;
 export type FeedScope = (typeof FEED_SCOPES)[number];
+
+/**
+ * Where a post was shared from the share sheet (`POST /posts/:id/shares`). The in-app reshare (`POST /posts/:id/share`)
+ * counts on its own and is not one of these.
+ */
+export const SHARE_PLATFORMS = [
+  'chat',
+  'facebook',
+  'line',
+  'x',
+  'messenger',
+  'whatsapp',
+  'instagram',
+  'tiktok',
+  'copy',
+  'native',
+] as const;
+export type SharePlatform = (typeof SHARE_PLATFORMS)[number];
 /** `recent`: newest first. `trending`: last 7 days by engagement. `relevant`/`recommended`: ranked discovery feeds. */
 export const FEED_SORTS = ['recent', 'trending', 'relevant', 'recommended'] as const;
 export type FeedSort = (typeof FEED_SORTS)[number];
