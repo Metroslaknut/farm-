@@ -15,6 +15,7 @@ import { useAsync } from '../../lib/useAsync';
 import { usePageMeta } from '../../lib/usePageMeta';
 import { StoryCarousel } from './StoryCarousel';
 import { ChatPanel } from './ChatPanel';
+import { LiveSetupDialog } from './LiveSetupDialog';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { usePullToRefresh } from './usePullToRefresh';
 import './community-feed.css';
@@ -22,6 +23,7 @@ import './community-feed.css';
 /** `/community`: composer + paginated feed. */
 export default function FeedPage() {
   const t = useT('community');
+  const tl = useT('layout');
   usePageMeta(t('feed.title'));
   const { status, user } = useAuth();
   const signedIn = status === 'authenticated';
@@ -31,6 +33,7 @@ export default function FeedPage() {
   const queryText = searchParams.get('q') ?? '';
   const hashtag = searchParams.get('hashtag') ?? '';
   const [loginPrompt, setLoginPrompt] = useState(false);
+  const [liveSetupOpen, setLiveSetupOpen] = useState(false);
   // Everyone's posts, newest first (the "show" and "order by" filters were removed, fix prompt 2026-12-11 task 3).
   // The one other list is "Saved posts" from the shortcuts (`?scope=saved`, signed in). Old links with
   // `?scope=following` or `?sort=trending` simply show the newest posts.
@@ -55,16 +58,32 @@ export default function FeedPage() {
   const sentinel = useRef<HTMLDivElement>(null);
   const { hasMore, loading, loadMore } = feed;
   const pull = usePullToRefresh(() => Promise.all([feed.reload(), live.reload()]));
-  const side = [
+  // Short labels in the row; screen readers get the full name (`aria`, fix prompt round 2 task 2).
+  const side: { to: string; label: string; aria?: string; icon: string }[] = [
     { to: '/community', label: t('side.feed'), icon: '📰' },
     { to: '/community/groups', label: t('side.groups'), icon: '👥' },
     ...(user
       ? [
-          { to: `/community/users/${user.id}`, label: t('side.profile'), icon: '🙂' },
-          { to: '/community?scope=saved', label: t('side.saved'), icon: '🔖' },
+          {
+            to: `/community/users/${user.id}`,
+            label: t('side.profile'),
+            aria: t('side.profileFull'),
+            icon: '🙂',
+          },
+          {
+            to: '/community?scope=saved',
+            label: t('side.saved'),
+            aria: t('side.savedFull'),
+            icon: '🔖',
+          },
         ]
       : []),
   ];
+  // The same start-a-live flow as the composer's "Go live" button (camera check, then /live/host).
+  const goLive = () => {
+    if (!signedIn) return setLoginPrompt(true);
+    setLiveSetupOpen(true);
+  };
   const here = pathname + (scope === 'saved' ? '?scope=saved' : '');
 
   const search = (event: FormEvent<HTMLFormElement>) => {
@@ -114,10 +133,32 @@ export default function FeedPage() {
           </form>
           <nav className="community-feed__menu" aria-label={t('side.menu')}>
             {side.map((item) => (
-              <Link key={item.to} to={item.to} aria-current={here === item.to ? 'page' : undefined}>
+              <Link
+                key={item.to}
+                to={item.to}
+                aria-label={item.aria}
+                aria-current={here === item.to ? 'page' : undefined}
+              >
                 <span aria-hidden="true">{item.icon}</span> {item.label}
               </Link>
             ))}
+            <button
+              type="button"
+              className="community-feed__live"
+              onClick={goLive}
+              aria-label={
+                liveItems.length
+                  ? t('side.liveCount', { count: liveItems.length })
+                  : t('side.liveFull')
+              }
+            >
+              <span aria-hidden="true">🔴</span> {t('side.live')}
+              {liveItems.length > 0 && (
+                <span className="community-feed__live-count" aria-hidden="true">
+                  {liveItems.length > 9 ? '9+' : liveItems.length}
+                </span>
+              )}
+            </button>
           </nav>
         </div>
         <StoryCarousel />
@@ -222,8 +263,15 @@ export default function FeedPage() {
       {wide && (
         <aside className="community-feed__right">
           <ChatPanel />
+          {/* The community has no site footer (round 2 task 4): the links that still matter, small, under the panel. */}
+          <nav className="community-feed__legal" aria-label={tl('footer.colCommunity')}>
+            <Link to="/help">{tl('footer.helpCentre')}</Link>
+            <span aria-hidden="true">·</span>
+            <span>{tl('footer.copyright', { year: new Date().getFullYear() })}</span>
+          </nav>
         </aside>
       )}
+      <LiveSetupDialog open={liveSetupOpen} onClose={() => setLiveSetupOpen(false)} />
       <SignInPrompt
         open={loginPrompt}
         onClose={() => setLoginPrompt(false)}

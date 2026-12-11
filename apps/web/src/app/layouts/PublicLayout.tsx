@@ -25,10 +25,13 @@ import '@fontsource/noto-sans-thai/700.css';
 export function PublicLayout({
   wide = false,
   communityTabs = false,
+  hideFooter = false,
 }: {
   wide?: boolean;
   /** Community, videos and live: show the phone-only section tabs above the page. */
   communityTabs?: boolean;
+  /** Community and chat: no site footer (an endless feed and a full-height chat panel never reach it). */
+  hideFooter?: boolean;
 }) {
   const t = useT('layout');
   return (
@@ -61,7 +64,7 @@ export function PublicLayout({
             )}
           </RouteErrorBoundary>
         </main>
-        <SiteFooter />
+        {!hideFooter && <SiteFooter />}
       </div>
     </InboxProvider>
   );

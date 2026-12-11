@@ -9,7 +9,7 @@ import NotificationsPage from './NotificationsPage';
 export default function InboxApp({ area }: { area: 'notifications' | 'messages' }) {
   return (
     <Routes>
-      <Route element={<PublicLayout />}>
+      <Route element={<PublicLayout hideFooter={area === 'messages'} />}>
         <Route element={<RequireSignIn />}>
           {area === 'notifications' ? (
             <Route index element={<NotificationsPage />} />
