@@ -1,4 +1,4 @@
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -127,7 +127,8 @@ describe('public marketplace and shop (signed out)', () => {
     const user = userEvent.setup();
     app(`/market/listing/${listing.id}`);
     expect(await screen.findByRole('heading', { name: 'Swamp buffalo' })).toBeTruthy();
-    expect(document.title).toBe('Swamp buffalo · FARM+');
+    // The title is set in an effect after the listing renders: wait for it (it failed once on CI, 2026-12-11).
+    await waitFor(() => expect(document.title).toBe('Swamp buffalo · FARM+'));
     await user.type(screen.getByLabelText(/Your offer/), '45000');
     await user.click(screen.getByRole('button', { name: 'Send offer' }));
     const dialog = screen.getByRole('dialog', { name: 'Sign in to continue' });
