@@ -145,9 +145,8 @@ describe('the share sheet', () => {
     vi.stubGlobal('navigator', { ...navigator, share, canShare });
     vi.stubGlobal(
       'fetch',
-      vi.fn(
-        async () => new Response(new Blob(['x']), { headers: { 'content-type': 'image/jpeg' } }),
-      ),
+      // A plain answer with a DOM Blob: Node's own Response.blob() gives a Blob that jsdom's File may not accept.
+      vi.fn(async () => ({ ok: true, blob: async () => new Blob(['x'], { type: 'image/jpeg' }) })),
     );
     const user = userEvent.setup();
     renderAs(<PostCard post={post()} onChange={vi.fn()} onRemoved={vi.fn()} />);
