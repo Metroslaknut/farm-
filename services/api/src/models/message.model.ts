@@ -7,6 +7,8 @@ export interface MessageAttrs {
   /** Denormalised so unread counts need no join and are scoped by the caller's own ids. */
   farmId: Types.ObjectId;
   buyerId: Types.ObjectId;
+  /** Direct conversations only: the second person (their unread count is "sent by the buyer side to me"). */
+  peerId?: Types.ObjectId | null;
   seq: number;
   side: ChatSide;
   senderId: Types.ObjectId;
@@ -23,6 +25,7 @@ const schema = new Schema<MessageAttrs>(
     conversationId: { type: Schema.Types.ObjectId, required: true },
     farmId: { type: Schema.Types.ObjectId, required: true },
     buyerId: { type: Schema.Types.ObjectId, required: true },
+    peerId: { type: Schema.Types.ObjectId, default: null },
     seq: { type: Number, required: true },
     side: { type: String, enum: ['buyer', 'seller'], required: true },
     senderId: { type: Schema.Types.ObjectId, required: true },
@@ -45,6 +48,10 @@ schema.index(
 // Unread counters: "messages sent by the other side that I have not read".
 schema.index({ buyerId: 1, side: 1, readAt: 1 });
 schema.index({ farmId: 1, side: 1, readAt: 1 });
+schema.index(
+  { peerId: 1, side: 1, readAt: 1 },
+  { partialFilterExpression: { peerId: { $type: 'objectId' } } },
+);
 // Per-conversation unread badges on the conversation list (only unread rows are examined, not the whole history).
 schema.index({ conversationId: 1, readAt: 1, side: 1 });
 schema.index({ senderId: 1, createdAt: -1 });

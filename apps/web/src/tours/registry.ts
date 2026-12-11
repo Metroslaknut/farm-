@@ -293,14 +293,15 @@ export const TOURS: TourDefinition[] = [
   {
     id: 'community',
     // v2: the composer became a pop-up, so the steps inside it (visibility, "Post") left the tour.
-    version: 2,
+    // v3: the "show / order by" filters were removed; step 3 is the search and shortcuts row above the stories.
+    version: 3,
     routes: ['/community'],
     startPath: '/community',
     audience: 'member',
     steps: [
       step('community', 1, 'community-composer', { helpSlug: 'community-videos-live' }),
       step('community', 2, 'community-add-media', { helpSlug: 'community-videos-live' }),
-      step('community', 3, 'community-feed-filters'),
+      step('community', 3, 'community-search'),
       step('community', 4, 'community-feed'),
     ],
   },

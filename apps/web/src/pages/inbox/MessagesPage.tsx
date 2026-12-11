@@ -122,7 +122,20 @@ export default function MessagesPage() {
   );
 }
 
-function Thread({ id, onChanged }: { id: string; onChanged: () => void }) {
+/**
+ * One conversation: messages (older ones on demand), live updates, sending (Enter sends, Shift+Enter is a new line),
+ * marking read, block and report. Used by `/messages` and by the community chat panel (`onBack` closes it there).
+ */
+export function Thread({
+  id,
+  onChanged,
+  onBack,
+}: {
+  id: string;
+  onChanged: () => void;
+  /** In a panel: a "back to the list" button instead of the link to `/messages`. */
+  onBack?: () => void;
+}) {
   const { client, state } = useInbox();
   const t = useT('inbox');
   const navigate = useNavigate();
@@ -249,14 +262,25 @@ function Thread({ id, onChanged }: { id: string; onChanged: () => void }) {
     };
   }, [client, id, merge, markRead, catchUp, navigate]);
 
+  // After older messages were added above, keep the reader where they were (distance from the bottom); otherwise
+  // follow the newest message.
+  const keepFromBottom = useRef<number | null>(null);
+  const loadingEarlier = useRef(false);
   useEffect(() => {
     const log = logRef.current;
-    if (log) log.scrollTop = log.scrollHeight; // (assignment works everywhere; scrollTo is missing in some environments)
+    if (!log) return;
+    // (assignment works everywhere; scrollTo is missing in some environments)
+    if (keepFromBottom.current !== null) log.scrollTop = log.scrollHeight - keepFromBottom.current;
+    else log.scrollTop = log.scrollHeight;
+    keepFromBottom.current = null;
   }, [messages.length, pending.length]);
 
   const loadEarlier = async () => {
     const first = messages[0]?.seq;
-    if (!first) return;
+    if (!first || loadingEarlier.current) return;
+    loadingEarlier.current = true;
+    const log = logRef.current;
+    if (log) keepFromBottom.current = log.scrollHeight - log.scrollTop;
     try {
       const page = await api.request<MessagePage>('GET', `/conversations/${id}/messages`, {
         query: { before: first, limit: 30 },
@@ -264,7 +288,10 @@ function Thread({ id, onChanged }: { id: string; onChanged: () => void }) {
       merge(page.items);
       setHasMore(page.hasMore);
     } catch (e) {
+      keepFromBottom.current = null;
       setError(errorMessage(e));
+    } finally {
+      loadingEarlier.current = false;
     }
   };
 
@@ -339,9 +366,15 @@ function Thread({ id, onChanged }: { id: string; onChanged: () => void }) {
         }}
       >
         <div>
-          <Link to="/messages" className="inbox-muted">
-            {t('thread.back')}
-          </Link>
+          {onBack ? (
+            <button type="button" className="inbox-muted chat-back" onClick={onBack}>
+              {t('thread.back')}
+            </button>
+          ) : (
+            <Link to="/messages" className="inbox-muted">
+              {t('thread.back')}
+            </Link>
+          )}
           <h2 style={{ margin: 0 }}>{conv.counterpartName}</h2>
           {conv.subject && (
             <span className="inbox-muted">{t('thread.about', { title: conv.subject.title })}</span>
@@ -376,6 +409,10 @@ function Thread({ id, onChanged }: { id: string; onChanged: () => void }) {
         role="log"
         aria-live="polite"
         aria-label={t('thread.log')}
+        onScroll={(e) => {
+          // Scrolling up to the top loads older messages (the button stays for keyboard users).
+          if (hasMore && e.currentTarget.scrollTop < 40) void loadEarlier();
+        }}
       >
         {hasMore && (
           <Button size="sm" onClick={() => void loadEarlier()}>
@@ -386,10 +423,10 @@ function Thread({ id, onChanged }: { id: string; onChanged: () => void }) {
           <div key={m.id} className="chat-msg" data-mine={m.mine}>
             <small>
               {m.mine
-                ? conv.myRole === 'seller'
+                ? conv.myRole === 'seller' && conv.kind !== 'direct'
                   ? m.senderName
                   : t('thread.you')
-                : m.side === 'seller'
+                : m.side === 'seller' && conv.kind !== 'direct'
                   ? `${m.senderName} · ${conv.farmName}`
                   : m.senderName}{' '}
               · {formatDateTime(m.createdAt)}

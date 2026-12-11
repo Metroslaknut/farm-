@@ -1,5 +1,5 @@
 import type { Types } from 'mongoose';
-import type { FollowResult, UserProfileDTO } from '@farmplus/shared-types';
+import type { FollowResult, PublicAuthor, UserProfileDTO } from '@farmplus/shared-types';
 import type { Actor } from '../../context';
 import { badRequest, notFound } from '../../lib/errors';
 import { Follow, Media, Post, User } from '../../models';
@@ -64,6 +64,38 @@ export async function unfollow(actor: Actor, targetId: Types.ObjectId): Promise<
     });
   if (res.deletedCount === 1) await hub.revalidateUser(actor.userId);
   return { following: false, followerCount: await followerCount(targetId) };
+}
+
+const MAX_FRIENDS = 200;
+
+/**
+ * "Friends" for the community chat panel: people the caller follows who follow back (mutual follows), active
+ * accounts only, by name. Only the public author card (id, name, avatar) — never contact details.
+ */
+export async function listFriends(actor: Actor): Promise<{ items: PublicAuthor[] }> {
+  const following = await Follow.find({ followerId: actor.userId })
+    .sort({ _id: -1 })
+    .limit(2000)
+    .select('followeeId')
+    .lean();
+  if (following.length === 0) return { items: [] };
+  const back = await Follow.find({
+    followerId: { $in: following.map((f) => f.followeeId) },
+    followeeId: actor.userId,
+  })
+    .select('followerId')
+    .lean();
+  const users = await User.find({ _id: { $in: back.map((b) => b.followerId) }, status: 'active' })
+    .sort({ displayName: 1, _id: 1 })
+    .limit(MAX_FRIENDS)
+    .select('displayName avatarUrl');
+  return {
+    items: users.map((u) => ({
+      id: String(u._id),
+      displayName: u.displayName,
+      avatarUrl: u.avatarUrl ?? null,
+    })),
+  };
 }
 
 export async function profileOf(actor: Actor, id: Types.ObjectId): Promise<UserProfileDTO> {

@@ -11,6 +11,7 @@ import {
   resolveMessageReportSchema,
   sendMessageSchema,
   startConversationSchema,
+  startDirectConversationSchema,
 } from '@farmplus/validation';
 import type { AppContext } from '../../context';
 import { parse, requireActor } from '../../lib/http';
@@ -35,6 +36,7 @@ import {
   markConversationRead,
   sendMessage,
   startConversation,
+  startDirectConversation,
   unblockConversation,
 } from './chat.service';
 import {
@@ -98,6 +100,15 @@ export function conversationsRouter(ctx: AppContext): Router {
     res
       .status(201)
       .json(await startConversation(requireActor(req), parse(startConversationSchema, req.body)));
+  });
+  // A conversation with a friend (mutual follow): opened or created, no first message needed.
+  router.post('/direct', limits.chatSend, async (req, res) => {
+    res.json(
+      await startDirectConversation(
+        requireActor(req),
+        parse(startDirectConversationSchema, req.body ?? {}),
+      ),
+    );
   });
   router.get('/:id', limits.chatRead, async (req, res) => {
     res.json({

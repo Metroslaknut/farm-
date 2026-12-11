@@ -150,7 +150,7 @@ export function StoryCarousel() {
               >
                 <span className={`story-carousel__avatar${unseen ? ' is-unseen' : ''}`}>
                   {first.author.avatarUrl ? (
-                    <img src={first.author.avatarUrl} alt="" loading="lazy" />
+                    <img src={apiFileUrl(first.author.avatarUrl)} alt="" loading="lazy" />
                   ) : (
                     first.author.displayName.slice(0, 1)
                   )}

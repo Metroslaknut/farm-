@@ -461,21 +461,18 @@ describe('feed page', () => {
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
   });
 
-  it('switching to “People I follow” requests that scope and discards the old list', async () => {
-    request.mockImplementation(
-      async (_m: string, path: string, opts?: { query?: Record<string, unknown> }) =>
-        path.startsWith('/stories')
-          ? { items: [] }
-          : opts?.query?.['scope'] === 'following'
-            ? page([7])
-            : page([1]),
+  it('always shows everyone’s posts, newest first: no “Show” or “Order” filters, old links are ignored', async () => {
+    request.mockImplementation(async (_m: string, path: string) =>
+      path.startsWith('/stories') ? { items: [] } : page([1]),
     );
-    const user = userEvent.setup();
-    wrap(<FeedPage />);
+    renderAs(<FeedPage />, { route: '/community?scope=following&sort=trending' });
     await screen.findByText('post 1');
-    await user.selectOptions(screen.getByLabelText('Show'), 'following');
-    await screen.findByText('post 7');
-    expect(screen.queryByText('post 1')).toBeNull();
+    expect(screen.queryByLabelText('Show')).toBeNull();
+    expect(screen.queryByLabelText('Order')).toBeNull();
+    const feedCalls = request.mock.calls.filter((c) => c[1] === '/posts');
+    expect(feedCalls.length).toBeGreaterThan(0);
+    for (const c of feedCalls)
+      expect((c[2] as { query: object }).query).toMatchObject({ scope: 'all', sort: 'recent' });
   });
 
   it('shows an empty state and a retryable error', async () => {
@@ -553,8 +550,10 @@ describe('community in Thai', () => {
     expect(screen.getByRole('heading', { name: 'ชุมชน' })).toBeTruthy();
     expect(screen.getByLabelText('แบ่งปันกับชุมชน')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'เปิดหน้าต่างสร้างโพสต์' })).toBeTruthy();
-    expect(screen.getByRole('option', { name: 'คนที่ฉันติดตาม' })).toBeTruthy();
-    expect(screen.getByRole('option', { name: 'มาแรงสัปดาห์นี้' })).toBeTruthy();
+    // Search and shortcuts above the stories, in Thai (the "show / order by" filters are gone).
+    expect(screen.getByRole('searchbox', { name: 'ค้นหาโพสต์หรือ #แฮชแท็ก' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /ฟีด/ })).toBeTruthy();
+    expect(screen.queryByRole('option', { name: 'คนที่ฉันติดตาม' })).toBeNull();
     // Who can see it: an icon (as on Facebook) named in Thai.
     expect(screen.getByRole('img', { name: 'ผู้ติดตาม' })).toBeTruthy();
     expect(screen.getByText('3 ความคิดเห็น')).toBeTruthy();

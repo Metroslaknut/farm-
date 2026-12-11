@@ -1,15 +1,15 @@
 /* Community feed: Facebook-like, as wide as the home page (the site container).
-   Phones: full width, cards edge to edge on a grey page, 8px apart. 768–1199px: side column + feed.
-   1200px and up: side column · feed (about 680px) · live now and people to follow, spread over the width. */
+   Phones: full width, cards edge to edge on a grey page, 8px apart. 768–1199px: one column, the feed uses the width.
+   1200px and up: the feed takes the remaining width · a fixed right column (fix prompt 2026-12-11, task 4). */
 .community-feed {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--ds-space-5);
-  justify-content: center;
+  --community-side-width: 22rem;
 }
 .community-feed__main {
   min-width: 0;
 }
-.community-feed__left,
 .community-feed__right {
   display: none;
 }
@@ -242,38 +242,68 @@
   opacity: 0.6;
 }
 
-/* Side columns. */
-.community-feed__left {
-  position: sticky;
-  top: var(--ds-space-4);
-  flex-direction: column;
-  align-self: start;
-  gap: var(--ds-space-1);
+/* Search and shortcuts: one row above the stories. Phones: the search on its own row, shortcuts scroll sideways. */
+.community-feed__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2) var(--ds-space-3);
+  margin-bottom: var(--ds-space-4);
 }
 .community-feed__search {
-  display: grid;
-  gap: var(--ds-space-2);
-  margin-bottom: var(--ds-space-3);
+  flex: 1 1 16rem;
+  min-width: 0;
 }
-.community-feed__menu {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ds-space-1);
-}
-.community-feed__left a {
+.community-feed__search-box {
   display: flex;
   min-height: 44px;
   align-items: center;
   gap: var(--ds-space-2);
   padding-inline: var(--ds-space-3);
-  border-radius: var(--ds-radius-md);
+  border: 1px solid var(--ds-border);
+  border-radius: 999px;
+  background: var(--ds-surface);
+  color: var(--ds-text-muted);
+}
+.community-feed__search-box:focus-within {
+  border-color: var(--ds-primary);
+  outline: 3px solid color-mix(in srgb, var(--ds-primary) 30%, transparent);
+}
+.community-feed__search-box input {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  border: 0;
+  background: none;
+  color: var(--ds-text);
+  font: inherit;
+  outline: none;
+}
+.community-feed__menu {
+  display: flex;
+  gap: var(--ds-space-1);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.community-feed__menu a {
+  display: inline-flex;
+  flex: none;
+  min-height: 44px;
+  align-items: center;
+  gap: var(--ds-space-1);
+  padding-inline: var(--ds-space-3);
+  border-radius: 999px;
   color: var(--ds-text);
   font-weight: 600;
   text-decoration: none;
+  white-space: nowrap;
 }
-.community-feed__left a:hover,
-.community-feed__left a[aria-current='page'] {
+.community-feed__menu a:hover {
   background: var(--ds-surface-2);
+}
+.community-feed__menu a[aria-current='page'] {
+  background: color-mix(in srgb, var(--ds-primary) 12%, var(--ds-surface));
+  color: var(--ds-primary);
 }
 .community-feed__right {
   position: sticky;
@@ -324,26 +354,15 @@
   font-size: 0.625rem;
 }
 
-@media (min-width: 768px) {
-  .community-feed {
-    grid-template-columns: minmax(11rem, 1fr) minmax(0, 42.5rem);
-    gap: var(--ds-space-4);
-  }
-  .community-feed__left {
-    display: flex;
-  }
-}
 @media (min-width: 1200px) {
   .community-feed {
-    /* The feed takes its reading width (about 680px) first; the side columns share what is left of the page. */
-    grid-template-columns: minmax(13rem, 1fr) minmax(0, 42.5rem) minmax(15rem, 1fr);
+    grid-template-columns: minmax(0, 1fr) var(--community-side-width);
   }
   .community-feed__right {
     display: flex;
   }
-  /* Live now is in the right column. */
-  .community-feed .community-live-strip {
-    display: none;
+  .community-feed__right > .chat-panel {
+    width: 100%;
   }
 }
 
@@ -357,10 +376,13 @@
     margin-inline: calc(-1 * var(--ds-space-4));
     background: var(--ds-surface-2);
   }
-  /* The community bar above has the title and the search. */
-  .community-feed__head,
+  .community-feed__top {
+    margin-bottom: 8px;
+    padding: var(--ds-space-3) var(--ds-space-4);
+    background: var(--ds-surface);
+  }
   .community-feed__search {
-    display: none;
+    flex-basis: 100%;
   }
   .community-feed__main > *,
   .community-feed__main .community-composer-launcher,
@@ -374,11 +396,9 @@
   }
   .community-feed__composer,
   .community-feed__main .community-live-strip,
-  .community-feed__main > [data-tour='community-feed-filters'],
   .ds-card.community-post {
     margin-bottom: 8px;
   }
-  .community-feed__main > [data-tour='community-feed-filters'],
   .community-feed__main > .ds-alert,
   .community-feed__main > p {
     margin-block: 0 8px;

@@ -17,7 +17,7 @@ import { parseObjectId } from '../../lib/object-id';
 import { authenticate, authenticateOptional } from '../../middleware/authenticate';
 import { rateLimits } from '../../middleware/rate-limit';
 import { createComment, deleteComment, listComments, updateComment } from './comments.service';
-import { follow, profileOf, unfollow } from './follows.service';
+import { follow, listFriends, profileOf, unfollow } from './follows.service';
 import { reportContent } from './moderation.service';
 import {
   createPost,
@@ -203,6 +203,11 @@ export function mountUserCommunityRoutes(router: Router, ctx: AppContext): void 
     async (req, res) => {
       res.json(await fn(req));
     };
+  // Mutual follows ("friends"), for the community chat panel. Only the caller's own list.
+  router.get(
+    '/me/friends',
+    handler((req) => listFriends(requireActor(req))),
+  );
   router.get(
     '/:id/profile',
     handler((req) => profileOf(requireActor(req), id(req))),

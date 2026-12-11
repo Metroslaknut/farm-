@@ -2,6 +2,10 @@
 
 API: `services/api/src/modules/community/` · Collections: `posts`, `comments`, `reactions`, `follows`, `content_reports`.
 Web: `apps/web/src/pages/community/` (route `/community`) and the moderation queue `apps/web/src/pages/admin/moderation/` (`/admin/moderation`).
+The web feed always asks for `scope=all&sort=recent` (the "show" and "order by" filters were removed on 2026-12-11; the
+API keeps every scope and sort for the apps). The one other list is "Saved posts" (`?scope=saved`) from the shortcuts.
+Layout: search and the shortcuts (feed, groups, my profile, saved posts) are one row above the stories; at 1200px and
+up the feed fills the width next to a fixed right column, below that it is one column.
 Mobile: `apps/mobile/app/community/**`, `src/components/community/**` (entry card on the Home tab).
 
 ## Model

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { PlaybackInfo, PostMedia } from '@farmplus/shared-types';
 import { Button } from '../../components/ui';
+import { Icon } from '../../components/layout/Icon';
 import { useT } from '../../i18n';
 import { api } from '../../api';
 import { apiFileUrl } from '../../lib/fileUrl';
@@ -11,30 +12,59 @@ export function MediaItem({
   media,
   full = false,
   publicOnly = false,
+  single = false,
 }: {
   media: PostMedia;
   full?: boolean;
   publicOnly?: boolean;
+  /** The post's only photo: shown whole at the card's width (its own shape), at most 80% of the screen tall. */
+  single?: boolean;
 }) {
   const t = useT('community');
   const label = media.caption ?? (media.kind === 'image' ? t('media.photo') : t('media.video'));
   if (media.kind === 'image')
-    return (
-      <img
-        src={apiFileUrl(media.url)}
-        alt={label}
-        loading="lazy"
-        referrerPolicy="no-referrer"
-        style={{
-          width: '100%',
-          height: full ? 'auto' : '100%',
-          maxHeight: full ? '70vh' : undefined,
-          objectFit: full ? 'contain' : 'cover',
-          display: 'block',
-        }}
-      />
-    );
+    return <ImageMedia media={media} label={label} full={full} single={single} />;
   return <VideoPostMedia media={media} label={label} full={full} publicOnly={publicOnly} />;
+}
+
+/** A photo; one that cannot be loaded shows a placeholder with an icon instead of a broken image and its alt text. */
+function ImageMedia({
+  media,
+  label,
+  full,
+  single,
+}: {
+  media: PostMedia;
+  label: string;
+  full: boolean;
+  single: boolean;
+}) {
+  const t = useT('community');
+  const [broken, setBroken] = useState(false);
+  if (broken)
+    return (
+      <div className="community-media__missing" role="img" aria-label={label}>
+        <Icon name="alert" size={28} />
+        <span>{t('media.unavailable')}</span>
+      </div>
+    );
+  return (
+    <img
+      src={apiFileUrl(media.url)}
+      alt={label}
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      onError={() => setBroken(true)}
+      style={{
+        width: '100%',
+        height: full || single ? 'auto' : '100%',
+        maxHeight: full ? '70vh' : single ? '80vh' : undefined,
+        objectFit: full || single ? 'contain' : 'cover',
+        display: 'block',
+        margin: single ? '0 auto' : undefined,
+      }}
+    />
+  );
 }
 
 function VideoPostMedia({
@@ -162,7 +192,11 @@ export function MediaGrid({
           <li
             key={m.id}
             style={{
-              aspectRatio: media.length === 1 ? '16 / 9' : '1 / 1',
+              // One photo keeps its own shape (no cropping); a video keeps a 16:9 box; several are squares.
+              aspectRatio:
+                media.length === 1 ? (m.kind === 'image' ? undefined : '16 / 9') : '1 / 1',
+              maxHeight: media.length === 1 ? '80vh' : undefined,
+              background: media.length === 1 ? 'var(--ds-surface-2)' : undefined,
               overflow: 'hidden',
               borderRadius: 'var(--ds-radius-md, 8px)',
               position: 'relative',
@@ -188,7 +222,7 @@ export function MediaGrid({
                 height: '100%',
               }}
             >
-              <MediaItem media={m} publicOnly={publicOnly} />
+              <MediaItem media={m} publicOnly={publicOnly} single={media.length === 1} />
               {m.kind === 'video' && (
                 <span
                   aria-hidden="true"

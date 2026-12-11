@@ -100,3 +100,18 @@
     display: none;
   }
 }
+
+/* A photo that could not be loaded: an icon and a short note instead of a broken image. */
+.community-media__missing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ds-space-2);
+  width: 100%;
+  height: 100%;
+  min-height: 160px;
+  background: var(--ds-surface-2);
+  color: var(--ds-text-muted);
+  font-size: var(--ds-font-sm, 0.875rem);
+}

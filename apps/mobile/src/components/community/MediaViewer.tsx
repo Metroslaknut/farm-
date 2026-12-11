@@ -6,8 +6,13 @@ import { useAuth } from '@/auth/AuthProvider';
 import { publicApi } from '@/api/public';
 import { Button, Text } from '@/components/ui';
 import { MobilePlayer } from '@/components/video/MobilePlayer';
+import { appConfig } from '@/config/env';
 import { useT } from '@/i18n';
+import { apiFileUrl } from '@/lib/api-file';
 import { theme } from '@/theme';
+
+/** Community photos uploaded to FARM+ are API paths (`/api/v1/animal-photos/…`): load them from the API host. */
+const fileUrl = (url: string) => apiFileUrl(url, appConfig.apiBaseUrl);
 
 /** Image tiles open a full-screen viewer; videos open in the system player/browser (files stay on external storage). */
 export function MediaStrip({ media }: { media: PostMedia[] }) {
@@ -41,13 +46,13 @@ export function MediaStrip({ media }: { media: PostMedia[] }) {
             onPress={() => {
               if (m.kind === 'image') setIndex(i);
               else if (m.mediaId && m.processingState === 'ready') setPlayingId(m.id);
-              else if (!m.mediaId) void Linking.openURL(m.url);
+              else if (!m.mediaId) void Linking.openURL(fileUrl(m.url));
             }}
             style={[styles.tile, media.length === 1 && styles.tileWide]}
           >
             {m.kind === 'image' ? (
               <Image
-                source={{ uri: m.url }}
+                source={{ uri: fileUrl(m.url) }}
                 style={styles.fill}
                 resizeMode="cover"
                 accessibilityIgnoresInvertColors
@@ -90,7 +95,7 @@ export function MediaStrip({ media }: { media: PostMedia[] }) {
         <View style={styles.viewer}>
           {current && (
             <Image
-              source={{ uri: current.url }}
+              source={{ uri: fileUrl(current.url) }}
               style={styles.full}
               resizeMode="contain"
               accessibilityLabel={current.caption ?? t('media.photo')}

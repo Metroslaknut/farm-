@@ -52,6 +52,8 @@ export const startConversationSchema = z
     message: 'Provide either listingId or productId',
     path: ['listingId'],
   });
+/** Open (or create) the direct conversation with a friend: someone the caller follows and who follows back. */
+export const startDirectConversationSchema = z.object({ userId: objectId }).strict();
 export const sendMessageSchema = z
   .object({ body: messageBody, clientId: z.string().trim().min(8).max(64).optional() })
   .strict();

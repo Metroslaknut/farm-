@@ -118,8 +118,12 @@ export type ChatSide = 'buyer' | 'seller';
 
 export interface ConversationDTO {
   id: string;
+  /** `farm`: a buyer and a farm. `direct`: two people who follow each other (no farm; `farmId`/`farmName` are empty). */
+  kind: 'farm' | 'direct';
   farmId: string;
   farmName: string;
+  /** `direct` only: the other person's user id (to open their profile). */
+  counterpartId: string | null;
   /** Which side the caller is on: the buyer, or the farm's owners/managers. */
   myRole: ChatSide;
   /** The other party as the caller may see them: the buyer's display name, or the farm's name. */
