@@ -271,6 +271,7 @@ export default defineMessages({
 
     'media.photo': 'รูปภาพ',
     'media.video': 'วิดีโอ',
+    'media.unavailable': 'โหลดรูปไม่ได้',
     'media.kind.image': 'รูปภาพ',
     'media.kind.video': 'วิดีโอ',
     'media.attached': 'สื่อที่แนบมา',
@@ -547,6 +548,7 @@ export default defineMessages({
 
     'media.photo': 'Photo',
     'media.video': 'Video',
+    'media.unavailable': 'Photo unavailable',
     'media.kind.image': 'image',
     'media.kind.video': 'video',
     'media.attached': 'Attached media',
