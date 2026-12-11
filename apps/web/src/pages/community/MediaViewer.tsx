@@ -3,6 +3,7 @@ import type { PlaybackInfo, PostMedia } from '@farmplus/shared-types';
 import { Button } from '../../components/ui';
 import { useT } from '../../i18n';
 import { api } from '../../api';
+import { apiFileUrl } from '../../lib/fileUrl';
 import './media-viewer.css';
 
 /** Renders one external media file. Never sends a referrer; images load lazily. */
@@ -20,7 +21,7 @@ export function MediaItem({
   if (media.kind === 'image')
     return (
       <img
-        src={media.url}
+        src={apiFileUrl(media.url)}
         alt={label}
         loading="lazy"
         referrerPolicy="no-referrer"
@@ -48,7 +49,7 @@ function VideoPostMedia({
   publicOnly: boolean;
 }) {
   const t = useT('community');
-  const [src, setSrc] = useState(media.mediaId ? '' : media.url);
+  const [src, setSrc] = useState(media.mediaId ? '' : apiFileUrl(media.url));
   const [visible, setVisible] = useState(full || typeof IntersectionObserver === 'undefined');
   const [error, setError] = useState(false);
   const video = useRef<HTMLVideoElement>(null);

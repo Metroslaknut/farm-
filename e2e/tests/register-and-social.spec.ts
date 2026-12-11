@@ -19,7 +19,8 @@ test('a visitor registers with an email in the browser and lands signed in on "M
 }) => {
   const email = uniqueEmail('register');
   await page.goto('/');
-  await page.getByRole('link', { name: 'สมัครสมาชิก' }).click();
+  // The header's link (the home page's guest box also has one, staging QA 2026-12-10 Q4).
+  await page.getByRole('banner').getByRole('link', { name: 'สมัครสมาชิก' }).click();
   await expect(page).toHaveURL(/\/farms\/register$/);
   await expect(page.getByRole('heading', { name: 'สมัครสมาชิก', level: 1 })).toBeVisible();
 

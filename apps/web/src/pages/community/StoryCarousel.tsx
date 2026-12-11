@@ -22,6 +22,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { Alert, Button, Modal, Select, TextField } from '../../components/ui';
 import { useT } from '../../i18n';
 import { errorMessage } from '../../lib/format';
+import { apiFileUrl } from '../../lib/fileUrl';
 import { resolveUploadUrl, uploadToProvider, type UploadHandle } from '../videos/uploadFile';
 import { validateVideoFile } from '../videos/videoFeed';
 import './stories.css';
@@ -600,11 +601,11 @@ function StoryViewer({
         </header>
         <div className="story-viewer__media">
           {item.kind === 'image' ? (
-            <img src={item.url} alt={item.caption ?? ''} referrerPolicy="no-referrer" />
+            <img src={apiFileUrl(item.url)} alt={item.caption ?? ''} referrerPolicy="no-referrer" />
           ) : (
             <video
               ref={videoRef}
-              src={item.url}
+              src={apiFileUrl(item.url)}
               autoPlay
               muted
               playsInline

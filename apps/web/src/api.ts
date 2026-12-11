@@ -58,5 +58,4 @@ export const api: ApiClient = {
   },
 };
 
-/** URL for a file the API serves itself (paths such as `/api/v1/animal-photos/…`); other URLs are returned unchanged. */
-export const apiFileUrl = (url: string): string => (url.startsWith('/') ? `${baseUrl}${url}` : url);
+export { apiFileUrl } from './lib/fileUrl';

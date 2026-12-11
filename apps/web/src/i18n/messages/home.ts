@@ -45,9 +45,9 @@ export default defineMessages({
     'features.chat.title': 'คุยกับผู้ขายได้',
     'features.chat.text': 'สอบถามรายละเอียดผ่านข้อความในระบบ',
 
-    'signIn.title': 'เข้าสู่ระบบเพื่อดูสินค้าลดราคาและสัตว์ประกาศขาย',
-    'signIn.text': 'สมาชิกเห็นราคา ยื่นข้อเสนอ และสั่งซื้อได้ทันที',
-    'signIn.button': 'เข้าสู่ระบบ',
+    'signIn.title': 'สมัครสมาชิกเพื่อซื้อสินค้าและยื่นข้อเสนอซื้อสัตว์',
+    'signIn.text': 'สมาชิกสั่งซื้อ ยื่นข้อเสนอ แชตกับผู้ขาย และร่วมชุมชนเกษตรกรได้',
+    'signIn.button': 'สมัครสมาชิก',
 
     'about.title': 'แพลตฟอร์มเดียวสำหรับคนทำฟาร์ม',
     'about.text':
@@ -131,9 +131,9 @@ export default defineMessages({
     'features.chat.title': 'Talk to the seller',
     'features.chat.text': 'Ask about the details through in-app messages',
 
-    'signIn.title': 'Sign in to see discounted products and animals for sale',
-    'signIn.text': 'Members see prices, make offers and order straight away',
-    'signIn.button': 'Sign in',
+    'signIn.title': 'Join to buy products and make offers on animals',
+    'signIn.text': 'Members can order, make offers, message sellers and join the farming community',
+    'signIn.button': 'Register',
 
     'about.title': 'One platform for farmers',
     'about.text':

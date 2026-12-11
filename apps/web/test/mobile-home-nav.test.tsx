@@ -115,6 +115,16 @@ describe('phone bottom bar', () => {
     expect(bottomBar().queryByRole('link', { name: 'Videos' })).toBeNull();
   });
 
+  it('a visitor gets Shop instead of Notifications (the tab only led to sign-in)', () => {
+    phoneWidth();
+    renderAs(<SiteHeader />, { status: 'anonymous', route: '/' });
+    const names = Array.from(
+      document.querySelectorAll('.site-mobile-tabs > a, .site-mobile-tabs > button'),
+    ).map((el) => el.getAttribute('aria-label'));
+    expect(names).toEqual(['Home', 'Livestock market', 'Community', 'Shop', 'Menu']);
+    expect(bottomBar().getByRole('link', { name: 'Shop' }).getAttribute('href')).toBe('/shop');
+  });
+
   it.each(['/community', '/community/groups', '/videos', '/videos/watch/v1', '/live/abc'])(
     'highlights Community on %s',
     (route) => {

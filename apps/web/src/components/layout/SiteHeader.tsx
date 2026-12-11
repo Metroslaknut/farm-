@@ -443,15 +443,23 @@ export function SiteHeader({ community = false }: { community?: boolean } = {}) 
             </span>
             <span>{t('nav.community')}</span>
           </Link>
-          <NavLink to="/notifications" aria-label={t('nav.notifications')}>
-            <Icon name="bell" size={20} />
-            <span>{t('nav.notifications')}</span>
-            {counts.notifications > 0 && (
-              <span className="site-mobile-tabs__badge">
-                {counts.notifications > 99 ? '99+' : counts.notifications}
-              </span>
-            )}
-          </NavLink>
+          {/* Visitors have no notifications (the tab only led to sign-in): they get the shop instead (staging QA Q7). */}
+          {signedIn ? (
+            <NavLink to="/notifications" aria-label={t('nav.notifications')}>
+              <Icon name="bell" size={20} />
+              <span>{t('nav.notifications')}</span>
+              {counts.notifications > 0 && (
+                <span className="site-mobile-tabs__badge">
+                  {counts.notifications > 99 ? '99+' : counts.notifications}
+                </span>
+              )}
+            </NavLink>
+          ) : (
+            <NavLink to="/shop" aria-label={t('nav.shop')}>
+              <Icon name="store" size={20} />
+              <span>{t('nav.shop')}</span>
+            </NavLink>
+          )}
           {/* The phone's menu button: the welcome tour's "Menu" step points here (the bar's own is hidden on phones). */}
           <button
             type="button"

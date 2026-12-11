@@ -45,9 +45,20 @@ export default function ProductPage() {
   const [msg, setMsg] = useState<{ tone: 'danger' | 'success'; text: string }>();
   const [busy, setBusy] = useState(false);
   const gate = useSignInGate();
-  usePageMeta(product.data?.product.title, product.data?.product.description ?? undefined);
+  usePageMeta(
+    product.data?.product.title ?? (product.error ? t('browse.title') : undefined),
+    product.data?.product.description ?? undefined,
+  );
 
-  if (product.error) return <Alert tone="danger">{product.error}</Alert>;
+  if (product.error)
+    return (
+      <div className="ds-stack">
+        <Alert tone="danger">{product.error}</Alert>
+        <p>
+          <Link to="/shop">{t('backToShop')}</Link>
+        </p>
+      </div>
+    );
   if (product.loading && !product.data) return <p role="status">{t('loading')}</p>;
   const p = product.data?.product;
   if (!p) return null;

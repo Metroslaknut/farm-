@@ -23,6 +23,12 @@ export default function SignInPage() {
   const [needsCode, setNeedsCode] = useState(state?.mfa === true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  /** Empty boxes are flagged under the box itself before anything is sent (staging QA Q8). */
+  const [missing, setMissing] = useState<{
+    identifier?: boolean;
+    password?: boolean;
+    code?: boolean;
+  }>({});
   // ACCOUNT_NOT_VERIFIED: offer to send the verification link / code again from here (POST /auth/verify/resend).
   const [unverified, setUnverified] = useState(false);
   const [resending, setResending] = useState(false);
@@ -33,6 +39,11 @@ export default function SignInPage() {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    const empty = needsCode
+      ? { code: !code.trim() }
+      : { identifier: !identifier.trim(), password: !password };
+    setMissing(empty);
+    if (Object.values(empty).some(Boolean)) return;
     setBusy(true);
     setError(undefined);
     setNotice(undefined);
@@ -94,7 +105,11 @@ export default function SignInPage() {
           <TextField
             label={t('signIn.code')}
             value={code}
-            onChange={(e) => setCode(e.target.value)}
+            onChange={(e) => {
+              setCode(e.target.value);
+              setMissing((m) => ({ ...m, code: false }));
+            }}
+            error={missing.code ? t('signIn.errCode') : undefined}
             autoComplete="one-time-code"
             inputMode="numeric"
             required
@@ -104,14 +119,22 @@ export default function SignInPage() {
             <TextField
               label={t('signIn.identifier')}
               value={identifier}
-              onChange={(e) => setIdentifier(e.target.value)}
+              onChange={(e) => {
+                setIdentifier(e.target.value);
+                setMissing((m) => ({ ...m, identifier: false }));
+              }}
+              error={missing.identifier ? t('signIn.errIdentifier') : undefined}
               autoComplete="username"
               required
             />
             <PasswordField
               label={t('signIn.password')}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setMissing((m) => ({ ...m, password: false }));
+              }}
+              error={missing.password ? t('signIn.errPassword') : undefined}
               autoComplete="current-password"
               required
             />
