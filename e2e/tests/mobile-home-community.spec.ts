@@ -35,7 +35,8 @@ test.describe('phone (375 × 812)', () => {
       'Home',
       'Livestock market',
       'Community',
-      'Notifications',
+      // A visitor has no notifications, so the fourth tab is the shop (staging QA 2026-12-10 Q7).
+      'Shop',
     ]);
     await bar.getByRole('link', { name: 'Community' }).click();
     await expect(page).toHaveURL(/\/community$/);

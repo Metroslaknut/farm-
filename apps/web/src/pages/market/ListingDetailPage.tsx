@@ -38,9 +38,21 @@ export default function ListingDetailPage() {
   const [busy, setBusy] = useState(false);
   const [fav, setFav] = useState<FavoriteResult>();
   const gate = useSignInGate();
-  usePageMeta(data?.listing.title, data?.listing.description ?? undefined);
+  usePageMeta(
+    data?.listing.title ?? (error ? t('browse.title') : undefined),
+    data?.listing.description ?? undefined,
+  );
 
-  if (error) return <Alert tone="danger">{error}</Alert>;
+  // A wrong or removed listing: say so and offer a way back (staging QA Q11).
+  if (error)
+    return (
+      <div className="ds-stack">
+        <Alert tone="danger">{error}</Alert>
+        <p>
+          <Link to="/market">{t('detail.backToMarket')}</Link>
+        </p>
+      </div>
+    );
   if (loading && !data) return <p role="status">{t('loading')}</p>;
   const l = data?.listing;
   if (!l) return null;

@@ -127,8 +127,12 @@ describe('home page (storefront structure)', () => {
     expect(await screen.findByRole('heading', { name: 'หมวดหมู่สินค้า' })).toBeTruthy();
     expect(screen.getByRole('region', { name: 'สินค้าลดราคา' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'ราคาจากผู้ขายโดยตรง' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'เข้าสู่ระบบ' }).getAttribute('href')).toBe(
-      '/farms/sign-in',
+    // Guests already see prices and listings: the box invites them to register to buy (staging QA 2026-12-10 Q4).
+    expect(
+      screen.getByRole('heading', { name: 'สมัครสมาชิกเพื่อซื้อสินค้าและยื่นข้อเสนอซื้อสัตว์' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'สมัครสมาชิก' }).getAttribute('href')).toBe(
+      '/farms/register',
     );
     expect(screen.getByRole('heading', { name: 'แพลตฟอร์มเดียวสำหรับคนทำฟาร์ม' })).toBeTruthy();
     // Only public catalogue reads; never the member community feed, the cart or anything personal.
@@ -282,13 +286,13 @@ describe('language switch (TH | EN)', () => {
     );
     expect(screen.getByRole('heading', { name: 'เลือกดูตามหมวดหมู่' })).toBeTruthy();
     expect(screen.getByRole('region', { name: 'ข่าวสารและโปรโมชัน' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'เข้าสู่ระบบ' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'สมัครสมาชิก' })).toBeTruthy();
 
     act(() => setLocale('en'));
     expect(screen.getByRole('heading', { name: 'Browse by category' })).toBeTruthy();
     expect(screen.getByRole('region', { name: 'News and promotions' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe(
-      '/farms/sign-in',
+    expect(screen.getByRole('link', { name: 'Register' }).getAttribute('href')).toBe(
+      '/farms/register',
     );
     expect(screen.getByRole('button', { name: 'Next slide' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'เลือกดูตามหมวดหมู่' })).toBeNull();

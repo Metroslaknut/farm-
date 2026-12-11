@@ -89,7 +89,6 @@ export default defineMessages({
     'guest.loginTitle': 'เข้าสู่ระบบเพื่อร่วมชุมชน',
     'guest.loginPrompt':
       'คุณอ่านโพสต์สาธารณะได้ การสร้างโพสต์ ถูกใจ และแสดงความคิดเห็นต้องเข้าสู่ระบบก่อน',
-    'guest.login': 'เข้าสู่ระบบ',
     'home.liveNow': 'กำลังไลฟ์',
     'home.liveBadge': 'สด',
     'stories.title': 'สตอรี่',
@@ -367,7 +366,6 @@ export default defineMessages({
     'groups.archive': 'Archive group',
     'guest.loginTitle': 'Sign in to join the community',
     'guest.loginPrompt': 'You can read public posts. Sign in to post, like, or comment.',
-    'guest.login': 'Sign in',
     'home.liveNow': 'Live now',
     'home.liveBadge': 'LIVE',
     'stories.title': 'Stories',

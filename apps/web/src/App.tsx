@@ -131,7 +131,7 @@ function DesktopHome() {
               <h2 id="home-signin-title">{t('signIn.title')}</h2>
               <p>{t('signIn.text')}</p>
             </div>
-            <Link to="/farms/sign-in" className="home-btn home-btn--light">
+            <Link to="/farms/register" className="home-btn home-btn--light">
               {t('signIn.button')}
             </Link>
           </section>

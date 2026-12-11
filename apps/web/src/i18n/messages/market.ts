@@ -146,6 +146,7 @@ export default defineMessages({
     'browse.err.maxPrice': 'กรอกราคาสูงสุดเป็นตัวเลข เช่น 90000',
     'browse.err.range': 'ราคาต่ำสุดสูงกว่าราคาสูงสุด',
     'browse.title': 'ตลาดซื้อขายสัตว์',
+    'detail.backToMarket': '← กลับไปตลาดสัตว์',
     'browse.metaDescription':
       'ซื้อขายวัว ควาย แพะ และสัตว์เลี้ยงจากฟาร์มทั่วประเทศ ดูราคา สายพันธุ์ และจังหวัดของผู้ขาย แล้วส่งข้อเสนอได้ทันที',
     'browse.saved': 'ที่บันทึกไว้',
@@ -658,6 +659,7 @@ export default defineMessages({
     'browse.err.maxPrice': 'Enter the highest price as a number, e.g. 90000',
     'browse.err.range': 'The lowest price is above the highest price',
     'browse.title': 'Animal marketplace',
+    'detail.backToMarket': '← Back to the marketplace',
     'browse.metaDescription':
       'Buy and sell cattle, buffalo, goats and other livestock from farms across Thailand: prices, breeds and the seller’s province, and make an offer.',
     'browse.saved': 'Saved',

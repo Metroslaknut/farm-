@@ -9,8 +9,10 @@ import {
   type PostDTO,
 } from '@farmplus/shared-types';
 import { api } from '../../api';
-import { Alert, Button, Modal, Select, TextField } from '../../components/ui';
+import { Alert, Button, Select, TextField } from '../../components/ui';
 import { useAuth } from '../../auth/AuthContext';
+import { SignInPrompt } from '../../components/auth/SignInPrompt';
+import { buttonClass } from '../../components/ui/Button';
 import { CommunityComposer } from './CommunityComposer';
 import { useT } from '../../i18n';
 import { PostCard } from './PostCard';
@@ -265,7 +267,7 @@ export default function FeedPage() {
               <Button variant="primary" onClick={() => openComposer.current?.()}>
                 {t('feed.writeFirst')}
               </Button>
-              <Link className="ds-button ds-button--secondary" to="/community/groups">
+              <Link className={buttonClass()} to="/community/groups">
                 {t('feed.browseGroups')}
               </Link>
             </div>
@@ -317,25 +319,12 @@ export default function FeedPage() {
           </section>
         )}
       </aside>
-      <Modal
+      <SignInPrompt
         open={loginPrompt}
         onClose={() => setLoginPrompt(false)}
         title={t('guest.loginTitle')}
-        footer={
-          <>
-            <Button onClick={() => setLoginPrompt(false)}>{t('common.cancel')}</Button>
-            <Link
-              className="ds-button ds-button--primary"
-              to="/farms/sign-in"
-              state={{ from: '/community' }}
-            >
-              {t('guest.login')}
-            </Link>
-          </>
-        }
-      >
-        <p>{t('guest.loginPrompt')}</p>
-      </Modal>
+        body={t('guest.loginPrompt')}
+      />
     </div>
   );
 }
