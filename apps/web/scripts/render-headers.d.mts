@@ -19,4 +19,6 @@ export function buildHeaders(options: {
   headers: string;
   redirects: string;
   csp: string;
+  /** The `/*` security headers plus `Cache-Control: no-cache`, for pages the web Worker builds itself. */
+  workerHeaders: Record<string, string>;
 };

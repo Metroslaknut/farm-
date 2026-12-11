@@ -11,6 +11,7 @@ import {
   REPORT_REASONS,
   REPORT_STATUSES,
   REPORT_TARGETS,
+  SHARE_PLATFORMS,
 } from '@farmplus/shared-types';
 import { CONTROL_CHARS_MESSAGE, noControlChars } from './text';
 
@@ -174,6 +175,8 @@ export const reactionSchema = z.object({ type: z.enum(REACTION_TYPES).default('l
 export const pollVoteSchema = z
   .object({ optionIds: z.array(z.string().min(1).max(64)).min(1).max(6) })
   .strict();
+
+export const recordShareSchema = z.object({ platform: z.enum(SHARE_PLATFORMS) }).strict();
 
 export const sharePostSchema = z
   .object({

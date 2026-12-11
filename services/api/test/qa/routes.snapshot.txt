@@ -144,6 +144,7 @@ GET /api/v1/permissions
 GET /api/v1/posts
 GET /api/v1/posts/:id
 GET /api/v1/posts/:id/comments
+GET /api/v1/posts/:id/public
 GET /api/v1/posts/hashtags/trending
 GET /api/v1/posts/public
 GET /api/v1/ready
@@ -374,6 +375,7 @@ POST /api/v1/posts/:id/reactions
 POST /api/v1/posts/:id/reports
 POST /api/v1/posts/:id/saved
 POST /api/v1/posts/:id/share
+POST /api/v1/posts/:id/shares
 POST /api/v1/posts/photos
 POST /api/v1/registrations
 POST /api/v1/shipping/quotes

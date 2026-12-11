@@ -14,8 +14,9 @@ export default function CommunityApp() {
         <Route index element={<FeedPage />} />
         <Route path="groups" element={<GroupsPage />} />
         <Route path="groups/:id" element={<GroupDetailPage />} />
+        {/* Open to guests: a shared link's landing page (public posts; others ask to sign in). */}
+        <Route path="posts/:id" element={<PostDetailPage />} />
         <Route element={<RequireSignIn />}>
-          <Route path="posts/:id" element={<PostDetailPage />} />
           <Route path="users/:id" element={<ProfilePage />} />
         </Route>
       </Route>

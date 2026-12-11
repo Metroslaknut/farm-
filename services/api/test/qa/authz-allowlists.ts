@@ -43,6 +43,8 @@ export const PUBLIC_ANONYMOUS: Record<string, string> = {
     'device-uploaded animal photo for <img> tags (no token possible); the 192-bit random key is the capability, images only',
   'GET /api/v1/posts/public':
     'public read-only community feed; published public posts only, optional viewer state, rate limited',
+  'GET /api/v1/posts/:id/public':
+    'one public post for a shared link and the web link preview: published public posts outside groups only (others 404, indistinguishable from missing), public author fields only, rate limited',
   'GET /api/v1/posts/:id/comments':
     'public post comments read: visitors see comments of published public posts outside groups only (others 404), no viewer state, rate limited; writing needs sign-in',
   'GET /api/v1/stories/public':

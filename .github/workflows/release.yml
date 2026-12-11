@@ -237,7 +237,8 @@ jobs:
           accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           wranglerVersion: '4.165.0'
           workingDirectory: apps/web
-          command: deploy --env ${{ inputs.environment }} --message "release ${{ needs.build.outputs.full_sha }}"
+          # API_ORIGIN: where the Worker reads a shared post for its link preview (worker/og.mjs).
+          command: deploy --env ${{ inputs.environment }} --var API_ORIGIN:${{ vars.API_BASE_URL }} --message "release ${{ needs.build.outputs.full_sha }}"
 
   verify:
     name: Verify the deployed environment
