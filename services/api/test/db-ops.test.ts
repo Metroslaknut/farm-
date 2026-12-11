@@ -205,6 +205,79 @@ describe('migrations', () => {
   });
 });
 
+describe('0007 live session host index', () => {
+  it('replaces the plain hostId_1 with the declared unique partial index, idempotently, keeping the documents', async () => {
+    const { MIGRATIONS, LIVE_ACTIVE_STATES_0007 } = await import('../src/db/migrations');
+    const { ACTIVE_LIVE_STATES, LiveSession } = await import('../src/models/live-session.model');
+    expect(LIVE_ACTIVE_STATES_0007).toEqual(ACTIVE_LIVE_STATES);
+    const migration = MIGRATIONS.find((m) => m.id === '0007-live-session-one-active-per-host')!;
+    const target = freshDb();
+    const sessions = target.collection('live_sessions');
+    const host = new mongoose.Types.ObjectId();
+    await sessions.insertMany([
+      { hostId: host, state: 'live' },
+      { hostId: host, state: 'ended' },
+      { hostId: host, state: 'ended' },
+    ]);
+    await sessions.createIndex({ hostId: 1 }); // what older deployments have
+    const log: string[] = [];
+    await migration.up({ db: target, log: (m) => log.push(m) });
+    await migration.up({ db: target, log: (m) => log.push(m) });
+    expect(log).toEqual([
+      'dropped the old hostId_1 index',
+      'created unique partial hostId_1',
+      'hostId_1 is already unique per active session',
+    ]);
+    const index = (await sessions.indexes()).find((i) => i.name === 'hostId_1')!;
+    const [, declared] = LiveSession.schema
+      .indexes()
+      .find(([key, options]) => JSON.stringify(key) === '{"hostId":1}' && options.unique)!;
+    expect(index.unique).toBe(true);
+    expect(index.partialFilterExpression).toEqual(declared.partialFilterExpression);
+    expect(await sessions.countDocuments()).toBe(3);
+    await expect(sessions.insertOne({ hostId: host, state: 'created' })).rejects.toThrow(
+      /duplicate/,
+    );
+  });
+
+  it('also replaces the earlier unique index that left out "scheduled" sessions', async () => {
+    const { MIGRATIONS, LIVE_ACTIVE_STATES_0007 } = await import('../src/db/migrations');
+    const migration = MIGRATIONS.find((m) => m.id === '0007-live-session-one-active-per-host')!;
+    const target = freshDb();
+    const sessions = target.collection('live_sessions');
+    await sessions.createIndex(
+      { hostId: 1 },
+      {
+        unique: true,
+        partialFilterExpression: { state: { $in: ['created', 'live', 'interrupted'] } },
+      },
+    );
+    const log: string[] = [];
+    await migration.up({ db: target, log: (m) => log.push(m) });
+    expect(log).toEqual(['dropped the old hostId_1 index', 'created unique partial hostId_1']);
+    const index = (await sessions.indexes()).find((i) => i.name === 'hostId_1')!;
+    expect(index.partialFilterExpression).toEqual({ state: { $in: LIVE_ACTIVE_STATES_0007 } });
+  });
+
+  it('refuses (and drops nothing) when a host already has two sessions that are not over', async () => {
+    const { MIGRATIONS } = await import('../src/db/migrations');
+    const migration = MIGRATIONS.find((m) => m.id === '0007-live-session-one-active-per-host')!;
+    const target = freshDb();
+    const sessions = target.collection('live_sessions');
+    const host = new mongoose.Types.ObjectId();
+    await sessions.insertMany([
+      { hostId: host, state: 'live' },
+      { hostId: host, state: 'interrupted' },
+    ]);
+    await sessions.createIndex({ hostId: 1 });
+    await expect(migration.up({ db: target, log: () => undefined })).rejects.toThrow(
+      /more than one session/,
+    );
+    const index = (await sessions.indexes()).find((i) => i.name === 'hostId_1')!;
+    expect(index.unique).toBeUndefined();
+  });
+});
+
 describe('backup and restore', () => {
   const fingerprintOf = async (d: mongoose.mongo.Db, name: string) =>
     JSON.stringify(await d.collection(name).find({}).sort({ _id: 1 }).toArray(), (_k, v) =>
