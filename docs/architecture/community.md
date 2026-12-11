@@ -74,7 +74,19 @@ system share sheet: copy link + download + instructions), "another app" (`naviga
 `POST /posts/:id/shares` (`post_shares`, unique `(postId, userId, platform, day)`): `shareCount` goes up once per user,
 post, platform and UTC day; guests' shares are not counted. `/community/posts/:id` is open to guests (public read; other
 posts ask them to sign in) and gets link-preview tags from the web Worker (`apps/web/worker/og.mjs`, see
-`docs/ops/deploy-render-cloudflare.md`). Brand marks: Simple Icons (CC0), unaltered, in brand colours. The feeds are served by the `post_feed_recent` / `post_feed_engagement`
+`docs/ops/deploy-render-cloudflare.md`). Brand marks: Simple Icons (CC0), unaltered, in brand colours.
+
+**Friends** are mutual follows (decided 2026-12-11; follows still drive the feeds). From the caller's side a person is
+`none`, `requested` (you follow them), `incoming` (they follow you: a friend request) or `friend` (both); "Add friend" /
+"Accept" follow, "Cancel request" / "Unfriend" unfollow. Declining sets `follows.declinedAt` on their follow: the request
+leaves the list, the follow stays (index `(followeeId, createdAt, _id)`). A follow back notifies
+`social.friend_accepted` instead of `social.follower_new`. `GET /users/search` matches display names and the names of
+farms people own (escaped, case-insensitive, ≥ 2 characters, 2 s max, rate limited), never e-mail or phone; it returns
+public fields, the owned farm's name and province, and the relationship, and leaves out suspended accounts, yourself and
+both sides of a person-to-person chat block. Web: the chat panel has one search box (chats by name or last message,
+friends by name; 300 ms debounce, matches marked), a "Friend requests" block with a count badge on the Friends tab,
+"➕ Add friend" (`FindFriendsDialog`), `FriendActions` on profiles (adds `followsYou` to the profile) and "👤 Add friend" in
+a post's ⋯ menu. The feeds are served by the `post_feed_recent` / `post_feed_engagement`
 indexes (migration `0006`; `test/qa/query-plans.test.ts` fails on a COLLSCAN or in-memory SORT).
 
 Poll ballots are stored once per `(postId, userId)` with selected option IDs. Existing single-option vote records are
@@ -107,6 +119,9 @@ through the documented release process before enabling this deployment.
 | POST             | `/posts/:id/share`                            | create a captioned post linking to the original   |
 | POST             | `/posts/:id/shares`                           | share sheet: record a share (`platform`)          |
 | GET              | `/posts/:id/public`                           | one public post, also for guests (else 404)       |
+| GET              | `/users/search?q=`                            | add-friend search (name / owned farm name)        |
+| GET              | `/users/me/friend-requests`                   | followers not followed back (not declined)        |
+| POST             | `/users/me/friend-requests/:userId/decline`   | hide a request (their follow stays)               |
 | GET / POST       | `/posts/:id/comments`                         | list (`?parentId`) / create (`{body, parentId?}`) |
 | PATCH / DELETE   | `/comments/:id`                               | author only                                       |
 | POST / DELETE    | `/comments/:id/reactions`                     |                                                   |

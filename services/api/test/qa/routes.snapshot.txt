@@ -166,7 +166,9 @@ GET /api/v1/users/:id
 GET /api/v1/users/:id/profile
 GET /api/v1/users/:id/roles
 GET /api/v1/users/me
+GET /api/v1/users/me/friend-requests
 GET /api/v1/users/me/friends
+GET /api/v1/users/search
 GET /api/v1/videos
 GET /api/v1/videos/:id
 GET /api/v1/videos/:id/comments
@@ -395,6 +397,7 @@ POST /api/v1/stories/:id/replies
 POST /api/v1/stories/:id/views
 POST /api/v1/users/:id/follow
 POST /api/v1/users/:id/roles
+POST /api/v1/users/me/friend-requests/:userId/decline
 POST /api/v1/videos/:id/comments
 POST /api/v1/videos/:id/reactions
 POST /api/v1/videos/:id/refresh

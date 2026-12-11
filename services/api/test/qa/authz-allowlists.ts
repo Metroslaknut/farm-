@@ -107,6 +107,10 @@ export const SELF_SERVICE_REASONS: Record<string, string> = {
     "contextual tips for the caller's own situation (farm tips only with ?farmId= the caller can see, else 404)",
   'GET /api/v1/users/me/friends':
     "the caller's own mutual follows (scoped to userId from the token; public author card only: id, name, avatar)",
+  'GET /api/v1/users/me/friend-requests':
+    "the caller's own followers who are not followed back (scoped to userId from the token; public author card only)",
+  'POST /api/v1/users/me/friend-requests/:userId/decline':
+    "marks a follow OF the caller as declined (filter includes followeeId = caller); never touches anyone else's edge; idempotent",
   'DELETE /api/v1/users/:id/follow':
     'unfollow: removes only the caller’s own follow edge; idempotent, reveals nothing',
   'GET /api/v1/registrations/mine': "the caller's own seller/farm registration requests",

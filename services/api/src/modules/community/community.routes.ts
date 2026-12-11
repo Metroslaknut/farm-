@@ -11,6 +11,7 @@ import {
   sharePostSchema,
   updateCommentSchema,
   updatePostSchema,
+  userSearchQuerySchema,
 } from '@farmplus/validation';
 import type { AppContext } from '../../context';
 import { parse, requireActor } from '../../lib/http';
@@ -19,6 +20,7 @@ import { authenticate, authenticateOptional } from '../../middleware/authenticat
 import { rateLimits } from '../../middleware/rate-limit';
 import { createComment, deleteComment, listComments, updateComment } from './comments.service';
 import { follow, listFriends, profileOf, unfollow } from './follows.service';
+import { declineFriendRequest, listFriendRequests, searchUsers } from './friends.service';
 import { reportContent } from './moderation.service';
 import {
   createPost,
@@ -218,6 +220,21 @@ export function mountUserCommunityRoutes(router: Router, ctx: AppContext): void 
   router.get(
     '/me/friends',
     handler((req) => listFriends(requireActor(req))),
+  );
+  // People who follow the caller and wait for a follow back; declining hides one (their follow stays).
+  router.get(
+    '/me/friend-requests',
+    handler((req) => listFriendRequests(requireActor(req))),
+  );
+  router.post('/me/friend-requests/:userId/decline', limits.follow, async (req, res) => {
+    await declineFriendRequest(requireActor(req), id(req, 'userId'));
+    res.status(204).end();
+  });
+  // "Add friend" search: name or farm name, public fields only, rate limited.
+  router.get(
+    '/search',
+    limits.assistant,
+    handler((req) => searchUsers(requireActor(req), parse(userSearchQuerySchema, req.query).q)),
   );
   router.get(
     '/:id/profile',

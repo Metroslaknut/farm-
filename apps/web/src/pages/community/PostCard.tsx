@@ -203,6 +203,17 @@ export function PostCard({
     }
   };
 
+  // "Add friend" = follow the author (friends are mutual follows); shown until you follow them.
+  const addFriend = async () => {
+    if (readOnly) return onLoginRequired?.();
+    setError(undefined);
+    try {
+      await api.request('POST', `/users/${post.author.id}/follow`);
+      onChange({ ...post, viewer: { ...post.viewer, followsAuthor: true } });
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
   const saveItem = {
     id: 'save',
     label: `🔖 ${t(post.viewer.saved ? 'post.unsave' : 'post.save')}`,
@@ -232,6 +243,15 @@ export function PostCard({
           onSelect: () => setReport(true),
         },
         saveItem,
+        ...(post.viewer.followsAuthor
+          ? []
+          : [
+              {
+                id: 'friend',
+                label: `👤 ${t('friends.add')}`,
+                onSelect: () => void addFriend(),
+              },
+            ]),
         {
           id: 'hide',
           label: t('post.hide'),

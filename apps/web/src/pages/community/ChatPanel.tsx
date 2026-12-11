@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { REALTIME_EVENTS, type ConversationDTO, type PublicAuthor } from '@farmplus/shared-types';
+import {
+  REALTIME_EVENTS,
+  type ConversationDTO,
+  type FriendRequestDTO,
+  type PublicAuthor,
+} from '@farmplus/shared-types';
 import { api } from '../../api';
 import { useAuth } from '../../auth/AuthContext';
 import { Alert, Button } from '../../components/ui';
@@ -10,6 +15,9 @@ import { errorMessage } from '../../lib/format';
 import { useInbox } from '../../lib/inbox';
 import { Thread } from '../inbox/MessagesPage';
 import { useDateFormat } from './localize';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { FindFriendsDialog } from './FindFriendsDialog';
+import { Highlight } from './Highlight';
 import './chat-panel.css';
 
 type Tab = 'chats' | 'friends';
@@ -50,6 +58,23 @@ function SignedInPanel() {
   const [friends, setFriends] = useState<PublicAuthor[]>();
   const [error, setError] = useState<string>();
   const [starting, setStarting] = useState<string>();
+  const [requests, setRequests] = useState<{ items: FriendRequestDTO[]; total: number }>();
+  const [answering, setAnswering] = useState<string>();
+  const [findOpen, setFindOpen] = useState(false);
+  // One search box under the tabs: chats by name or last message, friends by name (round 2 task 7).
+  const [searchText, setSearchText] = useState('');
+  const query = useDebouncedValue(searchText.trim(), 300);
+  const needle = query.toLocaleLowerCase();
+  const shownConvs = needle
+    ? convs?.filter(
+        (c) =>
+          c.counterpartName.toLocaleLowerCase().includes(needle) ||
+          (c.lastMessage?.preview ?? '').toLocaleLowerCase().includes(needle),
+      )
+    : convs;
+  const shownFriends = needle
+    ? friends?.filter((f) => f.displayName.toLocaleLowerCase().includes(needle))
+    : friends;
 
   const loadChats = useCallback(async () => {
     try {
@@ -71,6 +96,36 @@ function SignedInPanel() {
       setError(errorMessage(e));
     }
   }, []);
+
+  const loadRequests = useCallback(async () => {
+    try {
+      setRequests(
+        await api.request<{ items: FriendRequestDTO[]; total: number }>(
+          'GET',
+          '/users/me/friend-requests',
+        ),
+      );
+    } catch {
+      // the badge is a nicety: the friends list still works without it
+    }
+  }, []);
+  useEffect(() => {
+    void Promise.resolve().then(() => loadRequests());
+  }, [loadRequests, counts.notifications]);
+  // Accept = follow back (now friends); decline = the request leaves the list (their follow stays).
+  const answer = async (userId: string, accept: boolean) => {
+    setAnswering(userId);
+    setError(undefined);
+    try {
+      if (accept) await api.request('POST', `/users/${userId}/follow`);
+      else await api.request('POST', `/users/me/friend-requests/${userId}/decline`);
+      await Promise.all([loadRequests(), accept ? loadFriends() : undefined]);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setAnswering(undefined);
+    }
+  };
 
   // The list follows the unread counter (it changes on every new message, also from other tabs and devices).
   useEffect(() => {
@@ -114,7 +169,10 @@ function SignedInPanel() {
           type="button"
           role="tab"
           aria-selected={tab === 'chats'}
-          onClick={() => setTab('chats')}
+          onClick={() => {
+            setTab('chats');
+            setSearchText('');
+          }}
         >
           {t('chat.tabChats')}
           {unread > 0 && (
@@ -127,11 +185,33 @@ function SignedInPanel() {
           type="button"
           role="tab"
           aria-selected={tab === 'friends'}
-          onClick={() => setTab('friends')}
+          onClick={() => {
+            setTab('friends');
+            setSearchText('');
+          }}
         >
           {t('chat.tabFriends')}
+          {!!requests?.total && (
+            <span
+              className="chat-panel__badge"
+              aria-label={t('friends.requestsCount', { count: requests.total })}
+            >
+              {requests.total > 99 ? '99+' : requests.total}
+            </span>
+          )}
         </button>
       </div>
+      <label className="chat-panel__search">
+        <span className="ds-sr-only">
+          {t(tab === 'chats' ? 'friends.searchChats' : 'friends.searchFriends')}
+        </span>
+        <input
+          type="search"
+          value={searchText}
+          placeholder={t(tab === 'chats' ? 'friends.searchChats' : 'friends.searchFriends')}
+          onChange={(event) => setSearchText(event.target.value)}
+        />
+      </label>
       {error && <Alert tone="danger">{error}</Alert>}
       <div className="chat-panel__list" role="tabpanel">
         {tab === 'chats' ? (
@@ -141,9 +221,11 @@ function SignedInPanel() {
             </p>
           ) : convs.length === 0 ? (
             <p className="chat-panel__muted">{t('chat.empty')}</p>
+          ) : !shownConvs?.length ? (
+            <p className="chat-panel__muted">{t('friends.noMatch', { q: query })}</p>
           ) : (
             <ul aria-label={t('chat.tabChats')}>
-              {convs.map((c) => (
+              {shownConvs.map((c) => (
                 <li key={c.id}>
                   <button
                     type="button"
@@ -156,9 +238,15 @@ function SignedInPanel() {
                       {c.counterpartName.slice(0, 1)}
                     </span>
                     <span className="chat-panel__text">
-                      <span className="chat-panel__name">{c.counterpartName}</span>
+                      <span className="chat-panel__name">
+                        <Highlight text={c.counterpartName} query={query} />
+                      </span>
                       <span className="chat-panel__preview">
-                        {c.lastMessage ? c.lastMessage.preview : t('chat.noMessages')}
+                        {c.lastMessage ? (
+                          <Highlight text={c.lastMessage.preview} query={query} />
+                        ) : (
+                          t('chat.noMessages')
+                        )}
                       </span>
                     </span>
                     <span className="chat-panel__meta">
@@ -177,34 +265,86 @@ function SignedInPanel() {
               ))}
             </ul>
           )
-        ) : friends === undefined ? (
-          <p role="status" className="chat-panel__muted">
-            {t('common.loading')}
-          </p>
-        ) : friends.length === 0 ? (
-          <p className="chat-panel__muted">{t('chat.friendsEmpty')}</p>
         ) : (
-          <ul aria-label={t('chat.tabFriends')}>
-            {friends.map((f) => (
-              <li key={f.id} className="chat-panel__friend">
-                <Link to={`/community/users/${f.id}`} className="chat-panel__friend-link">
-                  <span className="chat-panel__avatar" aria-hidden="true">
-                    {f.displayName.slice(0, 1)}
-                  </span>
-                  <span className="chat-panel__name">{f.displayName}</span>
-                </Link>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-label={t('chat.message', { name: f.displayName })}
-                  loading={starting === f.id}
-                  onClick={() => void startChat(f)}
-                >
-                  <span aria-hidden="true">💬</span>
-                </Button>
-              </li>
-            ))}
-          </ul>
+          <>
+            <div className="chat-panel__friends-head">
+              <Button size="sm" variant="ghost" onClick={() => setFindOpen(true)}>
+                ➕ {t('friends.add')}
+              </Button>
+            </div>
+            {!!requests?.items.length && !query && (
+              <section aria-label={t('friends.requests')} className="chat-panel__requests">
+                <h3 className="chat-panel__subtitle">
+                  {t('friends.requests')}{' '}
+                  <span className="chat-panel__muted">{requests.total}</span>
+                </h3>
+                <ul>
+                  {requests.items.map((r) => (
+                    <li key={r.user.id} className="chat-panel__friend">
+                      <Link
+                        to={`/community/users/${r.user.id}`}
+                        className="chat-panel__friend-link"
+                      >
+                        <span className="chat-panel__avatar" aria-hidden="true">
+                          {r.user.displayName.slice(0, 1)}
+                        </span>
+                        <span className="chat-panel__name">{r.user.displayName}</span>
+                      </Link>
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        loading={answering === r.user.id}
+                        onClick={() => void answer(r.user.id, true)}
+                      >
+                        {t('friends.accept')}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={answering === r.user.id}
+                        onClick={() => void answer(r.user.id, false)}
+                      >
+                        {t('friends.decline')}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {friends === undefined ? (
+              <p role="status" className="chat-panel__muted">
+                {t('common.loading')}
+              </p>
+            ) : friends.length === 0 ? (
+              <p className="chat-panel__muted">{t('chat.friendsEmpty')}</p>
+            ) : !shownFriends?.length ? (
+              <p className="chat-panel__muted">{t('friends.noMatch', { q: query })}</p>
+            ) : (
+              <ul aria-label={t('chat.tabFriends')}>
+                {shownFriends.map((f) => (
+                  <li key={f.id} className="chat-panel__friend">
+                    <Link to={`/community/users/${f.id}`} className="chat-panel__friend-link">
+                      <span className="chat-panel__avatar" aria-hidden="true">
+                        {f.displayName.slice(0, 1)}
+                      </span>
+                      <span className="chat-panel__name">
+                        <Highlight text={f.displayName} query={query} />
+                      </span>
+                    </Link>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label={t('chat.message', { name: f.displayName })}
+                      loading={starting === f.id}
+                      onClick={() => void startChat(f)}
+                    >
+                      <span aria-hidden="true">💬</span>
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
         )}
       </div>
       {openId && (
@@ -220,6 +360,14 @@ function SignedInPanel() {
           />
         </div>
       )}
+      <FindFriendsDialog
+        open={findOpen}
+        onClose={() => setFindOpen(false)}
+        onChanged={() => {
+          void loadFriends();
+          void loadRequests();
+        }}
+      />
       {/* The full chat page, with the conversation open here still selected. */}
       <Link to={openId ? `/messages/${openId}` : '/messages'} className="chat-panel__all">
         {t('chat.openAll')}
