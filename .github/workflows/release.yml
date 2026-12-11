@@ -213,13 +213,14 @@ jobs:
           SHA: ${{ needs.build.outputs.full_sha }}
 
       # The web app is a Cloudflare Workers static-assets project (apps/web/wrangler.jsonc). Only that config file and
-      # its small `/api/*` Worker script are checked out; the site itself is the artifact built above, never rebuilt here.
+      # its small Worker scripts (apps/web/worker/: `/api/*` 404s and shared-post link previews) are checked out; the
+      # site itself is the artifact built above, never rebuilt here. test/deploy-config.test.ts checks the list.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.build.outputs.full_sha }}
           sparse-checkout: |
             apps/web/wrangler.jsonc
-            apps/web/worker/api-not-found.mjs
+            apps/web/worker/
           sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

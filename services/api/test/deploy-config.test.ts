@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -160,5 +160,26 @@ describe('documentation covers every variable', () => {
     expect(release).not.toMatch(
       /tlsInsecure|tlsAllowInvalid|NODE_TLS_REJECT_UNAUTHORIZED|--insecure|curl -k/,
     );
+  });
+
+  it('the web deploy checks out every Worker file wrangler bundles (the release only checks out a few paths)', () => {
+    const release = read('.github/workflows/release.yml');
+    const block = /sparse-checkout: \|\n((?:\s+\S+\n)+?)\s+sparse-checkout-cone-mode/.exec(release);
+    expect(block, 'sparse-checkout list of the web deploy').not.toBeNull();
+    const paths = block![1]!
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const covered = (file: string) =>
+      paths.some((p) => (p.endsWith('/') ? file.startsWith(p) : file === p));
+    const wrangler = read('apps/web/wrangler.jsonc');
+    const main = /"main":\s*"\.\/([^"]+)"/.exec(wrangler)?.[1];
+    expect(main, 'wrangler main').toBeTruthy();
+    const files = [
+      'apps/web/wrangler.jsonc',
+      `apps/web/${main}`,
+      ...readdirSync(join(root, 'apps/web/worker')).map((f) => `apps/web/worker/${f}`),
+    ];
+    for (const file of files) expect(covered(file), `${file} is checked out at deploy`).toBe(true);
   });
 });
