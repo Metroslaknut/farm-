@@ -239,7 +239,48 @@ export const MIGRATIONS: Migration[] = [
       }
     },
   },
+  {
+    id: '0007-live-session-one-active-per-host',
+    description:
+      'Replaces an older live_sessions hostId_1 index (plain, or unique over fewer states without "scheduled") with the declared unique partial one: one session that is not over per host. Refuses if a host already has two such sessions; drops nothing else.',
+    async up({ db, log }) {
+      const sessions = db.collection('live_sessions');
+      const filter = { state: { $in: LIVE_ACTIVE_STATES_0007 } };
+      const current = (await sessions.indexes()).find((index) => index.name === 'hostId_1');
+      if (
+        current?.unique === true &&
+        JSON.stringify(current.partialFilterExpression) === JSON.stringify(filter)
+      ) {
+        log('hostId_1 is already unique per active session');
+        return;
+      }
+      const duplicates = await sessions
+        .aggregate([
+          { $match: filter },
+          { $group: { _id: '$hostId', count: { $sum: 1 } } },
+          { $match: { count: { $gt: 1 } } },
+          { $limit: 1 },
+        ])
+        .toArray();
+      if (duplicates.length)
+        throw new Error(
+          `live_sessions has a host with more than one session that is not over; end one before adding the index: ${JSON.stringify(duplicates[0]?._id)}`,
+        );
+      if (current) {
+        await sessions.dropIndex('hostId_1');
+        log('dropped the old hostId_1 index');
+      }
+      await sessions.createIndex(
+        { hostId: 1 },
+        { name: 'hostId_1', unique: true, partialFilterExpression: filter },
+      );
+      log('created unique partial hostId_1');
+    },
+  },
 ];
+
+/** Frozen copy for migration 0007: `ACTIVE_LIVE_STATES` in models/live-session.model.ts when it was written (a test checks it). */
+export const LIVE_ACTIVE_STATES_0007 = ['created', 'scheduled', 'live', 'interrupted'];
 
 /**
  * Frozen copy for migration 0003 (an applied migration must not change behaviour when the seed is edited later).
