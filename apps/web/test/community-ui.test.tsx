@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GroupDTO, PostDTO } from '@farmplus/shared-types';
+import { commentListQuerySchema } from '@farmplus/validation';
 
 const request = vi.hoisted(() => vi.fn());
 vi.mock('../src/api', () => ({ api: { request } }));
@@ -614,8 +615,15 @@ describe('comments under a feed card (fix prompt 2026-12-11, task 6)', () => {
         .map((li) => li.textContent),
     ).toEqual(['Reader 2 second', 'Reader 3 third']);
     expect(request).toHaveBeenCalledWith('GET', `/posts/${ID(1)}/comments`, {
-      query: { limit: 2, sort: 'newest', count: 3 },
+      // Only keys the API accepts (it rejects unknown ones with 400).
+      query: { limit: 2, sort: 'newest' },
     });
+    // Checked with the API's own schema: an extra key would be a 400 on the server (staging, 2026-12-11).
+    for (const call of request.mock.calls.filter((c) => c[1] === `/posts/${ID(1)}/comments`))
+      expect(
+        commentListQuerySchema.safeParse((call[2] as { query: object }).query).success,
+        JSON.stringify(call[2]),
+      ).toBe(true);
     await userEvent.click(screen.getByRole('button', { name: 'View all 3 comments' }));
     expect(await screen.findByText('first')).toBeTruthy();
     expect(screen.getByRole('textbox', { name: 'Add a comment' })).toBeTruthy();

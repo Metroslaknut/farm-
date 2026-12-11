@@ -393,7 +393,8 @@ export function CommentThread({
 
 /**
  * The latest comments under a feed card (up to two, oldest of them first), so a post shows its conversation without a
- * click. Read-only; the full thread opens from the card. Reloads when the count changes (a new comment was added).
+ * click. Read-only; the full thread opens from the card. The card re-mounts it (`key`) when the count changes; the
+ * count is never sent: the API refuses unknown query keys (it did, staging 2026-12-11: 400 and no preview).
  */
 export function CommentPreview({
   postId,
@@ -407,7 +408,7 @@ export function CommentPreview({
   const t = useT('community');
   const list = usePagedList<CommentDTO>(
     `/posts/${postId}/comments`,
-    { limit: 2, sort: 'newest', count },
+    { limit: 2, sort: 'newest' },
     count > 0,
   );
   if (count === 0 || list.error || list.items.length === 0) return null;
