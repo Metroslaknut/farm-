@@ -386,13 +386,15 @@ describe('feed: cursor pagination, scope and ranking', () => {
     }
   });
 
-  it('the saved scope considers only the newest saves (bounded $in)', async () => {
+  it('the saved list reads a bounded number of saves per request and continues with the cursor', async () => {
     const saver = await createUser(h.app);
     const early = await post(alice, { body: 'saved long ago' });
     expect((await send('post', saver, `/posts/${early.id}/saved`)).status).toBe(200);
     expect((await get(saver, '/posts?scope=saved')).body.items.map((i: any) => i.id)).toEqual([
       early.id,
     ]);
+    // 1,000 newer saves of posts that are gone: one request scans at most 1,000 saves, finds nothing visible and
+    // returns a cursor; the next request reaches the old save.
     await SavedPost.insertMany(
       Array.from({ length: 1000 }, (_v, i) => ({
         userId: saver.id,
@@ -400,7 +402,80 @@ describe('feed: cursor pagination, scope and ranking', () => {
         createdAt: new Date(Date.now() + 60_000 + i),
       })),
     );
-    expect((await get(saver, '/posts?scope=saved')).body.items).toEqual([]);
+    const first = await get(saver, '/posts?scope=saved');
+    expect(first.body.items).toEqual([]);
+    expect(first.body.nextCursor).toEqual(expect.any(String));
+    const next = await get(saver, `/posts?scope=saved&cursor=${first.body.nextCursor}`);
+    expect(next.body.items.map((i: any) => i.id)).toEqual([early.id]);
+    expect(next.body.nextCursor).toBeUndefined();
+  });
+});
+
+describe('saved posts', () => {
+  const savedIds = async (s: Session, query = '') =>
+    (await get(s, `/posts?scope=saved&limit=50${query}`)).body.items.map((i: any) => i.id);
+
+  it('save / unsave are idempotent and viewer.saved follows them', async () => {
+    const saver = await createUser(h.app);
+    const p = await post(alice, { body: 'save me twice' });
+    for (let i = 0; i < 2; i += 1) {
+      const res = await send('post', saver, `/posts/${p.id}/saved`);
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ saved: true });
+    }
+    expect(await SavedPost.countDocuments({ userId: saver.id, postId: p.id })).toBe(1);
+    expect((await get(saver, `/posts/${p.id}`)).body.post.viewer.saved).toBe(true);
+    for (let i = 0; i < 2; i += 1)
+      expect((await send('delete', saver, `/posts/${p.id}/saved`)).body).toEqual({ saved: false });
+    expect((await get(saver, `/posts/${p.id}`)).body.post.viewer.saved).toBe(false);
+    // Guests never get a "saved" state, and cannot save.
+    const pub = await request(h.app).get(`${API}/posts/public`);
+    expect(pub.body.items.every((i: any) => !i.viewer.saved)).toBe(true);
+    expect((await request(h.app).post(`${API}/posts/${p.id}/saved`)).status).toBe(401);
+  });
+
+  it('lists newest SAVE first (not newest post), with a cursor over saves', async () => {
+    const saver = await createUser(h.app);
+    const older = await post(alice, { body: 'older post, saved last' });
+    const newer = await post(alice, { body: 'newer post, saved first' });
+    const third = await post(alice, { body: 'third, saved in between' });
+    await send('post', saver, `/posts/${newer.id}/saved`);
+    await new Promise((r) => setTimeout(r, 5));
+    await send('post', saver, `/posts/${third.id}/saved`);
+    await new Promise((r) => setTimeout(r, 5));
+    await send('post', saver, `/posts/${older.id}/saved`);
+    expect(await savedIds(saver)).toEqual([older.id, third.id, newer.id]);
+    const page1 = await get(saver, '/posts?scope=saved&limit=2');
+    expect(page1.body.items.map((i: any) => i.id)).toEqual([older.id, third.id]);
+    const page2 = await get(saver, `/posts?scope=saved&limit=2&cursor=${page1.body.nextCursor}`);
+    expect(page2.body.items.map((i: any) => i.id)).toEqual([newer.id]);
+    expect(page2.body.nextCursor).toBeUndefined();
+  });
+
+  it('never lists a deleted post, a lost audience or a suspended author', async () => {
+    const saver = await createUser(h.app);
+    const author = await createUser(h.app);
+    const other = await createUser(h.app);
+    const banned = await createUser(h.app);
+    await follow(saver, author);
+    const kept = await post(other, { body: 'still here' });
+    const deleted = await post(other, { body: 'will be deleted' });
+    const followersOnly = await post(author, { body: 'for followers', visibility: 'followers' });
+    const bySuspended = await post(banned, { body: 'author gets suspended' });
+    for (const p of [kept, deleted, followersOnly, bySuspended])
+      expect((await send('post', saver, `/posts/${p.id}/saved`)).status).toBe(200);
+    expect(new Set(await savedIds(saver))).toEqual(
+      new Set([kept.id, deleted.id, followersOnly.id, bySuspended.id]),
+    );
+
+    expect((await send('delete', other, `/posts/${deleted.id}`)).status).toBeLessThan(300);
+    expect((await send('delete', saver, `/users/${author.id}/follow`)).status).toBeLessThan(300);
+    expect(await savedIds(saver)).not.toContain(deleted.id);
+    expect(await savedIds(saver)).not.toContain(followersOnly.id);
+
+    expect(new Set(await savedIds(saver))).toEqual(new Set([kept.id, bySuspended.id]));
+    await User.updateOne({ _id: banned.id }, { status: 'suspended' });
+    expect(await savedIds(saver)).toEqual([kept.id]);
   });
 });
 

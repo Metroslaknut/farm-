@@ -14,6 +14,7 @@ import { useDateFormat } from './localize';
 import { MediaGrid } from './MediaViewer';
 import { PostComposer } from './PostComposer';
 import { ReportDialog } from './ReportDialog';
+import { rememberPendingSave } from './pendingSave';
 import { CommentPreview, CommentThread } from './CommentThread';
 
 const VISIBILITY_LABEL = {
@@ -42,6 +43,7 @@ export function PostCard({
   detail = false,
   readOnly = false,
   onLoginRequired,
+  onUnsaved,
 }: {
   post: PostDTO;
   onChange: (post: PostDTO) => void;
@@ -49,6 +51,8 @@ export function PostCard({
   detail?: boolean;
   readOnly?: boolean;
   onLoginRequired?: () => void;
+  /** The saved list: the post leaves the list once "Unsave" went through. */
+  onUnsaved?: (id: string) => void;
 }) {
   const t = useT('community');
   const { dateTime, relative } = useDateFormat();
@@ -64,6 +68,12 @@ export function PostCard({
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [shared, setShared] = useState(false);
+  const [saveNotice, setSaveNotice] = useState<'saved' | 'unsaved'>();
+  useEffect(() => {
+    if (!saveNotice) return;
+    const timer = window.setTimeout(() => setSaveNotice(undefined), 5000);
+    return () => window.clearTimeout(timer);
+  }, [saveNotice]);
   const [shareOpen, setShareOpen] = useState(false);
   const [shareCaption, setShareCaption] = useState('');
   const [shareVisibility, setShareVisibility] = useState<PostVisibility>('public');
@@ -118,14 +128,22 @@ export function PostCard({
     }
   };
 
+  // Optimistic: the menu and the notice change at once; a failure puts the card back and says why.
   const toggleSave = async () => {
-    if (readOnly) return onLoginRequired?.();
+    if (readOnly) {
+      rememberPendingSave(post.id); // saved after the sign-in (FeedPage)
+      return onLoginRequired?.();
+    }
     setError(undefined);
+    const saved = !post.viewer.saved;
+    onChange({ ...post, viewer: { ...post.viewer, saved } });
+    setSaveNotice(saved ? 'saved' : 'unsaved');
     try {
-      const saved = !post.viewer.saved;
       await api.request(saved ? 'POST' : 'DELETE', `/posts/${post.id}/saved`);
-      onChange({ ...post, viewer: { ...post.viewer, saved } });
+      if (!saved) onUnsaved?.(post.id);
     } catch (e) {
+      onChange({ ...post, viewer: { ...post.viewer, saved: !saved } });
+      setSaveNotice(undefined);
       setError(errorMessage(e));
     }
   };
@@ -182,8 +200,14 @@ export function PostCard({
     }
   };
 
+  const saveItem = {
+    id: 'save',
+    label: `🔖 ${t(post.viewer.saved ? 'post.unsave' : 'post.save')}`,
+    onSelect: () => void toggleSave(),
+  };
   const menu = post.viewer.isAuthor
     ? [
+        saveItem,
         {
           id: 'edit',
           label: t('common.edit'),
@@ -204,11 +228,7 @@ export function PostCard({
           tone: 'danger' as const,
           onSelect: () => setReport(true),
         },
-        {
-          id: 'save',
-          label: t(post.viewer.saved ? 'post.unsave' : 'post.save'),
-          onSelect: () => void toggleSave(),
-        },
+        saveItem,
         {
           id: 'hide',
           label: t('post.hide'),
@@ -266,6 +286,17 @@ export function PostCard({
           </p>
         )}
         {reported && <Alert tone="info">{t('common.reported')}</Alert>}
+        {saveNotice && (
+          <Alert tone="success" role="status">
+            {t(saveNotice === 'saved' ? 'post.savedNotice' : 'post.unsavedNotice')}
+            {saveNotice === 'saved' && (
+              <>
+                {' · '}
+                <Link to="/community?scope=saved">{t('post.viewSaved')}</Link>
+              </>
+            )}
+          </Alert>
+        )}
         {error && <Alert tone="danger">{error}</Alert>}
 
         {editing ? (
