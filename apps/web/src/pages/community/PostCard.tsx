@@ -388,6 +388,7 @@ export function PostCard({
             </div>
           ) : (
             <CommentPreview
+              key={post.commentCount}
               postId={post.id}
               count={post.commentCount}
               onOpen={() => setCommentsOpen(true)}
