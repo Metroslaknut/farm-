@@ -101,6 +101,8 @@ export const SELF_SERVICE_REASONS: Record<string, string> = {
     "the caller's own guided-tour progress (scoped to userId from the token; nothing about other people)",
   'GET /api/v1/assistant/suggestions':
     "contextual tips for the caller's own situation (farm tips only with ?farmId= the caller can see, else 404)",
+  'GET /api/v1/users/me/friends':
+    "the caller's own mutual follows (scoped to userId from the token; public author card only: id, name, avatar)",
   'DELETE /api/v1/users/:id/follow':
     'unfollow: removes only the caller’s own follow edge; idempotent, reveals nothing',
   'GET /api/v1/registrations/mine': "the caller's own seller/farm registration requests",

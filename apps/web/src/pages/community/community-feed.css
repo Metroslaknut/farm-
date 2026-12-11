@@ -312,9 +312,8 @@
   .community-feed__right {
     display: flex;
   }
-  /* Live now is in the right column. */
-  .community-feed .community-live-strip {
-    display: none;
+  .community-feed__right > .chat-panel {
+    width: 100%;
   }
 }
 

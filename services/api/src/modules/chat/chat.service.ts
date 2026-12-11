@@ -14,6 +14,8 @@ import {
   ChatRestriction,
   Conversation,
   Farm,
+  Follow,
+  isDirect,
   Listing,
   Message,
   Product,
@@ -52,6 +54,8 @@ export async function accessConversation(
   const conv = await Conversation.findById(id);
   if (!conv) return null;
   if (String(conv.buyerId) === userId) return { conv, role: 'buyer' };
+  // A direct conversation has exactly two people: the one who started it and the peer.
+  if (isDirect(conv)) return String(conv.peerId) === userId ? { conv, role: 'seller' } : null;
   const ids = await sellerSideUserIds(conv.farmId);
   return ids.includes(userId) ? { conv, role: 'seller' } : null;
 }
@@ -93,10 +97,13 @@ async function toConversationDTOs(
   convs: ConversationDoc[],
 ): Promise<ConversationDTO[]> {
   if (convs.length === 0) return [];
-  const farmIds = [...new Set(convs.map((c) => String(c.farmId)))].map(oid);
+  const farmIds = [...new Set(convs.filter((c) => !isDirect(c)).map((c) => String(c.farmId)))].map(
+    oid,
+  );
+  const people = convs.flatMap((c) => (c.peerId ? [c.buyerId, c.peerId] : [c.buyerId]));
   const [farms, buyers, unread, blocks] = await Promise.all([
     Farm.find({ _id: { $in: farmIds } }).select('name'),
-    nameMap(convs.map((c) => c.buyerId)),
+    nameMap(people),
     Message.aggregate<{ _id: { c: Types.ObjectId; side: ChatSide }; n: number }>([
       { $match: { conversationId: { $in: convs.map((c) => c._id) }, readAt: null } },
       { $group: { _id: { c: '$conversationId', side: '$side' }, n: { $sum: 1 } } },
@@ -112,13 +119,18 @@ async function toConversationDTOs(
     );
     const byMe = mine.some((b) => b.by === role);
     const byOther = mine.some((b) => b.by === other);
+    const direct = isDirect(c);
+    const counterpartId = direct ? String(role === 'buyer' ? c.peerId : c.buyerId) : null;
     return {
       id: String(c._id),
-      farmId: String(c.farmId),
-      farmName: farmName.get(String(c.farmId)) ?? 'Farm',
+      kind: direct ? 'direct' : 'farm',
+      farmId: direct ? '' : String(c.farmId),
+      farmName: direct ? '' : (farmName.get(String(c.farmId)) ?? 'Farm'),
+      counterpartId,
       myRole: role,
-      counterpartName:
-        role === 'buyer'
+      counterpartName: direct
+        ? (buyers.get(counterpartId!) ?? 'Member')
+        : role === 'buyer'
           ? (farmName.get(String(c.farmId)) ?? 'Farm')
           : (buyers.get(String(c.buyerId)) ?? 'Buyer'),
       subject: c.subject
@@ -144,13 +156,14 @@ async function toConversationDTOs(
 // ---------------------------------------------------------------------------
 async function assertMaySend(
   userId: string,
-  conv: Pick<ConversationDoc, 'farmId' | 'buyerId'>,
+  conv: Pick<ConversationDoc, 'farmId' | 'buyerId' | 'kind'>,
 ): Promise<void> {
   if (await ChatRestriction.exists({ userId: oid(userId) }))
     throw forbidden('Messaging is restricted on your account', 'CHAT_RESTRICTED');
   // Either side's block stops both directions. The blocked person is not told who blocked or why.
   if (await ChatBlock.exists({ farmId: conv.farmId, buyerId: conv.buyerId }))
     throw forbidden('You cannot send messages in this conversation', 'CHAT_UNAVAILABLE');
+  if (isDirect(conv)) return; // no farm behind a direct conversation (farmId is a placeholder)
   const farm = await Farm.findById(conv.farmId).select('status');
   if (!farm || farm.status === 'archived')
     throw conflict('This farm is not taking messages', 'FARM_UNAVAILABLE');
@@ -236,6 +249,59 @@ export async function startConversation(
   return { conversation: (await toConversationDTOs(actor.userId, [refreshed]))[0]!, message };
 }
 
+/**
+ * Opens the direct conversation with a friend (someone the caller follows who follows back), creating it on first use.
+ * One conversation per pair, whoever starts it. Anyone else is "not found", so the route cannot probe accounts.
+ */
+export async function startDirectConversation(
+  actor: Actor,
+  input: { userId: string },
+): Promise<{ conversation: ConversationDTO }> {
+  const me = oid(actor.userId);
+  const them = oid(input.userId);
+  if (me.equals(them)) throw conflict('You cannot message yourself', 'OWN_ACCOUNT');
+  const [follows, followedBack, person] = await Promise.all([
+    Follow.exists({ followerId: me, followeeId: them }),
+    Follow.exists({ followerId: them, followeeId: me }),
+    User.findOne({ _id: them, status: 'active' }).select('_id'),
+  ]);
+  if (!follows || !followedBack || !person) throw notFound('Person not found');
+  const pairKey = [String(me), String(them)].sort().join(':');
+  let conv = await Conversation.findOne({ pairKey });
+  if (!conv) {
+    const perDay = await getNumberSetting('chat.newConversationsPerDay', 1, 200);
+    const started = await Conversation.countDocuments({
+      buyerId: me,
+      createdAt: { $gte: new Date(Date.now() - 24 * 3600_000) },
+    });
+    if (started >= perDay)
+      throw new HttpError(
+        429,
+        'CHAT_RATE_LIMITED',
+        'You have started too many conversations today',
+      );
+    const id = new Types.ObjectId();
+    try {
+      conv = await Conversation.create({
+        _id: id,
+        kind: 'direct',
+        farmId: id, // placeholder: see ConversationAttrs
+        buyerId: me,
+        peerId: them,
+        pairKey,
+        messageSeq: 0,
+        lastMessageAt: new Date(),
+        createdAt: new Date(),
+      });
+    } catch (e) {
+      if (!isDuplicate(e)) throw e; // both started at the same moment: use theirs
+      conv = await Conversation.findOne({ pairKey });
+    }
+  }
+  if (!conv) throw notFound('Conversation not found');
+  return { conversation: (await toConversationDTOs(actor.userId, [conv]))[0]! };
+}
+
 export async function listConversations(
   actor: Actor,
   q: { cursor?: string | undefined; limit?: number | undefined; unread?: boolean | undefined },
@@ -245,6 +311,7 @@ export async function listConversations(
   const mine = {
     $or: [
       { buyerId: oid(actor.userId) },
+      { peerId: oid(actor.userId) },
       ...(farmIds.length ? [{ farmId: { $in: farmIds } }] : []),
     ],
   };
@@ -339,6 +406,7 @@ export async function sendMessage(
       conversationId: conv._id,
       farmId: conv.farmId,
       buyerId: conv.buyerId,
+      peerId: conv.peerId ?? null,
       seq: bumped.messageSeq,
       side: role,
       senderId: sender,
@@ -391,10 +459,14 @@ async function announceMessage(
     },
   };
   hub.toConversation(String(conv._id), REALTIME_EVENTS.message, generic);
-  const recipients =
-    role === 'buyer' ? await sellerSideUserIds(conv.farmId) : [String(conv.buyerId)];
-  const farm = await Farm.findById(conv.farmId).select('name');
-  const who = role === 'buyer' ? senderName : (farm?.name ?? 'the farm');
+  const direct = isDirect(conv);
+  const recipients = direct
+    ? [String(role === 'buyer' ? conv.peerId : conv.buyerId)]
+    : role === 'buyer'
+      ? await sellerSideUserIds(conv.farmId)
+      : [String(conv.buyerId)];
+  const farm = direct ? null : await Farm.findById(conv.farmId).select('name');
+  const who = direct || role === 'buyer' ? senderName : (farm?.name ?? 'the farm');
   await notify({
     to: recipients,
     exclude: [msg.senderId],
@@ -427,7 +499,8 @@ export async function markConversationRead(
       upToSeq: conv.messageSeq,
       at: now.toISOString(),
     });
-    const mates = role === 'buyer' ? [actor.userId] : await sellerSideUserIds(conv.farmId);
+    const mates =
+      role === 'buyer' || isDirect(conv) ? [actor.userId] : await sellerSideUserIds(conv.farmId);
     for (const u of mates) await pushUnread(u);
   }
   return { updated: res.modifiedCount };

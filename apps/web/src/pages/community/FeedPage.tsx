@@ -14,6 +14,8 @@ import { usePagedList } from './usePagedList';
 import { useAsync } from '../../lib/useAsync';
 import { usePageMeta } from '../../lib/usePageMeta';
 import { StoryCarousel } from './StoryCarousel';
+import { ChatPanel } from './ChatPanel';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { usePullToRefresh } from './usePullToRefresh';
 import './community-feed.css';
 
@@ -49,17 +51,10 @@ export default function FeedPage() {
     [signedIn],
   );
   const liveItems = live.data?.items.filter((item) => Boolean(item.host?.displayName)) ?? [];
+  const wide = useMediaQuery('(min-width: 1200px)');
   const sentinel = useRef<HTMLDivElement>(null);
   const { hasMore, loading, loadMore } = feed;
   const pull = usePullToRefresh(() => Promise.all([feed.reload(), live.reload()]));
-  /** People to follow: authors in the loaded feed other than me (no separate suggestions API). */
-  const suggested = [
-    ...new Map(
-      feed.items
-        .filter((p) => p.author.id !== user?.id)
-        .map((p) => [p.author.id, p.author] as const),
-    ).values(),
-  ].slice(0, 5);
   const side = [
     { to: '/community', label: t('side.feed'), icon: '📰' },
     { to: '/community/groups', label: t('side.groups'), icon: '👥' },
@@ -223,46 +218,12 @@ export default function FeedPage() {
           </div>
         )}
       </div>
-      <aside className="community-feed__right">
-        {!!liveItems.length && (
-          <section aria-labelledby="community-side-live">
-            <h2 id="community-side-live">{t('home.liveNow')}</h2>
-            <ul>
-              {liveItems.map((item) => (
-                <li key={item.id}>
-                  <Link to={`/live/${item.id}`}>
-                    <span className="community-live-strip__ring" aria-hidden="true">
-                      <span>{item.host.displayName.slice(0, 1)}</span>
-                    </span>
-                    <span>{item.host.displayName}</span>
-                    <b className="community-feed__live-badge">{t('home.liveBadge')}</b>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-        {!!suggested.length && (
-          <section aria-labelledby="community-side-people">
-            <h2 id="community-side-people">{t('side.suggested')}</h2>
-            <ul>
-              {suggested.map((person) => (
-                <li key={person.id}>
-                  <Link
-                    to={`/community/users/${person.id}`}
-                    aria-label={t('side.viewProfile', { name: person.displayName })}
-                  >
-                    <span className="community-post__avatar" aria-hidden="true">
-                      {person.displayName.slice(0, 1)}
-                    </span>
-                    <span>{person.displayName}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-      </aside>
+      {/* 1200px and up: the chat panel (fix prompt 2026-12-11, task 1). Narrower screens use the header's message icon. */}
+      {wide && (
+        <aside className="community-feed__right">
+          <ChatPanel />
+        </aside>
+      )}
       <SignInPrompt
         open={loginPrompt}
         onClose={() => setLoginPrompt(false)}

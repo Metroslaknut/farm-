@@ -82,7 +82,12 @@ export { AiMarketPrice, type AiMarketPriceDoc } from './ai-market-price.model';
 export { AiUsageLog, type AiUsageLogDoc } from './ai-usage-log.model';
 export { Notification, type NotificationAttrs, type NotificationDoc } from './notification.model';
 export { NotificationPreference } from './notification-preference.model';
-export { Conversation, type ConversationAttrs, type ConversationDoc } from './conversation.model';
+export {
+  Conversation,
+  isDirect,
+  type ConversationAttrs,
+  type ConversationDoc,
+} from './conversation.model';
 export { Message, type MessageAttrs, type MessageDoc } from './message.model';
 export {
   ChatBlock,

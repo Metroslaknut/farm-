@@ -165,6 +165,7 @@ GET /api/v1/users/:id
 GET /api/v1/users/:id/profile
 GET /api/v1/users/:id/roles
 GET /api/v1/users/me
+GET /api/v1/users/me/friends
 GET /api/v1/videos
 GET /api/v1/videos/:id
 GET /api/v1/videos/:id/comments
@@ -257,6 +258,7 @@ POST /api/v1/conversations/:id/block
 POST /api/v1/conversations/:id/messages
 POST /api/v1/conversations/:id/read
 POST /api/v1/conversations/:id/report
+POST /api/v1/conversations/direct
 POST /api/v1/farm-invitations/:invitationId/accept
 POST /api/v1/farm-invitations/:invitationId/cancel
 POST /api/v1/farm-invitations/:invitationId/decline
