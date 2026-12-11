@@ -214,17 +214,30 @@ describe('feed page', () => {
       expect(document.querySelector(`[data-tour="${step.anchor}"]`), step.anchor).not.toBeNull();
   });
 
-  it('no visible "Community" heading (screen readers and the tab title keep it); search sits in the side column', async () => {
+  it('no visible "Community" heading; no left column: search and shortcuts are one row above the stories', async () => {
     renderAs(<FeedPage />, { route: '/community' });
     const h1 = screen.getByRole('heading', { level: 1, name: 'Community' });
     expect(h1.classList.contains('ds-sr-only')).toBe(true);
     expect(document.title).toBe('Community · FARM+');
-    const side = document.querySelector('.community-feed__left') as HTMLElement;
-    expect(within(side).getByRole('search')).toBeTruthy();
-    expect(within(side).getByRole('link', { name: /Groups/ })).toBeTruthy();
-    // The groups button no longer sits next to a visible heading in the feed column.
+    expect(document.querySelector('.community-feed__left')).toBeNull();
     const main = document.querySelector('.community-feed__main') as HTMLElement;
-    expect(within(main).queryByRole('link', { name: /Groups/ })).toBeNull();
+    const top = main.querySelector('.community-feed__top') as HTMLElement;
+    expect(within(top).getByRole('search')).toBeTruthy();
+    expect(within(top).getByRole('searchbox', { name: 'Search posts or #hashtags' })).toBeTruthy();
+    // Enter searches: no separate "Search" button.
+    expect(within(top).queryByRole('button', { name: 'Search' })).toBeNull();
+    expect(
+      within(top)
+        .getAllByRole('link')
+        .map((a) => a.textContent?.trim()),
+    ).toEqual(['📰 Feed', '👥 Groups', '🙂 My profile', '🔖 Saved posts']);
+    expect(within(top).getByRole('link', { name: /Feed/ }).getAttribute('aria-current')).toBe(
+      'page',
+    );
+    // The row comes before the stories.
+    const stories = main.querySelector('.community-stories, [aria-label="Stories"]');
+    if (stories)
+      expect(top.compareDocumentPosition(stories) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('the community page uses the same container as the home page (site container, not the reading width)', async () => {

@@ -1,15 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import {
-  FEED_SCOPES,
-  FEED_SORTS,
-  type FeedScope,
-  type FeedSort,
-  type LiveDTO,
-  type PostDTO,
-} from '@farmplus/shared-types';
+import type { FeedScope, LiveDTO, PostDTO } from '@farmplus/shared-types';
 import { api } from '../../api';
-import { Alert, Button, Select, TextField } from '../../components/ui';
+import { Alert, Button } from '../../components/ui';
+import { Icon } from '../../components/layout/Icon';
 import { useAuth } from '../../auth/AuthContext';
 import { SignInPrompt } from '../../components/auth/SignInPrompt';
 import { buttonClass } from '../../components/ui/Button';
@@ -23,19 +17,6 @@ import { StoryCarousel } from './StoryCarousel';
 import { usePullToRefresh } from './usePullToRefresh';
 import './community-feed.css';
 
-const SCOPE_LABEL = {
-  all: 'feed.scope.all',
-  following: 'feed.scope.following',
-  videos: 'feed.scope.videos',
-  saved: 'feed.scope.saved',
-} as const satisfies Record<FeedScope, string>;
-const SORT_LABEL = {
-  recent: 'feed.sort.recent',
-  trending: 'feed.sort.trending',
-  relevant: 'feed.sort.relevant',
-  recommended: 'feed.sort.recommended',
-} as const satisfies Record<FeedSort, string>;
-
 /** `/community`: composer + paginated feed. */
 export default function FeedPage() {
   const t = useT('community');
@@ -48,23 +29,13 @@ export default function FeedPage() {
   const queryText = searchParams.get('q') ?? '';
   const hashtag = searchParams.get('hashtag') ?? '';
   const [loginPrompt, setLoginPrompt] = useState(false);
-  // The scope is in the address (`?scope=saved` from the side menu), so it can be linked to; signed out it is "all".
-  const urlScope = searchParams.get('scope');
-  const scope: FeedScope =
-    signedIn && (FEED_SCOPES as readonly string[]).includes(urlScope ?? '')
-      ? (urlScope as FeedScope)
-      : 'all';
-  const setScope = (next: FeedScope) =>
-    setSearchParams((prev) => {
-      const params = new URLSearchParams(prev);
-      if (next === 'all') params.delete('scope');
-      else params.set('scope', next);
-      return params;
-    });
-  const [sort, setSort] = useState<FeedSort>('recent');
+  // Everyone's posts, newest first (the "show" and "order by" filters were removed, fix prompt 2026-12-11 task 3).
+  // The one other list is "Saved posts" from the shortcuts (`?scope=saved`, signed in). Old links with
+  // `?scope=following` or `?sort=trending` simply show the newest posts.
+  const scope: FeedScope = signedIn && searchParams.get('scope') === 'saved' ? 'saved' : 'all';
   const feed = usePagedList<PostDTO>(signedIn ? '/posts' : '/posts/public', {
     scope,
-    sort,
+    sort: 'recent',
     limit: 10,
     ...(queryText ? { q: queryText } : {}),
     ...(hashtag ? { hashtag } : {}),
@@ -127,29 +98,33 @@ export default function FeedPage() {
 
   return (
     <div className="community-feed">
-      {/* Facebook-like side column: search first, then the shortcuts (groups are one of them). */}
-      <div className="community-feed__left">
-        <form className="community-feed__search" onSubmit={search} role="search">
-          <TextField
-            label={t('feed.search')}
-            key={`${queryText}:${hashtag}`}
-            name="communitySearch"
-            defaultValue={queryText || (hashtag ? `#${hashtag}` : '')}
-            placeholder={t('feed.searchPlaceholder')}
-          />
-          <Button type="submit">{t('feed.searchSubmit')}</Button>
-        </form>
-        <nav className="community-feed__menu" aria-label={t('side.menu')}>
-          {side.map((item) => (
-            <Link key={item.to} to={item.to} aria-current={here === item.to ? 'page' : undefined}>
-              <span aria-hidden="true">{item.icon}</span> {item.label}
-            </Link>
-          ))}
-        </nav>
-      </div>
       <div className="community-feed__main">
         {/* The page title stays for screen readers and the browser tab; it is not shown (Facebook-like). */}
         <h1 className="ds-sr-only">{t('feed.title')}</h1>
+        {/* Search and the shortcuts, one row above the stories (they were a left column). Enter searches. */}
+        <div className="community-feed__top" data-tour="community-search">
+          <form className="community-feed__search" onSubmit={search} role="search">
+            <label className="community-feed__search-box">
+              <span className="ds-sr-only">{t('feed.search')}</span>
+              <Icon name="search" size={18} />
+              <input
+                key={`${queryText}:${hashtag}`}
+                type="search"
+                name="communitySearch"
+                enterKeyHint="search"
+                defaultValue={queryText || (hashtag ? `#${hashtag}` : '')}
+                placeholder={t('feed.searchPlaceholder')}
+              />
+            </label>
+          </form>
+          <nav className="community-feed__menu" aria-label={t('side.menu')}>
+            {side.map((item) => (
+              <Link key={item.to} to={item.to} aria-current={here === item.to ? 'page' : undefined}>
+                <span aria-hidden="true">{item.icon}</span> {item.label}
+              </Link>
+            ))}
+          </nav>
+        </div>
         <StoryCarousel />
         {(pull.pull > 0 || pull.refreshing) && (
           <p
@@ -170,7 +145,7 @@ export default function FeedPage() {
             onLoginRequired={() => setLoginPrompt(true)}
             onSubmit={async (value) => {
               const res = await api.request<{ post: PostDTO }>('POST', '/posts', { body: value });
-              if (sort === 'recent') feed.prepend(res.post);
+              if (scope === 'all') feed.prepend(res.post);
             }}
           />
         </div>
@@ -190,37 +165,6 @@ export default function FeedPage() {
               ))}
             </div>
           </section>
-        )}
-
-        {signedIn && (
-          <div
-            className="ds-row"
-            style={{ marginBottom: 'var(--ds-space-3)' }}
-            data-tour="community-feed-filters"
-          >
-            <Select
-              label={t('feed.show')}
-              value={scope}
-              onChange={(e) => setScope(e.target.value as FeedScope)}
-            >
-              {FEED_SCOPES.map((s) => (
-                <option key={s} value={s}>
-                  {t(SCOPE_LABEL[s])}
-                </option>
-              ))}
-            </Select>
-            <Select
-              label={t('feed.order')}
-              value={sort}
-              onChange={(e) => setSort(e.target.value as FeedSort)}
-            >
-              {FEED_SORTS.map((s) => (
-                <option key={s} value={s}>
-                  {t(SORT_LABEL[s])}
-                </option>
-              ))}
-            </Select>
-          </div>
         )}
 
         {feed.error && (
@@ -262,7 +206,7 @@ export default function FeedPage() {
         {!feed.loading && !feed.error && feed.items.length === 0 && (
           <div className="community-feed__empty">
             <h2>{t('feed.emptyTitle')}</h2>
-            <p>{scope === 'following' ? t('feed.emptyFollowing') : t('feed.empty')}</p>
+            <p>{t('feed.empty')}</p>
             <div className="ds-row">
               <Button variant="primary" onClick={() => openComposer.current?.()}>
                 {t('feed.writeFirst')}
