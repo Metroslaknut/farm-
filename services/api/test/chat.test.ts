@@ -620,3 +620,91 @@ describe('reporting and moderation', () => {
     ).toBe(403);
   });
 });
+
+describe('direct conversations between friends (fix prompt 2026-12-11, task 1)', () => {
+  const befriend = async (a: Session, b: Session) => {
+    expect((await post(a, `/users/${b.id}/follow`)).status).toBe(200);
+    expect((await post(b, `/users/${a.id}/follow`)).status).toBe(200);
+  };
+
+  it('friends = mutual follows; only the caller’s own list, public card only', async () => {
+    const a = await createUser(h.app);
+    const b = await createUser(h.app);
+    const c = await createUser(h.app);
+    await befriend(a, b);
+    await post(a, `/users/${c.id}/follow`); // one-way: not a friend
+    const res = await get(a, '/users/me/friends');
+    expect(res.status).toBe(200);
+    expect(res.body.items.map((f: { id: string }) => f.id)).toEqual([b.id]);
+    expect(Object.keys(res.body.items[0]).sort()).toEqual(['avatarUrl', 'displayName', 'id']);
+    expect((await request(h.app).get(`${API}/users/me/friends`)).status).toBe(401);
+  });
+
+  it('opens one conversation per pair (whoever starts it); strangers and one-way follows get 404', async () => {
+    const a = await createUser(h.app);
+    const b = await createUser(h.app);
+    const c = await createUser(h.app);
+    await befriend(a, b);
+    await post(a, `/users/${c.id}/follow`);
+    const first = await post(a, '/conversations/direct', { userId: b.id });
+    expect(first.status, JSON.stringify(first.body)).toBe(200);
+    expect(first.body.conversation).toMatchObject({
+      kind: 'direct',
+      counterpartId: b.id,
+      farmId: '',
+      farmName: '',
+      myRole: 'buyer',
+      lastMessage: null,
+    });
+    const again = await post(b, '/conversations/direct', { userId: a.id });
+    expect(again.body.conversation.id).toBe(first.body.conversation.id);
+    expect(again.body.conversation).toMatchObject({ counterpartId: a.id, myRole: 'seller' });
+    expect((await post(a, '/conversations/direct', { userId: c.id })).status).toBe(404);
+    expect((await post(c, '/conversations/direct', { userId: a.id })).status).toBe(404);
+    expect((await post(a, '/conversations/direct', { userId: a.id })).status).toBe(409);
+    expect((await post(a, '/conversations/direct', { userId: 'nope' })).status).toBe(400);
+  });
+
+  it('messages, unread counts and mark-read work both ways; outsiders cannot see the conversation', async () => {
+    const a = await createUser(h.app);
+    const b = await createUser(h.app);
+    await befriend(a, b);
+    const id = (await post(a, '/conversations/direct', { userId: b.id })).body.conversation
+      .id as string;
+    const before = { a: await unread(a), b: await unread(b) };
+    expect((await send(a, id, 'Hi B')).status).toBe(201);
+    expect((await send(a, id, 'Are you there?')).status).toBe(201);
+    expect(await unread(b)).toBe(before.b + 2);
+    const list = await get(b, '/conversations');
+    const row = list.body.items.find((c: { id: string }) => c.id === id);
+    expect(row).toMatchObject({ unread: 2, counterpartName: expect.any(String), kind: 'direct' });
+    expect(row.lastMessage.preview).toBe('Are you there?');
+    expect((await post(b, `/conversations/${id}/read`)).status).toBe(200);
+    expect(await unread(b)).toBe(before.b);
+    expect((await send(b, id, 'Yes!')).status).toBe(201);
+    expect(await unread(a)).toBe(before.a + 1);
+    const msgs = await get(a, `/conversations/${id}/messages`);
+    expect(msgs.body.items.map((m: { body: string; mine: boolean }) => [m.body, m.mine])).toEqual([
+      ['Hi B', true],
+      ['Are you there?', true],
+      ['Yes!', false],
+    ]);
+    for (const who of [outsider, moderator])
+      expect((await get(who, `/conversations/${id}/messages`)).status).toBe(404);
+    expect((await send(outsider, id, 'let me in')).status).toBe(404);
+  });
+
+  it('a block stops both directions; a report copies the evidence', async () => {
+    const a = await createUser(h.app);
+    const b = await createUser(h.app);
+    await befriend(a, b);
+    const id = (await post(a, '/conversations/direct', { userId: b.id })).body.conversation
+      .id as string;
+    await send(a, id, 'something rude');
+    const report = await post(b, `/conversations/${id}/report`, { reason: 'abuse' });
+    expect(report.status, JSON.stringify(report.body)).toBe(201);
+    expect((await post(b, `/conversations/${id}/block`)).status).toBe(200);
+    expect((await send(a, id, 'again')).status).toBe(403);
+    expect((await send(b, id, 'bye')).status).toBe(403);
+  });
+});

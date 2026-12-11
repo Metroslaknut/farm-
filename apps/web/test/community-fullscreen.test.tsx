@@ -174,7 +174,7 @@ describe('feed page', () => {
     expect(screen.getByRole('dialog').classList.contains('ds-modal--sheet')).toBe(true);
   });
 
-  it('side menu (feed, groups, my profile, saved posts) and people to follow from the feed', async () => {
+  it('shortcuts (feed, groups, my profile, saved posts); no people-to-follow list', async () => {
     request.mockImplementation((_m: string, path: string) =>
       Promise.resolve(
         path === '/posts'
@@ -198,13 +198,8 @@ describe('feed page', () => {
     expect(within(menu).getByRole('link', { name: /Feed/ }).getAttribute('aria-current')).toBe(
       'page',
     );
-    const people = await screen.findByRole('region', { name: 'People to follow' });
-    // Authors in the feed, without me (the signed-in tester is u1).
-    expect(
-      within(people)
-        .getAllByRole('link')
-        .map((a) => a.getAttribute('aria-label')),
-    ).toEqual(['View Somchai’s profile', 'View Malee’s profile']);
+    // The right column is the chat panel now (fix prompt 2026-12-11): no "people to follow" list.
+    expect(screen.queryByRole('region', { name: 'People to follow' })).toBeNull();
   });
 
   it('every step of the community tour points at something the feed shows (not inside the popup)', async () => {

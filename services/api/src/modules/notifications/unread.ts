@@ -15,13 +15,16 @@ export async function sellerFarmIds(userId: Types.ObjectId | string): Promise<Ty
 /** Unread chat messages for this user: sent by the other side, in conversations they take part in. */
 export async function unreadMessages(userId: Types.ObjectId | string): Promise<number> {
   const farmIds = await sellerFarmIds(userId);
-  const [asBuyer, asSeller] = await Promise.all([
+  // The person who started a direct conversation is its `buyerId`, so the first count covers them too; the second
+  // person of a direct conversation is its `peerId`.
+  const [asBuyer, asSeller, asPeer] = await Promise.all([
     Message.countDocuments({ buyerId: userId, side: 'seller', readAt: null }),
     farmIds.length
       ? Message.countDocuments({ farmId: { $in: farmIds }, side: 'buyer', readAt: null })
       : 0,
+    Message.countDocuments({ peerId: userId, side: 'buyer', readAt: null }),
   ]);
-  return asBuyer + asSeller;
+  return asBuyer + asSeller + asPeer;
 }
 
 /** Always recalculated from the stored rows, never incremented, so the counters cannot drift. */

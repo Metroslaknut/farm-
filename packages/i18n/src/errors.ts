@@ -158,6 +158,7 @@ export const apiErrors = defineMessages({
     CHAT_UNAVAILABLE: 'คุณส่งข้อความในการสนทนานี้ไม่ได้',
     FARM_UNAVAILABLE: 'ฟาร์มนี้ไม่ได้เปิดรับข้อความ',
     OWN_FARM: 'คุณส่งข้อความถึงฟาร์มของตัวเองไม่ได้',
+    OWN_ACCOUNT: 'คุณแชทกับตัวเองไม่ได้',
     OWN_MESSAGE: 'รายงานได้เฉพาะข้อความจากอีกฝ่ายเท่านั้น',
     TOO_MANY_ROOMS: 'เปิดการสนทนาพร้อมกันมากเกินไป กรุณาปิดบางหน้าต่างแล้วลองใหม่',
     CATEGORY_LOCKED: 'ปิดการแจ้งเตือนประเภทนี้ไม่ได้ เพราะเกี่ยวกับการเงินหรือสถานะบัญชีของคุณ',
@@ -397,6 +398,7 @@ export const apiErrors = defineMessages({
     CHAT_UNAVAILABLE: 'You cannot send messages in this conversation.',
     FARM_UNAVAILABLE: 'This farm is not taking messages.',
     OWN_FARM: 'You cannot message your own farm.',
+    OWN_ACCOUNT: 'You cannot chat with yourself.',
     OWN_MESSAGE: 'You can only report messages from the other person.',
     TOO_MANY_ROOMS: 'Too many conversations are open at once. Close some and try again.',
     CATEGORY_LOCKED:

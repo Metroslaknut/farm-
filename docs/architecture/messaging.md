@@ -1,6 +1,6 @@
 # Notifications & messaging (Part 17)
 
-In-app notifications, unread counters, buyer ↔ farm chat and realtime delivery. Code: `services/api/src/modules/{notifications,chat,realtime}/`; web: header bell/messages links, `/notifications`, `/messages`, "Message seller" on listings and products, `/admin/message-reports`; realtime client: `packages/api-client/src/realtime.ts`. **Web only; no mobile screens.** Nothing here sends e-mail, SMS or push.
+In-app notifications, unread counters, buyer ↔ farm chat and realtime delivery. Code: `services/api/src/modules/{notifications,chat,realtime}/`; web: header bell/messages links, the community chat panel (`pages/community/ChatPanel.tsx`, 1200px and up), `/notifications`, `/messages`, "Message seller" on listings and products, `/admin/message-reports`; realtime client: `packages/api-client/src/realtime.ts`. **Web only; no mobile screens.** Nothing here sends e-mail, SMS or push.
 
 ## Notifications
 
@@ -25,6 +25,16 @@ Always **recalculated from stored rows** (never incremented), so they cannot dri
 ## Chat
 
 - **Model**: one conversation per _(buyer, farm)_, started from a live listing or product (so a farm cannot be messaged out of the blue). The **buyer** is one user; the **seller side** is the farm's current **owners and managers**, resolved from the database on every request. Workers/viewers, other farms, other buyers and platform staff get `404` for every route (not 403: ids cannot be probed). Removing a manager ends their access immediately; a manager added later reads the whole history.
+- **Direct conversations (friends, 2026-12-11)**: two people who follow each other can chat from the community chat
+  panel (`GET /users/me/friends` lists mutual follows; `POST /conversations/direct { userId }` opens or creates the one
+  conversation of the pair, `404` for anyone who is not a friend, `409 OWN_ACCOUNT` for yourself, same daily cap as new
+  farm conversations). They live in the same collections and use the same messages, unread counts, realtime, blocks
+  and reports: `kind: 'direct'`, `buyerId` = the person who started it (side `buyer`), `peerId` = the other (side
+  `seller`), `pairKey` = both ids sorted (unique). There is no farm, so `farmId` holds the conversation's own id — a
+  placeholder that keeps the existing unique indexes per (buyer, farm) valid without an index migration; code checks
+  `kind` before treating it as a farm. Only the two people can open it (`404` for everyone else, staff included).
+  Unread for the second person counts messages with `peerId` = them from side `buyer`. New indexes (`pairKey` unique,
+  `peerId` list and unread) are created by `db indexes --apply`.
 - **Sending**: validated body (1–2000 chars, no control characters, trimmed, CRLF→LF), strict schemas (the side/sender are decided by the server, extra fields refused), stored and rendered as plain text. `clientId` makes retries idempotent (returns the original). Message numbers (`seq`) are atomic and strictly increasing; a lost duplicate race may leave a gap, which clients tolerate (they ask for "after N").
 - **Rate limits**: HTTP limiter per IP **and** a database-backed cap per user (`chat.messagesPerMinute`, default 20) and for new conversations (`chat.newConversationsPerDay`, default 20) — correct across API instances. Both are settings.
 - **Blocking**: either side can block a conversation. A block stops sending in **both** directions (and new threads with that farm), history stays readable, the blocked person is told only "cannot send" — never who blocked. Only the blocking side can lift it.
