@@ -109,27 +109,52 @@ test.describe('community, phone (375 × 812)', () => {
   });
 });
 
-test.describe('community, desktop (1280 × 800)', () => {
-  test.use({ viewport: { width: 1280, height: 800 } });
+test.describe('community, desktop (1440 × 900)', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
 
-  test('three columns: menu, a feed about 680px wide, live and people to follow', async ({
+  test('two columns: the feed fills the width, a fixed right column; search and shortcuts above the stories', async ({
     page,
     request,
   }) => {
     const author = await register(request, 'Desk Poster');
     await signIn(page, author, '/community');
-    await expect(page.getByRole('navigation', { name: 'Community menu' })).toBeVisible();
+    const top = page.locator('.community-feed__top');
+    await expect(top.getByRole('navigation', { name: 'Community menu' })).toBeVisible();
+    await expect(top.getByRole('searchbox')).toBeVisible();
     await expect(page.locator('.site-community-chrome')).toBeHidden();
-    const main = await page.locator('.community-feed__main').boundingBox();
-    expect(main!.width).toBeLessThanOrEqual(680);
-    expect(main!.width).toBeGreaterThan(600);
+    // No left column, no "Show" / "Order" filters (fix prompt 2026-12-11, tasks 2–4).
+    await expect(page.locator('.community-feed__left')).toHaveCount(0);
+    await expect(page.getByLabel('Show', { exact: true })).toHaveCount(0);
     const columns = await page
       .locator('.community-feed')
-      .evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
-    expect(columns).toBe(3);
+      .evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').map(parseFloat));
+    expect(columns).toHaveLength(2);
+    expect(columns[1]).toBeGreaterThanOrEqual(340);
+    expect(columns[1]).toBeLessThanOrEqual(360);
+    const main = await page.locator('.community-feed__main').boundingBox();
+    expect(main!.width).toBeGreaterThan(columns[1]! * 2);
     await page.getByRole('button', { name: 'Open post composer' }).click();
     const box = await page.getByRole('dialog').boundingBox();
     expect(box!.width).toBeLessThanOrEqual(500);
-    if (shots) await page.screenshot({ path: `${shots}/community-1280.png` });
+    await page.keyboard.press('Escape');
+    if (shots) await page.screenshot({ path: `${shots}/community-1440.png` });
+  });
+});
+
+test.describe('community, tablet (1024 × 768)', () => {
+  test.use({ viewport: { width: 1024, height: 768 } });
+
+  test('one column: the feed uses the width', async ({ page, request }) => {
+    const author = await register(request, 'Tablet Poster');
+    await signIn(page, author, '/community');
+    await expect(page.locator('.community-feed__top')).toBeVisible();
+    const columns = await page
+      .locator('.community-feed')
+      .evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+    expect(columns).toBe(1);
+    await expect(page.locator('.community-feed__right')).toBeHidden();
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(width).toBeLessThanOrEqual(1024);
+    if (shots) await page.screenshot({ path: `${shots}/community-1024.png` });
   });
 });

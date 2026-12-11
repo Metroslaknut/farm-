@@ -213,8 +213,8 @@ export default defineMessages({
     'community.2.title': 'รูป วิดีโอ หรือไลฟ์',
     'community.2.body':
       'แนบรูปหรือวิดีโอ หรือเริ่มไลฟ์จากกล้องได้ทันที ใครเห็นโพสต์ได้บ้างเลือกได้ตอนเขียนโพสต์',
-    'community.3.title': 'แสดงและเรียงตาม',
-    'community.3.body': 'เลือกโพสต์ที่จะแสดงและการเรียงลำดับของฟีด',
+    'community.3.title': 'ค้นหาและทางลัด',
+    'community.3.body': 'ค้นหาโพสต์หรือ #แฮชแท็ก แล้วไปยังฟีด กลุ่ม โปรไฟล์ หรือโพสต์ที่บันทึกไว้',
     'community.4.title': 'ฟีดชุมชน',
     'community.4.body': 'ถูกใจ แสดงความคิดเห็น หรือแชร์โพสต์ของสมาชิกคนอื่น',
     'name.video-upload': 'อัปโหลดวิดีโอ',
@@ -461,8 +461,9 @@ export default defineMessages({
     'community.2.title': 'Photo, video or live',
     'community.2.body':
       'Attach photos or a video, or go live from your camera. You choose who sees the post while you write it.',
-    'community.3.title': 'Show and order',
-    'community.3.body': 'Choose which posts to show and how the feed is ordered.',
+    'community.3.title': 'Search and shortcuts',
+    'community.3.body':
+      'Search posts or #hashtags, and jump to the feed, groups, your profile or saved posts.',
     'community.4.title': 'The community feed',
     'community.4.body': 'Like, comment on or share other members’ posts.',
     'name.video-upload': 'Upload a video',
