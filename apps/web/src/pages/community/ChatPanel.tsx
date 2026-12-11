@@ -220,7 +220,8 @@ function SignedInPanel() {
           />
         </div>
       )}
-      <Link to="/messages" className="chat-panel__all">
+      {/* The full chat page, with the conversation open here still selected. */}
+      <Link to={openId ? `/messages/${openId}` : '/messages'} className="chat-panel__all">
         {t('chat.openAll')}
       </Link>
     </section>

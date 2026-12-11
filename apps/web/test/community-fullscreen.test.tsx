@@ -195,7 +195,7 @@ describe('feed page', () => {
       within(menu)
         .getAllByRole('link')
         .map((a) => a.textContent?.trim()),
-    ).toEqual(['📰 Feed', '👥 Groups', '🙂 My profile', '🔖 Saved posts']);
+    ).toEqual(['📰 Feed', '👥 Groups', '🙂 Profile', '🔖 Saved']);
     expect(within(menu).getByRole('link', { name: /Feed/ }).getAttribute('aria-current')).toBe(
       'page',
     );
@@ -226,7 +226,7 @@ describe('feed page', () => {
       within(top)
         .getAllByRole('link')
         .map((a) => a.textContent?.trim()),
-    ).toEqual(['📰 Feed', '👥 Groups', '🙂 My profile', '🔖 Saved posts']);
+    ).toEqual(['📰 Feed', '👥 Groups', '🙂 Profile', '🔖 Saved']);
     expect(within(top).getByRole('link', { name: /Feed/ }).getAttribute('aria-current')).toBe(
       'page',
     );

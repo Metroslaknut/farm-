@@ -129,8 +129,19 @@ test.describe('community, desktop (1440 × 900)', () => {
       .locator('.community-feed')
       .evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').map(parseFloat));
     expect(columns).toHaveLength(2);
-    expect(columns[1]).toBeGreaterThanOrEqual(340);
-    expect(columns[1]).toBeLessThanOrEqual(360);
+    // The chat panel: clamp(360px, 28vw, 440px) → 403px at 1440 (fix prompt round 2, task 3).
+    expect(columns[1]).toBeGreaterThanOrEqual(400);
+    expect(columns[1]).toBeLessThanOrEqual(406);
+    // Exactly as tall as the screen below the header, before and after scrolling the feed.
+    const fits = async () =>
+      page.evaluate(() => {
+        const header = document.querySelector('header.site-header')!.getBoundingClientRect();
+        const right = document.querySelector('.community-feed__right')!.getBoundingClientRect();
+        return [Math.round(right.top - header.bottom), Math.round(right.bottom - innerHeight)];
+      });
+    expect(await fits()).toEqual([0, 0]);
+    await page.mouse.wheel(0, 600);
+    await expect.poll(fits).toEqual([0, 0]);
     const main = await page.locator('.community-feed__main').boundingBox();
     expect(main!.width).toBeGreaterThan(columns[1]! * 2);
     await page.getByRole('button', { name: 'Open post composer' }).click();

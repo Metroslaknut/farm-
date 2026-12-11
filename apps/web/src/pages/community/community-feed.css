@@ -5,7 +5,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--ds-space-5);
-  --community-side-width: 22rem;
+  /* The chat panel: 360px at 1200px, growing to 440px on wide screens (fix prompt round 2, task 3). */
+  --community-side-width: clamp(360px, 28vw, 440px);
 }
 .community-feed__main {
   min-width: 0;
@@ -281,6 +282,8 @@
 }
 .community-feed__menu {
   display: flex;
+  flex: 1 1 auto;
+  align-items: center;
   gap: var(--ds-space-1);
   overflow-x: auto;
   scrollbar-width: none;
@@ -305,13 +308,64 @@
   background: color-mix(in srgb, var(--ds-primary) 12%, var(--ds-surface));
   color: var(--ds-primary);
 }
+/* "Go live": a red button at the end of the shortcut row (same flow as the composer's button). */
+.community-feed__live {
+  display: inline-flex;
+  flex: none;
+  min-height: 40px;
+  align-items: center;
+  gap: var(--ds-space-1);
+  margin-inline-start: auto;
+  padding-inline: var(--ds-space-3);
+  border: 0;
+  border-radius: 999px;
+  background: var(--ds-danger);
+  color: var(--ds-on-danger);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.community-feed__live:hover {
+  filter: brightness(1.08);
+}
+.community-feed__live:focus-visible {
+  outline: 2px solid var(--ds-focus, var(--ds-primary));
+  outline-offset: 2px;
+}
+.community-feed__live-count {
+  min-width: 1.25rem;
+  padding-inline: 4px;
+  border-radius: 999px;
+  background: var(--ds-on-danger);
+  color: var(--ds-danger);
+  font-size: var(--ds-text-xs, 0.75rem);
+  line-height: 1.25rem;
+  text-align: center;
+}
+/* The right column stays put while the feed scrolls: below the sticky header, exactly as tall as the rest of the
+   screen (`--site-header-h` is measured by the header). The panel scrolls inside; the page never scrolls it. */
 .community-feed__right {
   position: sticky;
-  top: var(--ds-space-4);
+  top: var(--site-header-h, 0px);
+  height: calc(100dvh - var(--site-header-h, 0px));
+  box-sizing: border-box;
   flex-direction: column;
   align-self: start;
-  gap: var(--ds-space-5);
+  gap: var(--ds-space-2);
+  padding-block: var(--ds-space-3);
 }
+.community-feed__legal {
+  display: flex;
+  flex: none;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 var(--ds-space-1);
+  margin: 0;
+  color: var(--ds-text-muted);
+  font-size: var(--ds-text-xs, 0.75rem);
+}
+
 .community-feed__right h2 {
   margin: 0 0 var(--ds-space-2);
   color: var(--ds-text-muted);
@@ -333,6 +387,16 @@
   border-radius: var(--ds-radius-md);
   color: var(--ds-text);
   text-decoration: none;
+}
+.community-feed__right .community-feed__legal a {
+  display: inline-flex;
+  min-height: 24px;
+  padding: 0;
+  color: inherit;
+}
+.community-feed__right .community-feed__legal a:hover {
+  background: none;
+  text-decoration: underline;
 }
 .community-feed__right a:hover {
   background: var(--ds-surface-2);
@@ -360,8 +424,12 @@
   }
   .community-feed__right {
     display: flex;
+    /* Up into the page's top padding, so the column fits the screen before the page scrolls too. */
+    margin-top: calc(-1 * var(--ds-space-6));
   }
   .community-feed__right > .chat-panel {
+    flex: 1;
+    min-height: 0;
     width: 100%;
   }
 }

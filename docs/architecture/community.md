@@ -4,8 +4,12 @@ API: `services/api/src/modules/community/` · Collections: `posts`, `comments`, 
 Web: `apps/web/src/pages/community/` (route `/community`) and the moderation queue `apps/web/src/pages/admin/moderation/` (`/admin/moderation`).
 The web feed always asks for `scope=all&sort=recent` (the "show" and "order by" filters were removed on 2026-12-11; the
 API keeps every scope and sort for the apps). The one other list is "Saved posts" (`?scope=saved`) from the shortcuts.
-Layout: search and the shortcuts (feed, groups, my profile, saved posts) are one row above the stories; at 1200px and
-up the feed fills the width next to a fixed right column, below that it is one column.
+Layout: search and the shortcuts (feed, groups, profile, saved — short labels, full names as `aria-label`) are one row
+above the stories, ending in a red "Live" button that opens the composer's start-a-live popup (with a count of lives on
+now). At 1200px and up the feed fills the width next to the chat panel (`clamp(360px, 28vw, 440px)` wide), which is
+sticky under the header and exactly as tall as the rest of the screen (`--site-header-h`, measured by `SiteHeader`);
+lists and messages scroll inside it. Below 1200px it is one column and chat is the `/messages` page. `/community/*` and
+`/messages/*` have no site footer (`<PublicLayout hideFooter />`); Help and © sit in small print under the chat panel.
 Mobile: `apps/mobile/app/community/**`, `src/components/community/**` (entry card on the Home tab).
 
 ## Model

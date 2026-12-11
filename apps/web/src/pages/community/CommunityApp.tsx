@@ -10,7 +10,7 @@ import { GroupDetailPage, GroupsPage } from './GroupsPage';
 export default function CommunityApp() {
   return (
     <Routes>
-      <Route element={<PublicLayout wide communityTabs />}>
+      <Route element={<PublicLayout wide communityTabs hideFooter />}>
         <Route index element={<FeedPage />} />
         <Route path="groups" element={<GroupsPage />} />
         <Route path="groups/:id" element={<GroupDetailPage />} />

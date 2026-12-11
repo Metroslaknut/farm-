@@ -95,6 +95,15 @@ describe('chat panel', () => {
     expect(screen.getByRole('textbox', { name: 'Write a message' })).toBeTruthy();
   });
 
+  it('"see all" opens the full chat page on the conversation open in the panel', async () => {
+    renderAs(<ChatPanel />);
+    const all = await screen.findByRole('link', { name: /all/i });
+    expect(all.getAttribute('href')).toBe('/messages');
+    await userEvent.click(await screen.findByRole('button', { name: /Friend 1/ }));
+    await screen.findByRole('log');
+    expect(all.getAttribute('href')).toBe(`/messages/${ID(1)}`);
+  });
+
   it('Friends: 💬 opens (or starts) the chat with that person', async () => {
     renderAs(<ChatPanel />);
     await userEvent.click(screen.getByRole('tab', { name: 'Friends' }));

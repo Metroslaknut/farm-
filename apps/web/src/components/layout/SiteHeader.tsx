@@ -113,6 +113,23 @@ export function SiteHeader({ community = false }: { community?: boolean } = {}) 
   const catsPanel = useRef<HTMLDivElement>(null);
   const profileButton = useRef<HTMLButtonElement>(null);
   const profilePanel = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  // `--site-header-h`: the sticky header's real height, for pages that fill the rest of the screen (the community chat
+  // panel). The header's height changes with the width and the language, so it is measured, never hard-coded.
+  useEffect(() => {
+    const node = headerRef.current;
+    if (!node) return;
+    const root = document.documentElement;
+    const update = () => root.style.setProperty('--site-header-h', `${node.offsetHeight}px`);
+    update();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--site-header-h');
+    };
+  }, []);
   useEffect(() => {
     if (!menuOpen && !catsOpen && !profileOpen) return;
     const onKey = (event: KeyboardEvent) => {
@@ -143,6 +160,7 @@ export function SiteHeader({ community = false }: { community?: boolean } = {}) 
 
   return (
     <header
+      ref={headerRef}
       className={community && !menuOpen ? 'site-header site-header--community' : 'site-header'}
     >
       <div className="site-topbar">
