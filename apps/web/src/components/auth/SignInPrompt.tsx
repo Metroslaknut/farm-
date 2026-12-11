@@ -35,7 +35,11 @@ export function SignInPrompt({
           <Link className={buttonClass()} to="/farms/register" state={{ from }}>
             {t('prompt.register')}
           </Link>
-          <Link className={buttonClass({ variant: 'primary' })} to="/farms/sign-in" state={{ from }}>
+          <Link
+            className={buttonClass({ variant: 'primary' })}
+            to="/farms/sign-in"
+            state={{ from }}
+          >
             {t('prompt.signIn')}
           </Link>
         </>
