@@ -100,6 +100,7 @@ function CommentItem({
   onChange,
   onRemoved,
   canReply,
+  onLoginRequired,
 }: {
   resource: 'posts' | 'videos';
   comment: CommentDTO;
@@ -108,6 +109,8 @@ function CommentItem({
   onChange: (c: CommentDTO) => void;
   onRemoved: (id: string) => void;
   canReply: boolean;
+  /** Signed out: reading only; "like" asks to sign in and the actions menu is hidden. */
+  onLoginRequired?: (() => void) | undefined;
 }) {
   const t = useT('community');
   const { dateTime } = useDateFormat();
@@ -125,6 +128,7 @@ function CommentItem({
   const placeholder = comment.status !== 'published';
 
   const like = async () => {
+    if (onLoginRequired) return onLoginRequired();
     const was = comment.viewer.reacted;
     onChange({
       ...comment,
@@ -214,30 +218,32 @@ function CommentItem({
                 {t('comment.reply')}
               </Button>
             )}
-            <DropdownMenu
-              label={t('comment.actions')}
-              align="end"
-              items={
-                comment.viewer.isAuthor
-                  ? [
-                      { id: 'edit', label: t('common.edit'), onSelect: () => setEditing(true) },
-                      {
-                        id: 'delete',
-                        label: t('common.delete'),
-                        tone: 'danger',
-                        onSelect: () => void remove(),
-                      },
-                    ]
-                  : [
-                      {
-                        id: 'report',
-                        label: t('common.report'),
-                        tone: 'danger',
-                        onSelect: () => setReport(true),
-                      },
-                    ]
-              }
-            />
+            {!onLoginRequired && (
+              <DropdownMenu
+                label={t('comment.actions')}
+                align="end"
+                items={
+                  comment.viewer.isAuthor
+                    ? [
+                        { id: 'edit', label: t('common.edit'), onSelect: () => setEditing(true) },
+                        {
+                          id: 'delete',
+                          label: t('common.delete'),
+                          tone: 'danger',
+                          onSelect: () => void remove(),
+                        },
+                      ]
+                    : [
+                        {
+                          id: 'report',
+                          label: t('common.report'),
+                          tone: 'danger',
+                          onSelect: () => setReport(true),
+                        },
+                      ]
+                }
+              />
+            )}
           </div>
         </>
       )}
@@ -288,6 +294,7 @@ function CommentItem({
               canReply={false}
               onChange={replies.replaceItem}
               onRemoved={replies.removeItem}
+              onLoginRequired={onLoginRequired}
             />
           ))}
           {replies.loading && <li role="status">{t('common.loading')}</li>}
@@ -320,27 +327,37 @@ export function CommentThread({
   postId,
   open,
   onCountChange,
+  onLoginRequired,
+  headingLevel = 2,
 }: {
   /** `posts` (default) or `videos`: the thing the comments belong to. */
   resource?: 'posts' | 'videos';
   postId: string;
   open: boolean;
   onCountChange?: (delta: number) => void;
+  /** Signed out: the comments can be read; writing is replaced by a "sign in to comment" button. */
+  onLoginRequired?: (() => void) | undefined;
+  /** 3 under a feed card (the card's own title is the post), 2 on the post page. */
+  headingLevel?: 2 | 3;
 }) {
   const t = useT('community');
   const list = usePagedList<CommentDTO>(`/${resource}/${postId}/comments`, { limit: 10 });
+  const Heading = headingLevel === 3 ? 'h3' : 'h2';
   return (
     <section aria-label={t('comment.section')}>
-      <h2>{t('comment.section')}</h2>
-      {open ? (
+      <Heading>{t('comment.section')}</Heading>
+      {onLoginRequired ? (
+        <Button onClick={onLoginRequired}>{t('comment.signInToComment')}</Button>
+      ) : open ? (
         <CommentForm
           resource={resource}
           postId={postId}
           label={t('comment.add')}
           submitLabel={t('comment.submit')}
-          onSaved={() => {
+          onSaved={(comment) => {
+            // Shown at once at the end (oldest first). Reloading would show only the first page, which can hide it.
             onCountChange?.(1);
-            void list.reload();
+            list.append(comment);
           }}
         />
       ) : (
@@ -354,8 +371,9 @@ export function CommentThread({
             resource={resource}
             comment={c}
             postId={postId}
-            open={open}
+            open={open && !onLoginRequired}
             canReply
+            onLoginRequired={onLoginRequired}
             onChange={list.replaceItem}
             onRemoved={(id) => {
               list.removeItem(id);
@@ -370,5 +388,45 @@ export function CommentThread({
         <Button onClick={() => void list.loadMore()}>{t('comment.loadMore')}</Button>
       )}
     </section>
+  );
+}
+
+/**
+ * The latest comments under a feed card (up to two, oldest of them first), so a post shows its conversation without a
+ * click. Read-only; the full thread opens from the card. Reloads when the count changes (a new comment was added).
+ */
+export function CommentPreview({
+  postId,
+  count,
+  onOpen,
+}: {
+  postId: string;
+  count: number;
+  onOpen: () => void;
+}) {
+  const t = useT('community');
+  const list = usePagedList<CommentDTO>(
+    `/posts/${postId}/comments`,
+    { limit: 2, sort: 'newest', count },
+    count > 0,
+  );
+  if (count === 0 || list.error || list.items.length === 0) return null;
+  const shown = [...list.items].reverse();
+  return (
+    <div className="community-post__comment-preview">
+      {count > shown.length && (
+        <button type="button" className="community-post__more-comments" onClick={onOpen}>
+          {t('comment.viewAll', { count })}
+        </button>
+      )}
+      <ul aria-label={t('comment.latest')}>
+        {shown.map((c) => (
+          <li key={c.id}>
+            <Link to={`/community/users/${c.author.id}`}>{c.author.displayName}</Link>{' '}
+            <span>{c.status === 'published' ? c.body : t('comment.unavailable')}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

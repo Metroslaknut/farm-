@@ -107,11 +107,12 @@ describe('post card (Facebook-like)', () => {
     expect(within(counts).getByText('4 shares')).toBeTruthy();
     const actions = article.querySelector('.community-post__actions') as HTMLElement;
     expect(within(actions).getByRole('button', { name: 'Like · 2' })).toBeTruthy();
+    // Comments open under the card (fix prompt 2026-12-11, task 6), no longer on the post page.
     expect(
       within(actions)
-        .getByRole('link', { name: /Comment/ })
-        .getAttribute('href'),
-    ).toBe(`/community/posts/${ID(1)}`);
+        .getByRole('button', { name: /Comment/ })
+        .getAttribute('aria-expanded'),
+    ).toBe('false');
     expect(within(actions).getByRole('button', { name: /Share/ })).toBeTruthy();
     expect(within(article).getByRole('button', { name: 'Post actions' })).toBeTruthy();
   });

@@ -128,6 +128,22 @@ export async function loadVisiblePost(
   throw notFound('Post not found'); // private, or followers-only to a non-follower: indistinguishable from missing
 }
 
+/**
+ * A post anyone may read without an account: the same set as the public feed (published, public, outside groups).
+ * Everything else is "not found" to a visitor, exactly like a post that does not exist.
+ */
+export async function loadPublicPost(postId: Types.ObjectId): Promise<PostDoc> {
+  const post = await Post.findOne({
+    _id: postId,
+    status: 'published',
+    publicationState: 'published',
+    visibility: 'public',
+    groupId: null,
+  });
+  if (!post) throw notFound('Post not found');
+  return post;
+}
+
 export async function toPostDTOs(actor: Actor | null, posts: PostDoc[]): Promise<PostDTO[]> {
   const videoIds = posts
     .flatMap((p) => p.media.map((m) => m.mediaId))
