@@ -406,6 +406,13 @@ const SPECS: Record<NotificationType, Spec> = {
     'n.social.follower_new.body',
     'who',
   ),
+  'social.friend_accepted': titled(
+    'New friend',
+    'n.social.friend_accepted.title',
+    '{who} followed you back. You are friends now and can chat.',
+    'n.social.friend_accepted.body',
+    'who',
+  ),
 };
 
 /** Words the API puts inside its sentences (roles, content kinds, outcomes) and their keys. */

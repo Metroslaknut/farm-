@@ -186,3 +186,86 @@
     display: none;
   }
 }
+
+/* Search under the tabs, friend requests, "Add friend" (fix prompt round 2, task 7). */
+.chat-panel__search {
+  display: block;
+  flex: none;
+}
+.chat-panel__search input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 36px;
+  padding: 0 var(--ds-space-3);
+  border: 1px solid var(--ds-border);
+  border-radius: 999px;
+  background: var(--ds-surface-2);
+  color: var(--ds-text);
+  font: inherit;
+  font-size: var(--ds-text-sm);
+}
+.chat-panel__friends-head {
+  display: flex;
+  justify-content: flex-end;
+}
+.chat-panel__requests {
+  margin-bottom: var(--ds-space-2);
+  padding-bottom: var(--ds-space-2);
+  border-bottom: 1px solid var(--ds-border);
+}
+.chat-panel__subtitle {
+  margin: 0 0 var(--ds-space-1);
+  font-size: var(--ds-text-sm);
+}
+.chat-panel mark,
+.find-friends mark {
+  padding: 0;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ds-primary) 22%, transparent);
+  color: inherit;
+}
+.find-friends__list {
+  display: grid;
+  gap: var(--ds-space-2);
+  margin: var(--ds-space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.find-friends__list > li {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  min-height: 52px;
+}
+.find-friends__who {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.find-friends__who > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.friend-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-1);
+}
+.friend-actions__state {
+  color: var(--ds-text-muted);
+  font-size: var(--ds-text-sm);
+}
+.friend-actions__error {
+  flex-basis: 100%;
+  color: var(--ds-danger);
+  font-size: var(--ds-text-sm);
+}
+/* The dialog is rendered inside the right column: plain inline links, not the column's flex rows. */
+.find-friends .find-friends__who a {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  font-weight: 600;
+}

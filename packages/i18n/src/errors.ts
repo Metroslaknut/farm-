@@ -531,6 +531,7 @@ export const validationMessages: Record<string, string> = {
   'No changes given': 'ไม่มีการเปลี่ยนแปลง',
   Required: 'กรุณากรอกข้อมูลช่องนี้',
   'At least 2 characters': 'ต้องมีอย่างน้อย 2 ตัวอักษร',
+  'Type at least 2 characters': 'พิมพ์อย่างน้อย 2 ตัวอักษร',
   'At least 10 characters': 'ต้องมีอย่างน้อย 10 ตัวอักษร',
   'At most 2 decimals': 'ทศนิยมไม่เกิน 2 ตำแหน่ง',
   'Must be greater than 0': 'ต้องมากกว่า 0',

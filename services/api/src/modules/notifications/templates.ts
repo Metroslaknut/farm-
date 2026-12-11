@@ -293,6 +293,11 @@ export const TEMPLATES = {
     body: `${p.who} started following you.`,
     link: p.link ?? '/community',
   }),
+  'social.friend_accepted': (p: { who: string; link?: string }): Rendered => ({
+    title: 'New friend',
+    body: `${p.who} followed you back. You are friends now and can chat.`,
+    link: p.link ?? '/community',
+  }),
 } satisfies Record<NotificationType, (p: never) => Rendered>;
 
 export type TemplateParams<T extends NotificationType> = Parameters<(typeof TEMPLATES)[T]>[0];

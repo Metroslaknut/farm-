@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import type { FollowResult, PostDTO, UserProfileDTO } from '@farmplus/shared-types';
+import type { FriendRelationship, PostDTO, UserProfileDTO } from '@farmplus/shared-types';
 import { api } from '../../api';
 import { Alert, Button, Card } from '../../components/ui';
 import { useT } from '../../i18n';
-import { errorMessage } from '../../lib/format';
 import { useAsync } from '../../lib/useAsync';
 import { useDateFormat } from './localize';
+import { FriendActions } from './FriendActions';
 import { PostCard } from './PostCard';
 import { usePagedList } from './usePagedList';
 
@@ -20,29 +20,23 @@ export default function ProfilePage() {
     [id],
   );
   const feed = usePagedList<PostDTO>('/posts', { authorId: id, limit: 10 });
-  const [follow, setFollow] = useState<FollowResult>();
-  const [error, setError] = useState<string>();
-  const [busy, setBusy] = useState(false);
+  const [relationship, setRelationship] = useState<{ id: string; value: FriendRelationship }>();
 
   if (profile.error) return <Alert tone="danger">{profile.error}</Alert>;
   const p = profile.data;
   if (!p) return <p role="status">{t('common.loading')}</p>;
-  const following = follow?.following ?? p.isFollowing;
-  const followers = follow?.followerCount ?? p.followerCount;
-
-  const toggle = async () => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      setFollow(
-        await api.request<FollowResult>(following ? 'DELETE' : 'POST', `/users/${p.id}/follow`),
-      );
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  // Friends are mutual follows: the buttons follow / unfollow, and the follower count moves with them.
+  const initial: FriendRelationship =
+    p.isFollowing && p.followsYou
+      ? 'friend'
+      : p.isFollowing
+        ? 'requested'
+        : p.followsYou
+          ? 'incoming'
+          : 'none';
+  const current = relationship?.id === p.id ? relationship.value : initial;
+  const following = current === 'friend' || current === 'requested';
+  const followers = p.followerCount + (following ? 1 : 0) - (p.isFollowing ? 1 : 0);
 
   return (
     <>
@@ -61,17 +55,14 @@ export default function ProfilePage() {
             </p>
           </div>
           {!p.isSelf && (
-            <Button
-              variant={following ? 'secondary' : 'primary'}
-              aria-pressed={following}
-              loading={busy}
-              onClick={() => void toggle()}
-            >
-              {following ? t('profile.following') : t('profile.follow')}
-            </Button>
+            <FriendActions
+              userId={p.id}
+              name={p.displayName}
+              relationship={current}
+              onChange={(value) => setRelationship({ id: p.id, value })}
+            />
           )}
         </div>
-        {error && <Alert tone="danger">{error}</Alert>}
       </Card>
       <h2>{t('profile.posts')}</h2>
       {feed.items.map((post) => (

@@ -93,6 +93,27 @@ export interface PublicAuthor {
   avatarUrl?: string | null;
 }
 
+/**
+ * "Friends" are mutual follows. From the caller's side: `requested` = you follow them (waiting for them to follow back),
+ * `incoming` = they follow you (a friend request), `friend` = both.
+ */
+export const FRIEND_RELATIONSHIPS = ['none', 'requested', 'incoming', 'friend'] as const;
+export type FriendRelationship = (typeof FRIEND_RELATIONSHIPS)[number];
+
+/** A person in "add friend" search. Public fields only: never e-mail, phone or address details. */
+export interface UserSearchResult extends PublicAuthor {
+  /** The name of a farm they own, and its province, when they have one. */
+  farmName?: string | null;
+  province?: string | null;
+  relationship: FriendRelationship;
+}
+
+export interface FriendRequestDTO {
+  user: PublicAuthor;
+  /** When they followed the caller. */
+  requestedAt: string;
+}
+
 export interface PostMedia {
   id: string;
   kind: PostMediaKind;
@@ -206,6 +227,8 @@ export interface UserProfileDTO {
   followingCount: number;
   isSelf: boolean;
   isFollowing: boolean;
+  /** They follow the caller. Both ways = friends (chat allowed). */
+  followsYou?: boolean;
   isOnline?: boolean;
 }
 

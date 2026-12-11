@@ -176,6 +176,11 @@ export const pollVoteSchema = z
   .object({ optionIds: z.array(z.string().min(1).max(64)).min(1).max(6) })
   .strict();
 
+/** "Add friend" search: a name or a farm name, at least 2 characters (Thai or Latin). */
+export const userSearchQuerySchema = z
+  .object({ q: plainText(50).refine((v) => v.trim().length >= 2, 'Type at least 2 characters') })
+  .strict();
+
 export const recordShareSchema = z.object({ platform: z.enum(SHARE_PLATFORMS) }).strict();
 
 export const sharePostSchema = z

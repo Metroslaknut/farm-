@@ -755,6 +755,7 @@ describe('follows and profiles', () => {
       'displayName',
       'followerCount',
       'followingCount',
+      'followsYou',
       'id',
       'isFollowing',
       'isSelf',

@@ -35,16 +35,27 @@ export async function follow(actor: Actor, targetId: Types.ObjectId): Promise<Fo
         targetId,
         ip: actor.ip,
       });
-      await notify({
-        to: [targetId],
-        exclude: [actor.userId],
-        type: 'social.follower_new',
-        params: {
-          who: (await User.findById(actor.userId).select('displayName'))?.displayName ?? 'Someone',
-          link: `/community/users/${actor.userId}`,
-        },
-        eventKey: `follow:${actor.userId}:${targetId}`,
-      });
+      // They already follow the caller: this follow back makes them friends (a request accepted).
+      const accepted = await Follow.exists({ followerId: targetId, followeeId: actor.userId });
+      const who =
+        (await User.findById(actor.userId).select('displayName'))?.displayName ?? 'Someone';
+      const link = `/community/users/${actor.userId}`;
+      if (accepted)
+        await notify({
+          to: [targetId],
+          exclude: [actor.userId],
+          type: 'social.friend_accepted',
+          params: { who, link },
+          eventKey: `friend:${actor.userId}:${targetId}`,
+        });
+      else
+        await notify({
+          to: [targetId],
+          exclude: [actor.userId],
+          type: 'social.follower_new',
+          params: { who, link },
+          eventKey: `follow:${actor.userId}:${targetId}`,
+        });
     }
   } catch (error) {
     if (!isDuplicateKey(error)) throw error;
@@ -100,7 +111,7 @@ export async function listFriends(actor: Actor): Promise<{ items: PublicAuthor[]
 
 export async function profileOf(actor: Actor, id: Types.ObjectId): Promise<UserProfileDTO> {
   const user = await activeUser(id);
-  const [followers, following, posts, videos, isFollowing] = await Promise.all([
+  const [followers, following, posts, videos, isFollowing, followsYou] = await Promise.all([
     followerCount(id),
     Follow.countDocuments({ followerId: id }),
     // Only what anyone may see: the profile must not leak how many private / followers-only posts exist.
@@ -117,6 +128,7 @@ export async function profileOf(actor: Actor, id: Types.ObjectId): Promise<UserP
       'processing.state': 'ready',
     }),
     Follow.exists({ followerId: actor.userId, followeeId: id }),
+    Follow.exists({ followerId: id, followeeId: actor.userId }),
   ]);
   return {
     id: String(user._id),
@@ -129,5 +141,6 @@ export async function profileOf(actor: Actor, id: Types.ObjectId): Promise<UserP
     followingCount: following,
     isSelf: String(user._id) === actor.userId,
     isFollowing: Boolean(isFollowing),
+    followsYou: Boolean(followsYou),
   };
 }

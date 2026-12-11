@@ -66,6 +66,7 @@ export const NOTIFICATION_TYPES = [
   'social.story_replied',
   'social.live_started',
   'social.follower_new',
+  'social.friend_accepted',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
