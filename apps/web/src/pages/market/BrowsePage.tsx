@@ -34,8 +34,14 @@ const EMPTY: Filters = {
   sort: 'newest',
 };
 
-/** Filters a link can ask for: `?q=` (site header search). */
-const fromUrl = (search: URLSearchParams): Filters => ({ ...EMPTY, q: search.get('q') ?? '' });
+/** Filters a link can ask for: `?q=` (site header search), `?animalTypeId=` (home page shortcuts). */
+const fromUrl = (search: URLSearchParams): Filters => ({
+  ...EMPTY,
+  q: search.get('q') ?? '',
+  animalTypeId: /^[0-9a-f]{24}$/.test(search.get('animalTypeId') ?? '')
+    ? search.get('animalTypeId')!
+    : '',
+});
 
 /** `/market` — animals for sale, laid out like the shop: sidebar filters + result bar + listing grid. */
 export default function BrowsePage() {

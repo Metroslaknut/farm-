@@ -105,6 +105,17 @@ export function SiteHeader({ community = false }: { community?: boolean } = {}) 
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [catsFor, setCatsFor] = useState<string | null>(null);
   const [profileFor, setProfileFor] = useState<string | null>(null);
+  // Compact header (tablet/desktop): once the page is scrolled ~120px the header shrinks to one 64px row (logo, search,
+  // cart, account). A sentinel at the top of the page + IntersectionObserver decide it: no scroll listener. "More"
+  // brings back the top bar (language, theme, quick links) and the section menu over the page.
+  const [compactRaw, setCompactRaw] = useState(false);
+  const compact = compactRaw && wideSearch && !community;
+  const [moreFor, setMoreFor] = useState<string | null>(null);
+  const moreOpen = compact && moreFor === pathname;
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const sentinel = useRef<HTMLDivElement>(null);
+  /** The expanded header's height, kept as a spacer while the compact header is fixed: the page never jumps. */
+  const [expandedHeight, setExpandedHeight] = useState(0);
   const menuOpen = menuFor === pathname;
   const catsOpen = catsFor === pathname;
   const profileOpen = profileFor === pathname;
@@ -120,7 +131,10 @@ export function SiteHeader({ community = false }: { community?: boolean } = {}) 
     const node = headerRef.current;
     if (!node) return;
     const root = document.documentElement;
-    const update = () => root.style.setProperty('--site-header-h', `${node.offsetHeight}px`);
+    const update = () => {
+      root.style.setProperty('--site-header-h', `${node.offsetHeight}px`);
+      if (!node.classList.contains('site-header--compact')) setExpandedHeight(node.offsetHeight);
+    };
     update();
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(update);
@@ -131,15 +145,26 @@ export function SiteHeader({ community = false }: { community?: boolean } = {}) 
     };
   }, []);
   useEffect(() => {
-    if (!menuOpen && !catsOpen && !profileOpen) return;
+    const node = sentinel.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(([entry]) =>
+      setCompactRaw(entry ? !entry.isIntersecting : false),
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!menuOpen && !catsOpen && !profileOpen && !moreOpen) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       if (catsOpen) catsButton.current?.focus();
       else if (profileOpen) profileButton.current?.focus();
+      else if (moreOpen) moreButton.current?.focus();
       else menuButton.current?.focus();
       setCatsFor(null);
       setMenuFor(null);
       setProfileFor(null);
+      setMoreFor(null);
     };
     const onPointer = (event: PointerEvent) => {
       const target = event.target as Node;
@@ -154,343 +179,366 @@ export function SiteHeader({ community = false }: { community?: boolean } = {}) 
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('pointerdown', onPointer);
     };
-  }, [menuOpen, catsOpen, profileOpen]);
+  }, [menuOpen, catsOpen, profileOpen, moreOpen]);
 
   const items = nav(t);
 
+  const headerClass = [
+    'site-header',
+    community && !menuOpen && 'site-header--community',
+    compact && 'site-header--compact',
+    moreOpen && 'site-header--more',
+  ]
+    .filter(Boolean)
+    .join(' ');
   return (
-    <header
-      ref={headerRef}
-      className={community && !menuOpen ? 'site-header site-header--community' : 'site-header'}
-    >
-      <div className="site-topbar">
-        <div className="site-container site-topbar__row">
-          <p className="site-topbar__note">
-            <span className="site-topbar__tag">{t('header.newTag')}</span>
-            {t('header.newNote')}
-          </p>
-          <nav aria-label={t('header.quickLinks')} className="site-topbar__links">
-            <a href="/#about">{t('header.about')}</a>
-            <Link to="/market/orders" data-tour="header-orders">
-              {t('header.trackOrders')}
-            </Link>
-            <Link to="/market/wallet" data-tour="header-wallet">
-              {t('header.wallet')}
-            </Link>
-          </nav>
-          <LanguageToggle />
-          <ThemeToggle />
-        </div>
-      </div>
-
-      <div className="site-main">
-        <div className="site-container site-main__row">
-          <Link to="/" className="site-logo" aria-label={t('header.logoHome')}>
-            <span className="site-logo__mark" aria-hidden="true">
-              <Icon name="sprout" size={22} />
-            </span>
-            <span>
-              FARM<span className="site-logo__plus">+</span>
-            </span>
-          </Link>
-
-          <div className="site-categories">
-            <button
-              ref={catsButton}
-              type="button"
-              className="site-categories__btn"
-              aria-expanded={catsOpen}
-              aria-controls={`${ids}-cats`}
-              onClick={() => setCatsFor(catsOpen ? null : pathname)}
-            >
-              <Icon name="grid" size={18} />
-              <span className="site-categories__label">{t('header.categories')}</span>
-              <Icon name="chevronDown" size={16} />
-            </button>
-            <div
-              ref={catsPanel}
-              id={`${ids}-cats`}
-              className="site-categories__panel"
-              hidden={!catsOpen}
-            >
-              <ul>
-                {categoryLinks.map((c) => (
-                  <li key={c.to}>
-                    <Link to={c.to}>
-                      <Icon name={c.icon} size={20} />
-                      {c.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
+    <>
+      <div ref={sentinel} className="site-header-sentinel" aria-hidden="true" />
+      {compact && (
+        <div className="site-header-spacer" aria-hidden="true" style={{ height: expandedHeight }} />
+      )}
+      <header ref={headerRef} className={headerClass}>
+        <div className="site-topbar">
+          <div className="site-container site-topbar__row">
+            <p className="site-topbar__note">
+              <span className="site-topbar__tag">{t('header.newTag')}</span>
+              {t('header.newNote')}
+            </p>
+            <nav aria-label={t('header.quickLinks')} className="site-topbar__links">
+              <a href="/#about">{t('header.about')}</a>
+              <Link to="/market/orders" data-tour="header-orders">
+                {t('header.trackOrders')}
+              </Link>
+              <Link to="/market/wallet" data-tour="header-wallet">
+                {t('header.wallet')}
+              </Link>
+            </nav>
+            <LanguageToggle />
+            <ThemeToggle />
           </div>
+        </div>
 
-          <form className="site-search" role="search" onSubmit={search}>
-            <label className="site-visually-hidden" htmlFor={`${ids}-scope`}>
-              {t('header.searchIn')}
-            </label>
-            <select
-              id={`${ids}-scope`}
-              value={scope}
-              onChange={(e) => setScope(e.target.value as Scope)}
-            >
-              <option value="shop">{t('header.scopeShop')}</option>
-              <option value="market">{t('header.scopeMarket')}</option>
-            </select>
-            <label className="site-visually-hidden" htmlFor={`${ids}-q`}>
-              {t('header.searchTerms')}
-            </label>
-            <input
-              id={`${ids}-q`}
-              type="search"
-              value={q}
-              maxLength={80}
-              placeholder={t(
-                wideSearch ? 'header.searchPlaceholder' : 'header.searchPlaceholderShort',
-              )}
-              onChange={(e) => setQ(e.target.value)}
-            />
-            <button type="submit">
-              {t('header.search')}
-              <Icon name="search" size={18} />
-            </button>
-          </form>
-
-          <div className="site-actions">
-            <InboxLinks />
-            <Link
-              to="/shop/cart"
-              className="site-action"
-              aria-label={t('header.cartLabel', { count: itemCount })}
-            >
-              <span className="site-action__icon">
-                <Icon name="cart" />
-                {itemCount > 0 && (
-                  <span className="site-cart__count" aria-hidden="true">
-                    {itemCount > 99 ? '99+' : itemCount}
-                  </span>
-                )}
+        <div className="site-main">
+          <div className="site-container site-main__row">
+            <Link to="/" className="site-logo" aria-label={t('header.logoHome')}>
+              <span className="site-logo__mark" aria-hidden="true">
+                <Icon name="sprout" size={22} />
               </span>
-              <span className="site-action__text" aria-hidden="true">
-                <small>{t('header.cart')}</small>
-                {t('header.cartItems', { count: itemCount })}
+              <span>
+                FARM<span className="site-logo__plus">+</span>
               </span>
             </Link>
-            {signedIn ? (
-              <div className="site-profile-menu">
-                <button
-                  ref={profileButton}
-                  type="button"
-                  className="site-action site-profile-menu__trigger"
-                  data-tour="account-menu"
-                  aria-label={t('header.myAccount')}
-                  aria-haspopup="menu"
-                  aria-expanded={profileOpen}
-                  aria-controls={`${ids}-profile-menu`}
-                  onClick={() => setProfileFor(profileOpen ? null : pathname)}
-                >
-                  <span className="site-action__icon">
-                    <Icon name="user" />
-                  </span>
-                  <span className="site-action__text">
-                    <small>{t('header.myAccount')}</small>
-                    {auth?.user?.displayName}
-                  </span>
-                </button>
-                <div
-                  ref={profilePanel}
-                  id={`${ids}-profile-menu`}
-                  className="site-profile-menu__panel"
-                  role="menu"
-                  aria-label={t('header.myAccount')}
-                  hidden={!profileOpen}
-                >
-                  <Link to="/farms/profile" role="menuitem" onClick={() => setProfileFor(null)}>
-                    {t('header.profile')}
-                  </Link>
-                  <Link to="/farms/settings" role="menuitem" onClick={() => setProfileFor(null)}>
-                    {t('header.settings')}
-                  </Link>
-                  <Link to="/farms/seller" role="menuitem" onClick={() => setProfileFor(null)}>
-                    {t('header.becomeSeller')}
-                  </Link>
-                  <Link
-                    to="/help"
-                    role="menuitem"
-                    data-tour="header-help"
-                    onClick={() => setProfileFor(null)}
+
+            <div className="site-categories">
+              <button
+                ref={catsButton}
+                type="button"
+                className="site-categories__btn"
+                aria-expanded={catsOpen}
+                aria-controls={`${ids}-cats`}
+                onClick={() => setCatsFor(catsOpen ? null : pathname)}
+              >
+                <Icon name="grid" size={18} />
+                <span className="site-categories__label">{t('header.categories')}</span>
+                <Icon name="chevronDown" size={16} />
+              </button>
+              <div
+                ref={catsPanel}
+                id={`${ids}-cats`}
+                className="site-categories__panel"
+                hidden={!catsOpen}
+              >
+                <ul>
+                  {categoryLinks.map((c) => (
+                    <li key={c.to}>
+                      <Link to={c.to}>
+                        <Icon name={c.icon} size={20} />
+                        {c.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            <form className="site-search" role="search" onSubmit={search}>
+              <label className="site-visually-hidden" htmlFor={`${ids}-scope`}>
+                {t('header.searchIn')}
+              </label>
+              <select
+                id={`${ids}-scope`}
+                value={scope}
+                onChange={(e) => setScope(e.target.value as Scope)}
+              >
+                <option value="shop">{t('header.scopeShop')}</option>
+                <option value="market">{t('header.scopeMarket')}</option>
+              </select>
+              <label className="site-visually-hidden" htmlFor={`${ids}-q`}>
+                {t('header.searchTerms')}
+              </label>
+              <input
+                id={`${ids}-q`}
+                type="search"
+                value={q}
+                maxLength={80}
+                placeholder={t(
+                  wideSearch ? 'header.searchPlaceholder' : 'header.searchPlaceholderShort',
+                )}
+                onChange={(e) => setQ(e.target.value)}
+              />
+              <button type="submit">
+                {t('header.search')}
+                <Icon name="search" size={18} />
+              </button>
+            </form>
+
+            <div className="site-actions">
+              <button
+                ref={moreButton}
+                type="button"
+                className="site-action site-compact-more"
+                aria-expanded={moreOpen}
+                aria-label={t('header.moreMenu')}
+                onClick={() => setMoreFor(moreOpen ? null : pathname)}
+              >
+                <span className="site-action__icon">
+                  <Icon name="menu" />
+                </span>
+              </button>
+              <InboxLinks />
+              <Link
+                to="/shop/cart"
+                className="site-action"
+                aria-label={t('header.cartLabel', { count: itemCount })}
+              >
+                <span className="site-action__icon">
+                  <Icon name="cart" />
+                  {itemCount > 0 && (
+                    <span className="site-cart__count" aria-hidden="true">
+                      {itemCount > 99 ? '99+' : itemCount}
+                    </span>
+                  )}
+                </span>
+                <span className="site-action__text" aria-hidden="true">
+                  <small>{t('header.cart')}</small>
+                  {t('header.cartItems', { count: itemCount })}
+                </span>
+              </Link>
+              {signedIn ? (
+                <div className="site-profile-menu">
+                  <button
+                    ref={profileButton}
+                    type="button"
+                    className="site-action site-profile-menu__trigger"
+                    data-tour="account-menu"
+                    aria-label={t('header.myAccount')}
+                    aria-haspopup="menu"
+                    aria-expanded={profileOpen}
+                    aria-controls={`${ids}-profile-menu`}
+                    onClick={() => setProfileFor(profileOpen ? null : pathname)}
                   >
-                    {t('header.help')}
-                  </Link>
-                  {tours.toursHere[0] && (
+                    <span className="site-action__icon">
+                      <Icon name="user" />
+                    </span>
+                    <span className="site-action__text">
+                      <small>{t('header.myAccount')}</small>
+                      {auth?.user?.displayName}
+                    </span>
+                  </button>
+                  <div
+                    ref={profilePanel}
+                    id={`${ids}-profile-menu`}
+                    className="site-profile-menu__panel"
+                    role="menu"
+                    aria-label={t('header.myAccount')}
+                    hidden={!profileOpen}
+                  >
+                    <Link to="/farms/profile" role="menuitem" onClick={() => setProfileFor(null)}>
+                      {t('header.profile')}
+                    </Link>
+                    <Link to="/farms/settings" role="menuitem" onClick={() => setProfileFor(null)}>
+                      {t('header.settings')}
+                    </Link>
+                    <Link to="/farms/seller" role="menuitem" onClick={() => setProfileFor(null)}>
+                      {t('header.becomeSeller')}
+                    </Link>
+                    <Link
+                      to="/help"
+                      role="menuitem"
+                      data-tour="header-help"
+                      onClick={() => setProfileFor(null)}
+                    >
+                      {t('header.help')}
+                    </Link>
+                    {tours.toursHere[0] && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setProfileFor(null);
+                          tours.start(tours.toursHere[0]!.id);
+                        }}
+                      >
+                        {tt('ui.showAgain')}
+                      </button>
+                    )}
                     <button
                       type="button"
                       role="menuitem"
                       onClick={() => {
                         setProfileFor(null);
-                        tours.start(tours.toursHere[0]!.id);
-                      }}
-                    >
-                      {tt('ui.showAgain')}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setProfileFor(null);
-                      void auth?.logout().then(() => navigate('/farms/sign-in'));
-                    }}
-                  >
-                    {t('header.signOut')}
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <>
-                {/* On phones the text is hidden (display: none), so the link is named here. */}
-                <Link to="/farms/sign-in" className="site-action" aria-label={t('header.signIn')}>
-                  <span className="site-action__icon">
-                    <Icon name="user" />
-                  </span>
-                  <span className="site-action__text">
-                    <small>{t('header.account')}</small>
-                    {t('header.signIn')}
-                  </span>
-                </Link>
-                <Link to="/farms/register" className="site-register">
-                  {t('header.register')}
-                </Link>
-              </>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className="site-navbar">
-        <div className="site-container site-navbar__row">
-          <button
-            ref={menuButton}
-            type="button"
-            className="site-navbar__toggle"
-            data-tour="main-menu-toggle"
-            aria-expanded={menuOpen}
-            aria-controls={`${ids}-nav`}
-            onClick={() => setMenuFor(menuOpen ? null : pathname)}
-          >
-            <Icon name="menu" size={18} />
-            {menuOpen ? t('header.closeMenu') : t('header.menu')}
-          </button>
-          <nav
-            id={`${ids}-nav`}
-            aria-label={t('header.mainMenu')}
-            className="site-navbar__nav"
-            data-tour="main-menu"
-            data-open={menuOpen}
-          >
-            <ul>
-              {items.map((item) => (
-                <li key={item.to}>
-                  <NavLink
-                    to={item.to}
-                    end={item.end}
-                    data-tour={item.to === '/farms' ? 'nav-my-farm' : undefined}
-                  >
-                    {item.label}
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-            {mobile && (
-              <div className="site-mobile-menu__extra">
-                <div className="site-mobile-menu__preferences">
-                  <LanguageToggle />
-                  <ThemeToggle />
-                </div>
-                <Link to="/market/orders">{t('header.trackOrders')}</Link>
-                <Link to="/market/wallet">{t('header.wallet')}</Link>
-                <Link to="/help">{t('header.help')}</Link>
-                <Link to="/market/sell">{t('header.sellAnimals')}</Link>
-                <Link to="/shop?onSale=true">{t('header.promotions')}</Link>
-                {signedIn ? (
-                  <>
-                    <Link to="/farms/profile">{t('header.profile')}</Link>
-                    <Link to="/farms/settings">{t('header.settings')}</Link>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMenuFor(null);
                         void auth?.logout().then(() => navigate('/farms/sign-in'));
                       }}
                     >
                       {t('header.signOut')}
                     </button>
-                  </>
-                ) : (
-                  <Link to="/farms/sign-in">{t('header.signIn')}</Link>
-                )}
-              </div>
-            )}
-          </nav>
-          <Link to="/market/sell" className="site-navbar__cta">
-            <Icon name="plus" size={18} />
-            {t('header.sell')}
-          </Link>
-        </div>
-      </div>
-      {mobile && (
-        <nav className="site-mobile-tabs" aria-label={t('header.mainMenu')}>
-          <NavLink to="/" end aria-label={t('nav.home')}>
-            <Icon name="home" size={20} />
-            <span>{t('nav.home')}</span>
-          </NavLink>
-          <NavLink to="/market" aria-label={t('nav.market')}>
-            <Icon name="cow" size={20} />
-            <span>{t('nav.market')}</span>
-          </NavLink>
-          {/* The main tab: videos and live are part of the community, so they light it up too. */}
-          <Link
-            to="/community"
-            aria-label={t('nav.community')}
-            aria-current={inCommunity(pathname) ? 'page' : undefined}
-            className="site-mobile-tabs__main"
-          >
-            <span className="site-mobile-tabs__main-icon">
-              <Icon name="users" size={22} />
-            </span>
-            <span>{t('nav.community')}</span>
-          </Link>
-          {/* Visitors have no notifications (the tab only led to sign-in): they get the shop instead (staging QA Q7). */}
-          {signedIn ? (
-            <NavLink to="/notifications" aria-label={t('nav.notifications')}>
-              <Icon name="bell" size={20} />
-              <span>{t('nav.notifications')}</span>
-              {counts.notifications > 0 && (
-                <span className="site-mobile-tabs__badge">
-                  {counts.notifications > 99 ? '99+' : counts.notifications}
-                </span>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  {/* On phones the text is hidden (display: none), so the link is named here. */}
+                  <Link to="/farms/sign-in" className="site-action" aria-label={t('header.signIn')}>
+                    <span className="site-action__icon">
+                      <Icon name="user" />
+                    </span>
+                    <span className="site-action__text">
+                      <small>{t('header.account')}</small>
+                      {t('header.signIn')}
+                    </span>
+                  </Link>
+                  <Link to="/farms/register" className="site-register">
+                    {t('header.register')}
+                  </Link>
+                </>
               )}
+            </div>
+          </div>
+        </div>
+
+        <div className="site-navbar">
+          <div className="site-container site-navbar__row">
+            <button
+              ref={menuButton}
+              type="button"
+              className="site-navbar__toggle"
+              data-tour="main-menu-toggle"
+              aria-expanded={menuOpen}
+              aria-controls={`${ids}-nav`}
+              onClick={() => setMenuFor(menuOpen ? null : pathname)}
+            >
+              <Icon name="menu" size={18} />
+              {menuOpen ? t('header.closeMenu') : t('header.menu')}
+            </button>
+            <nav
+              id={`${ids}-nav`}
+              aria-label={t('header.mainMenu')}
+              className="site-navbar__nav"
+              data-tour="main-menu"
+              data-open={menuOpen}
+            >
+              <ul>
+                {items.map((item) => (
+                  <li key={item.to}>
+                    <NavLink
+                      to={item.to}
+                      end={item.end}
+                      data-tour={item.to === '/farms' ? 'nav-my-farm' : undefined}
+                    >
+                      {item.label}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+              {mobile && (
+                <div className="site-mobile-menu__extra">
+                  <div className="site-mobile-menu__preferences">
+                    <LanguageToggle />
+                    <ThemeToggle />
+                  </div>
+                  <Link to="/market/orders">{t('header.trackOrders')}</Link>
+                  <Link to="/market/wallet">{t('header.wallet')}</Link>
+                  <Link to="/help">{t('header.help')}</Link>
+                  <Link to="/market/sell">{t('header.sellAnimals')}</Link>
+                  <Link to="/shop?onSale=true">{t('header.promotions')}</Link>
+                  {signedIn ? (
+                    <>
+                      <Link to="/farms/profile">{t('header.profile')}</Link>
+                      <Link to="/farms/settings">{t('header.settings')}</Link>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuFor(null);
+                          void auth?.logout().then(() => navigate('/farms/sign-in'));
+                        }}
+                      >
+                        {t('header.signOut')}
+                      </button>
+                    </>
+                  ) : (
+                    <Link to="/farms/sign-in">{t('header.signIn')}</Link>
+                  )}
+                </div>
+              )}
+            </nav>
+            <Link to="/market/sell" className="site-navbar__cta">
+              <Icon name="plus" size={18} />
+              {t('header.sell')}
+            </Link>
+          </div>
+        </div>
+        {mobile && (
+          <nav className="site-mobile-tabs" aria-label={t('header.mainMenu')}>
+            <NavLink to="/" end aria-label={t('nav.home')}>
+              <Icon name="home" size={20} />
+              <span>{t('nav.home')}</span>
             </NavLink>
-          ) : (
-            <NavLink to="/shop" aria-label={t('nav.shop')}>
-              <Icon name="store" size={20} />
-              <span>{t('nav.shop')}</span>
+            <NavLink to="/market" aria-label={t('nav.market')}>
+              <Icon name="cow" size={20} />
+              <span>{t('nav.market')}</span>
             </NavLink>
-          )}
-          {/* The phone's menu button: the welcome tour's "Menu" step points here (the bar's own is hidden on phones). */}
-          <button
-            type="button"
-            data-tour="main-menu-toggle"
-            aria-label={menuOpen ? t('header.closeMenu') : t('nav.menu')}
-            aria-expanded={menuOpen}
-            onClick={() => setMenuFor(menuOpen ? null : pathname)}
-          >
-            <Icon name="menu" size={20} />
-            <span>{t('nav.menu')}</span>
-          </button>
-        </nav>
-      )}
-    </header>
+            {/* The main tab: videos and live are part of the community, so they light it up too. */}
+            <Link
+              to="/community"
+              aria-label={t('nav.community')}
+              aria-current={inCommunity(pathname) ? 'page' : undefined}
+              className="site-mobile-tabs__main"
+            >
+              <span className="site-mobile-tabs__main-icon">
+                <Icon name="users" size={22} />
+              </span>
+              <span>{t('nav.community')}</span>
+            </Link>
+            {/* Visitors have no notifications (the tab only led to sign-in): they get the shop instead (staging QA Q7). */}
+            {signedIn ? (
+              <NavLink to="/notifications" aria-label={t('nav.notifications')}>
+                <Icon name="bell" size={20} />
+                <span>{t('nav.notifications')}</span>
+                {counts.notifications > 0 && (
+                  <span className="site-mobile-tabs__badge">
+                    {counts.notifications > 99 ? '99+' : counts.notifications}
+                  </span>
+                )}
+              </NavLink>
+            ) : (
+              <NavLink to="/shop" aria-label={t('nav.shop')}>
+                <Icon name="store" size={20} />
+                <span>{t('nav.shop')}</span>
+              </NavLink>
+            )}
+            {/* The phone's menu button: the welcome tour's "Menu" step points here (the bar's own is hidden on phones). */}
+            <button
+              type="button"
+              data-tour="main-menu-toggle"
+              aria-label={menuOpen ? t('header.closeMenu') : t('nav.menu')}
+              aria-expanded={menuOpen}
+              onClick={() => setMenuFor(menuOpen ? null : pathname)}
+            >
+              <Icon name="menu" size={20} />
+              <span>{t('nav.menu')}</span>
+            </button>
+          </nav>
+        )}
+      </header>
+    </>
   );
 }
