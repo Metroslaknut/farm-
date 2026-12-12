@@ -27,6 +27,7 @@ import {
 import { recordAudit } from '../../services/audit.service';
 import { evaluateMeasurement } from '../growth-standards/evaluate';
 import { getBooleanSetting, getNumberSetting } from '../settings/settings.service';
+import { ON_FARM_STATUSES } from '../animals/on-farm';
 import { assertFarmActive, requireFarmPermission, type FarmAccess } from './farm-access';
 
 export function toFarmSummary(farm: FarmDoc, myRole: FarmRole | null): FarmSummary {
@@ -314,7 +315,7 @@ export async function farmAnimalSummary(access: FarmAccess): Promise<FarmAnimalS
           on: {
             $push: {
               $cond: [
-                { $in: ['$currentStatus', ['active', 'for_sale']] },
+                { $in: ['$currentStatus', [...ON_FARM_STATUSES]] },
                 {
                   _id: '$_id',
                   breed: '$breed',

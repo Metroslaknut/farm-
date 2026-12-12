@@ -435,8 +435,17 @@ function BestGrowers({ section, farmId }: { section: DashboardSection; farmId: s
           {top.map((r) => {
             const code = String(r[0]);
             const adg = Number(r[4] ?? 0);
+            // Columns 5–6 (first / latest weighing day) explain the rate: gain ÷ days between them.
+            const period =
+              r[5] && r[6]
+                ? t('home.weighedBetween', {
+                    from: formatDate(String(r[5])),
+                    to: formatDate(String(r[6])),
+                    days: count(Number(r[3])),
+                  })
+                : undefined;
             return (
-              <li key={code}>
+              <li key={code} title={period}>
                 <span className="fd-thumb fd-thumb--round fd-thumb--avatar" aria-hidden="true">
                   <Icon name="cow" size={22} />
                 </span>
