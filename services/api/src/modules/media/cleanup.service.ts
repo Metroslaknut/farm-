@@ -18,6 +18,8 @@ const REMOVED_RETENTION_MS = 30 * 24 * 60 * MIN;
 
 export interface CleanupReport {
   communityPhotosDeleted: number;
+  /** Shop product photos uploaded but never saved with a product, or removed from one. */
+  productPhotosDeleted: number;
   uploadsRecovered: number;
   uploadsExpired: number;
   processingFailed: number;
@@ -29,6 +31,7 @@ export interface CleanupReport {
 /**
  * Housekeeping for uploads and streams. Safe to run often and from several instances (every step is an atomic,
  * idempotent transition). Triggered on a timer by the API process, by `pnpm --filter @farmplus/api media:cleanup`, or by a moderator.
+ *  0. Community and shop product photos uploaded but never attached (or released) once their expiry passed → deleted
  *  1. Uploads whose URL expired: if the provider has the file after all (missed webhook) → recover; else → failed(upload_expired)
  *  2. Videos stuck in processing for hours → failed
  *  3. Provider assets of failed / author-deleted videos (and moderator-removed ones after 30 days) → deleted at the provider
@@ -40,6 +43,7 @@ export async function runMediaCleanup(
 ): Promise<CleanupReport> {
   const report: CleanupReport = {
     communityPhotosDeleted: 0,
+    productPhotosDeleted: 0,
     uploadsRecovered: 0,
     uploadsExpired: 0,
     processingFailed: 0,
@@ -70,6 +74,29 @@ export async function runMediaCleanup(
       communityExpiresAt: { $lte: now },
     });
     report.communityPhotosDeleted += deleted.deletedCount;
+  }
+
+  const abandonedProductPhotos = await AnimalPhoto.find({
+    productId: null,
+    productExpiresAt: { $lte: now },
+  })
+    .select('key storage')
+    .limit(200);
+  for (const photo of abandonedProductPhotos) {
+    if (photo.storage === 'r2') {
+      if (!deps.photos) continue;
+      try {
+        await deps.photos.remove(photo.key);
+      } catch {
+        continue;
+      }
+    }
+    const deleted = await AnimalPhoto.deleteOne({
+      _id: photo._id,
+      productId: null,
+      productExpiresAt: { $lte: now },
+    });
+    report.productPhotosDeleted += deleted.deletedCount;
   }
 
   // 1. expired upload URLs

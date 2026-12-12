@@ -96,8 +96,11 @@ export interface ProductSpec {
   value: string;
 }
 export interface ProductPhoto {
+  /** https link, or `/api/v1/animal-photos/<key>` for a photo uploaded from the seller's device (800 px). */
   url: string;
   caption?: string | null;
+  /** 400 px copy of an uploaded photo, for cards (`srcset`). Absent for links. */
+  thumbUrl?: string;
 }
 export interface ProductPromotion {
   priceMinor: number;

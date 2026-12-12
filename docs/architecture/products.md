@@ -51,6 +51,23 @@ Every seller route is `/farms/:farmId/products…` and every lookup includes the
 id. Platform staff cannot sell on a farm's behalf. Workers/viewers are refused (403); users without the seller role cannot create products
 (`SELLER_REQUIRED`, setting `marketplace.requireSellerRole`).
 
+## Photos
+
+A photo is an https link (from an allowed media host, `MEDIA_ALLOWED_HOSTS`) or a photo uploaded from the seller's device:
+
+- **Upload:** `POST /farms/:farmId/products/photos` (`listings.manage`, rate limit `productPhoto` 120/hour). The body is the image
+  (JPEG/PNG/WebP, sniffed, ≤ 3 MB). The **browser** resizes it first (`apps/web/src/lib/imageVariants.ts`): an 800 px copy and a
+  400 px copy, WebP (JPEG where the browser cannot encode WebP), each uploaded separately. There is no server-side image library.
+- **Storage:** the same as animal photos (`animal_photos`, MongoDB or R2 via `PHOTO_STORAGE`), served from
+  `/api/v1/animal-photos/<key>` or the bucket. An upload belongs to the farm (`farmId`) and is temporary (`productId: null`,
+  `productExpiresAt` +24 h) until a product of that farm saves it.
+- **Saving:** a photo is `{ url, caption?, thumbUrl? }` (`thumbUrl` = the 400 px copy, used in `srcset`). Create/update checks that
+  every uploaded URL is this farm's and unclaimed or already this product's (else 404), then claims it; photos dropped by an edit are
+  released (expire now). The media cleanup deletes unclaimed/released uploads (`productPhotosDeleted` in its report).
+- **Display:** `ProductImage` (web): fixed 4:3 frame, neutral background while loading, box icon when missing or broken,
+  `srcset`/`sizes` when `thumbUrl` exists, lazy except the first gallery photo. A caption that differs from the title (e.g. a
+  photo credit) is shown under the photo on the product page.
+
 ## Inventory: stock cannot go negative
 
 `stock` (on hand) and `reserved` (promised to unpaid orders) are projections of `inventory_movements`. **Reserving is one atomic
