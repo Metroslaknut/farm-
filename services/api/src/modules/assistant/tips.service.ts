@@ -12,6 +12,7 @@ import {
   Registration,
   User,
 } from '../../models';
+import { ON_FARM_STATUSES as ON_FARM } from '../animals/on-farm';
 import { loadFarmAccess, type FarmAccess } from '../farms/farm-access';
 import { farmAnimalSummary, mayCreateFarm } from '../farms/farms.service';
 import { sellEligibility } from '../marketplace/listings.service';
@@ -33,6 +34,7 @@ const RULE_ORDER: AssistantTipRule[] = [
   'seller-rejected',
   'offers-waiting',
   'first-animal',
+  'no-animals-on-farm',
   'weigh-overdue',
   'create-farm',
   'owner-request',
@@ -45,7 +47,6 @@ const RULE_ORDER: AssistantTipRule[] = [
 export const MAX_TIPS = 3;
 export const SNOOZE_DAYS = 7;
 
-const ON_FARM = ['active', 'for_sale'] as const;
 const OPEN_REGISTRATION = ['PENDING', 'UNDER_REVIEW'];
 
 type Tip = AssistantTipDTO;
@@ -153,8 +154,20 @@ async function farmTips(access: FarmAccess, now: Date): Promise<Tip[]> {
   const summary = await farmAnimalSummary(access);
 
   if (summary.totals.onFarm === 0) {
-    if (access.permissions.has('animals.write'))
-      tips.push(tip('first-animal', 'action', {}, { route: `${base}/animals/new` }, id));
+    if (access.permissions.has('animals.write')) {
+      // "Add your first animal" only for a farm that never had one; a farm whose animals were all sold, moved or
+      // archived is told it has none on it now (same action, different words).
+      const hadAnimals = summary.totals.total > 0 || (await Animal.exists({ farmId }));
+      tips.push(
+        tip(
+          hadAnimals ? 'no-animals-on-farm' : 'first-animal',
+          hadAnimals ? 'info' : 'action',
+          {},
+          { route: `${base}/animals/new` },
+          id,
+        ),
+      );
+    }
     return tips;
   }
   // Growth figures are null without records.read, so these rules stay silent for such staff.
