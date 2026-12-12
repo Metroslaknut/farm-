@@ -30,6 +30,7 @@ import { useLocale } from '../../i18n';
 import { errorMessage, toDateTimeLocal } from '../../lib/format';
 import { useCanSell, useSellEligibility } from '../../lib/sellEligibility';
 import { SellerRequiredNotice } from '../farms/SellerRequiredNotice';
+import { ProductPhotosField } from './ProductPhotosField';
 import { useAsync } from '../../lib/useAsync';
 import {
   ProductStatusBadge,
@@ -206,6 +207,8 @@ interface Form {
   lowStock: string;
   specs: { name: string; value: string }[];
   photos: string[];
+  /** 800 px URL of an uploaded photo → its 400 px copy. */
+  thumbs: Record<string, string>;
   pickup: boolean;
   delivery: boolean;
   shipMode: 'flat' | 'by_province';
@@ -241,6 +244,9 @@ const toForm = (p?: ProductDTO): Form => ({
   lowStock: p?.inventory?.lowStockThreshold != null ? String(p.inventory.lowStockThreshold) : '',
   specs: p?.specs.length ? p.specs.map((s) => ({ ...s })) : [],
   photos: p?.photos.map((x) => x.url) ?? [''],
+  thumbs: Object.fromEntries(
+    (p?.photos ?? []).flatMap((x) => (x.thumbUrl ? [[x.url, x.thumbUrl]] : [])),
+  ),
   pickup: p ? p.deliveryOptions.includes('pickup') : true,
   delivery: p ? p.deliveryOptions.includes('delivery') : false,
   shipMode: p?.shipping?.mode ?? 'by_province',
@@ -385,7 +391,7 @@ function Editor({
       photos: f.photos
         .map((u) => u.trim())
         .filter(Boolean)
-        .map((url) => ({ url })),
+        .map((url) => ({ url, ...(f.thumbs[url] ? { thumbUrl: f.thumbs[url] } : {}) })),
       deliveryOptions,
       ...(shipping ? { shipping } : product ? { shipping: null } : {}),
       minOrderQty: Number(f.minQty) || 1,
@@ -637,23 +643,13 @@ function Editor({
             style={{ marginTop: 'var(--ds-space-4)' }}
             data-tour="shop-photos"
           >
-            {f.photos.map((u, i) => (
-              <TextField
-                key={i}
-                label={t('form.photoLink', { n: i + 1 })}
-                value={u}
-                onChange={(e) =>
-                  set(
-                    'photos',
-                    f.photos.map((x, j) => (j === i ? e.target.value : x)),
-                  )
-                }
-              />
-            ))}
-            {errors['photos'] && <Alert tone="danger">{errors['photos']}</Alert>}
-            <Button size="sm" onClick={() => set('photos', [...f.photos, ''])}>
-              {t('form.addPhoto')}
-            </Button>
+            <ProductPhotosField
+              farmId={farmId}
+              photos={f.photos}
+              thumbs={f.thumbs}
+              onChange={(photos, thumbs) => setF((x) => ({ ...x, photos, thumbs }))}
+              error={errors['photos']}
+            />
           </Card>
           <Card
             title={t('form.cardDelivery')}

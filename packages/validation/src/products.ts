@@ -29,8 +29,13 @@ const key = z
   .trim()
   .regex(/^[a-z][a-z0-9_]{1,39}$/, 'Use lower-case letters, digits and _');
 
+/** An https link, or a photo uploaded to the API (`/api/v1/animal-photos/<48 hex>`, served by the API itself). */
+const photoUrl = z.union([
+  z.url({ protocol: /^https$/ }).max(1000),
+  z.string().regex(/^\/api\/v1\/animal-photos\/[0-9a-f]{48}$/),
+]);
 const photo = z
-  .object({ url: z.url({ protocol: /^https$/ }).max(1000), caption: plain(200).optional() })
+  .object({ url: photoUrl, caption: plain(200).optional(), thumbUrl: photoUrl.optional() })
   .strict();
 const spec = z
   .object({

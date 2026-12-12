@@ -20,7 +20,9 @@ import {
   seedMockup,
   seedMockupForUser,
   verifyMockup,
+  withCredit,
 } from '../src/scripts/mockup/seed';
+import { IMAGES } from '../src/scripts/mockup/images';
 import { PASSWORD, createFarmer, login, makeFarm, startHarness, type TestHarness } from './helpers';
 
 let h: TestHarness;
@@ -76,6 +78,20 @@ describe('mockup seed', () => {
       ).toEqual(before);
     },
   );
+
+  it('every Commons photo has a licence, and captions carry the credit (author or file, licence, source)', () => {
+    const all = Object.values(IMAGES).flat();
+    expect(all.filter((i) => !i.license).map((i) => i.title)).toEqual([]);
+    const withAuthor = all.find((i) => i.author)!;
+    expect(withCredit('Feed', withAuthor.url)).toBe(
+      `Feed — ภาพ: ${withAuthor.author} · ${withAuthor.license} · Wikimedia Commons`,
+    );
+    const noAuthor = all.find((i) => !i.author);
+    if (noAuthor)
+      expect(withCredit('Feed', noAuthor.url)).toContain(noAuthor.title.replace(/^File:/, ''));
+    expect(withCredit('Feed', 'https://placehold.co/640x480/png?text=x')).toBe('Feed');
+    expect(withCredit('x'.repeat(250), withAuthor.url)).toHaveLength(200);
+  });
 
   it('plans unique animal codes and names per farm', () => {
     for (const farm of FARMS) {

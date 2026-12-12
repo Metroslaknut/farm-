@@ -129,13 +129,24 @@ export default function ListingDetailPage() {
             >
               {l.photos.map((p) => (
                 <li key={p.url}>
-                  <img
-                    src={p.url}
-                    alt={p.caption ?? l.title}
-                    loading="lazy"
-                    referrerPolicy="no-referrer"
-                    style={{ width: '100%', borderRadius: 8 }}
-                  />
+                  <figure style={{ margin: 0 }}>
+                    <img
+                      src={p.url}
+                      alt={p.caption ?? l.title}
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                      style={{ width: '100%', borderRadius: 8 }}
+                    />
+                    {/* A caption that says more than the title (e.g. a photo credit) is shown under the photo. */}
+                    {p.caption && p.caption !== l.title && (
+                      <figcaption
+                        className="ds-field__hint"
+                        style={{ marginTop: 'var(--ds-space-1)' }}
+                      >
+                        {p.caption}
+                      </figcaption>
+                    )}
+                  </figure>
                 </li>
               ))}
             </ul>

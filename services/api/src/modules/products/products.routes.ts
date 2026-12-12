@@ -1,4 +1,4 @@
-import { Router, type Request, type Response } from 'express';
+import express, { Router, type Request, type Response } from 'express';
 import {
   cartQuerySchema,
   categoryKeySchema,
@@ -51,6 +51,8 @@ import {
 } from './products.service';
 import { createReview, deleteMyReview, listReviews, setReviewHidden } from './reviews.service';
 import { getProduct, listCategories, searchProducts } from './shop.service';
+import { PHOTO_MAX_BYTES } from '../animals/animals.service';
+import { uploadProductPhoto } from './photos.service';
 
 const id = (req: Request, name = 'id') =>
   parseObjectId((req.params as Record<string, unknown>)[name]);
@@ -224,9 +226,22 @@ export function farmProductsRouter(ctx: AppContext): Router {
         access,
         parse(createProductSchema, req.body),
         policy(ctx),
+        ctx.photos,
       ),
     });
   });
+  // A photo from the seller's device (the body is the image; its type is sniffed). The browser sends the 800 px and the
+  // 400 px copy as two uploads; each answer is a URL the product form then saves as `url` / `thumbUrl`.
+  router.post(
+    '/photos',
+    limits.productPhoto,
+    express.raw({ type: () => true, limit: PHOTO_MAX_BYTES }),
+    async (req, res) => {
+      const { actor, access } = await farmContext(req);
+      const bytes = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+      res.status(201).json(await uploadProductPhoto(actor, access, bytes, ctx.photos));
+    },
+  );
   router.get('/', async (req, res) => {
     const { actor, access } = await farmContext(req);
     res.json(await listFarmProducts(actor, access, parse(farmProductsQuerySchema, req.query)));
@@ -244,6 +259,7 @@ export function farmProductsRouter(ctx: AppContext): Router {
         id(req),
         parse(updateProductSchema, req.body),
         policy(ctx),
+        ctx.photos,
       ),
     });
   });
