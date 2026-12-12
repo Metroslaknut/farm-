@@ -224,6 +224,11 @@
   color: var(--ds-danger-fg);
   border-color: var(--ds-danger-border);
 }
+.ds-alert--brand {
+  background: var(--ds-brand-bg);
+  color: var(--ds-text);
+  border-color: var(--ds-brand-border);
+}
 
 /* ---- Modal (native <dialog>: focus trap, Escape and top layer come from the browser) ---- */
 .ds-modal {
