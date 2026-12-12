@@ -1,0 +1,6 @@
+/*
+ * Tailwind layers. No `@tailwind base`: preflight is off (tailwind.config.ts) so existing pages are not reset;
+ * `base` would only add Tailwind's own CSS variables, which `components`/`utilities` emit where needed.
+ */
+@tailwind components;
+@tailwind utilities;

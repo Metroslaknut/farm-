@@ -6,9 +6,9 @@
  */
 .fd-shell {
   --fd-canvas: light-dark(#f3f4f6, #0d110f);
-  --fd-green: light-dark(#3f7a14, #7cc243);
-  --fd-on-green: light-dark(#ffffff, #0d1a06);
-  --fd-green-soft: light-dark(#eef6e6, #1d2b16);
+  --fd-green: var(--ds-primary); /* one FARM+ green everywhere (tokens.css) */
+  --fd-on-green: var(--ds-on-primary);
+  --fd-green-soft: light-dark(#f3f8ec, #1d2b16); /* primary-50 */
   --fd-heading: light-dark(#2c3c28, #e9eee9);
   --fd-series-1: light-dark(#4f8a1c, #6aa83a);
   --fd-series-2: light-dark(#2f6db0, #5f95d8);
@@ -82,9 +82,12 @@
   display: flex;
   align-items: center;
   gap: var(--ds-space-3);
-  width: 100%;
+  /* Pill menu: rounded on the inline-end side only, leaving a gap before the sidebar edge. */
+  width: calc(100% - var(--ds-space-4));
   padding: 10px var(--ds-space-5);
   border: 0;
+  border-start-end-radius: var(--ds-radius-full);
+  border-end-end-radius: var(--ds-radius-full);
   background: none;
   font: inherit;
   font-size: 1.0625rem;
@@ -100,6 +103,9 @@
 .fd-nav__item:hover,
 .fd-nav__group[data-current] {
   color: var(--fd-green);
+}
+.fd-nav__item:hover {
+  background: var(--ds-surface-2);
 }
 .fd-nav__item.active {
   color: var(--fd-green);
@@ -133,15 +139,20 @@
   border-radius: 50%;
   background: var(--fd-green);
 }
+.fd-nav__sub a {
+  margin-inline-end: var(--ds-space-4);
+  border-start-end-radius: var(--ds-radius-full);
+  border-end-end-radius: var(--ds-radius-full);
+}
 .fd-nav__sub a:hover {
   color: var(--fd-green);
+  background: var(--ds-surface-2);
 }
+/* Active item: soft green pill with green text (FlexAdmin-style), not a solid bar. */
 .fd-nav__sub a.active {
-  background: var(--fd-green);
-  color: var(--fd-on-green);
-}
-.fd-nav__sub a.active::before {
-  background: var(--fd-on-green);
+  background: var(--fd-green-soft);
+  color: var(--fd-green);
+  font-weight: 600;
 }
 
 /* ---------- Body, top bar, footer ---------- */
@@ -494,8 +505,9 @@
 .fd-card {
   min-width: 0;
   background: var(--ds-surface);
-  border: 1px solid var(--ds-border);
-  border-radius: var(--ds-radius-sm);
+  border: 1px solid var(--ds-card-border);
+  border-radius: var(--ds-radius-lg);
+  box-shadow: var(--ds-shadow-card);
   padding: var(--ds-space-5);
 }
 .fd-kpi dt {
