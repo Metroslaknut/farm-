@@ -34,6 +34,7 @@ export type AssistantTipRule =
   | 'owner-request'
   | 'owner-request-pending'
   | 'first-animal'
+  | 'no-animals-on-farm'
   | 'weigh-overdue'
   | 'growth-outside'
   | 'withdrawal'
