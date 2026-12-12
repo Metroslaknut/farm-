@@ -10,7 +10,9 @@ import { Icon, type IconName } from './components/layout/Icon';
 import { categoryIcon } from './components/layout/SiteHeader';
 import { useLocale, useT, type Translate } from './i18n';
 import { useMinWidth } from './hooks/useMediaQuery';
+import { loadAnimalTypes } from './lib/animalTypes';
 import { useAsync } from './lib/useAsync';
+import { typeName } from './pages/farms/labels';
 import './home.css';
 
 // ---------------------------------------------------------------------------
@@ -18,12 +20,24 @@ import './home.css';
 // ---------------------------------------------------------------------------
 type T = Translate<'home'>;
 
-/** Slides: texts are `home` catalog keys `slides.<key>.eyebrow|title|lead|cta`. */
-const SLIDES = [
-  { key: 'shop', tone: 'green', to: '/shop' },
-  { key: 'market', tone: 'sand', to: '/market' },
-  { key: 'farms', tone: 'ink', to: '/farms' },
-] as const;
+/**
+ * Slides: texts are `home` catalog keys `slides.<key>.eyebrow|title|lead|cta`. `image` (optional): a photo the company
+ * may use, in `public/images/hero/` as `<name>-800.webp` and `<name>-1600.webp` (≤ 150 KB each). Until a slide has
+ * one, its picture side shows the slide's tone with a line icon.
+ */
+const SLIDES: readonly {
+  key: 'shop' | 'market' | 'farms';
+  tone: 'green' | 'sand' | 'ink';
+  to: string;
+  icon: IconName;
+  image?: string;
+}[] = [
+  { key: 'shop', tone: 'green', to: '/shop', icon: 'store' },
+  { key: 'market', tone: 'sand', to: '/market', icon: 'cow' },
+  { key: 'farms', tone: 'ink', to: '/farms', icon: 'home' },
+];
+/** How many of the latest listings are read: 4 are shown, all of them name the animal types on sale. */
+const LATEST_LISTINGS = 24;
 
 /** Platform areas shown as category cards when the shop categories cannot be read. */
 const areas = (t: T): { to: string; label: string; icon: IconName }[] => [
@@ -55,9 +69,18 @@ function DesktopHome() {
   const isWide = useMinWidth('md');
   // Phones only (below 768px). Test/SSR environments without matchMedia keep the desktop page unchanged.
   const phone = typeof window.matchMedia === 'function' && !isWide;
+  // Read once: the latest listings section shows 4, the category row offers the animal types among them.
+  const latest = useAsync(
+    (signal) =>
+      api.request<CursorPage<ListingDTO>>('GET', '/marketplace/listings', {
+        signal,
+        query: { sort: 'newest', limit: LATEST_LISTINGS },
+      }),
+    [],
+  );
   const categories = (
     <Band>
-      <Categories />
+      <Categories listings={latest.data?.items} />
     </Band>
   );
   return (
@@ -75,7 +98,7 @@ function DesktopHome() {
                 {t('promo.sell.link')} <Icon name="arrowRight" size={16} />
               </span>
             </Link>
-            <Link to="/shop?onSale=true" className="home-promo home-promo--green">
+            <Link to="/shop?onSale=true" className="home-promo home-promo--soft">
               <span className="home-promo__eyebrow">{t('promo.sale.eyebrow')}</span>
               <strong>{t('promo.sale.title')}</strong>
               <span className="home-promo__link">
@@ -89,7 +112,7 @@ function DesktopHome() {
       {!phone && categories}
 
       {phone && (
-        <Band tone="soft">
+        <Band>
           <CommunityTeaser signedIn={signedIn} />
         </Band>
       )}
@@ -111,34 +134,31 @@ function DesktopHome() {
       </Band>
 
       {/* The shop and the marketplace are public: deals, listings and best sellers show signed out too. */}
-      <Band tone="soft">
-        <DealsSection />
-      </Band>
+      {/* Empty sections are hidden (deals, best sellers); the listings section invites the first listing instead. */}
+      <DealsSection />
       <Band>
-        <ListingsSection />
+        <ListingsSection state={latest} />
       </Band>
-      <Band tone="soft">
-        <BestSellersSection />
-      </Band>
+      <BestSellersSection />
       {signedIn ? (
         <Band>
           <CommunitySection />
         </Band>
       ) : (
-        <Band tone="green">
+        <Band>
           <section className="home-cta" aria-labelledby="home-signin-title">
             <div>
               <h2 id="home-signin-title">{t('signIn.title')}</h2>
               <p>{t('signIn.text')}</p>
             </div>
-            <Link to="/farms/register" className="home-btn home-btn--light">
+            <Link to="/farms/register" className="home-btn">
               {t('signIn.button')}
             </Link>
           </section>
         </Band>
       )}
 
-      <Band tone="soft">
+      <Band>
         <section id="about" className="home-about" aria-labelledby="about-title">
           <div>
             <h2 id="about-title">{t('about.title')}</h2>
@@ -159,9 +179,9 @@ function DesktopHome() {
 }
 
 /** A full-width band with the content held to the store container. */
-function Band({ tone, children }: { tone?: 'soft' | 'green'; children: ReactNode }) {
+function Band({ children }: { children: ReactNode }) {
   return (
-    <div className={tone ? `home-band home-band--${tone}` : 'home-band'}>
+    <div className="home-band">
       <div className="site-container">{children}</div>
     </div>
   );
@@ -215,6 +235,21 @@ function HeroSlider() {
           <Icon name="arrowRight" size={18} />
         </Link>
       </div>
+      <div className="home-slider__media" aria-hidden="true">
+        {slide.image ? (
+          <img
+            src={`/images/hero/${slide.image}-800.webp`}
+            srcSet={`/images/hero/${slide.image}-800.webp 800w, /images/hero/${slide.image}-1600.webp 1600w`}
+            sizes="(min-width: 1200px) 40vw, 100vw"
+            alt=""
+            width={800}
+            height={600}
+            {...(index === 0 ? { fetchPriority: 'high' as const } : { loading: 'lazy' as const })}
+          />
+        ) : (
+          <Icon name={slide.icon} size={120} strokeWidth={1} />
+        )}
+      </div>
       <div className="home-slider__controls">
         <button type="button" onClick={() => go(index - 1)} aria-label={t('slides.previous')}>
           <Icon name="chevronLeft" size={18} />
@@ -250,11 +285,20 @@ function HeroSlider() {
 // ---------------------------------------------------------------------------
 // Category cards
 // ---------------------------------------------------------------------------
-function Categories() {
+/**
+ * One row of round icons, like a shopping app: the shop's categories, then the livestock market by animal type (the
+ * types among the latest listings, so a shortcut never opens an empty market) and the discounts. Scrolls sideways on
+ * phones; any number of categories fits without changing the layout.
+ */
+function Categories({ listings }: { listings: ListingDTO[] | undefined }) {
   const t = useT('home');
   const [locale] = useLocale();
   // Public (signed out too); the platform's areas are shown only when the categories cannot be read.
   const cats = useAsync(() => shopCategories(), []);
+  const types = useAsync(
+    () => (listings?.length ? loadAnimalTypes() : Promise.resolve(null)),
+    [Boolean(listings?.length)],
+  );
   const shopTiles = cats.data?.categories
     .filter((c) => c.salesEnabled)
     .map((c) => ({
@@ -262,7 +306,23 @@ function Categories() {
       label: localName(c, locale),
       icon: categoryIcon(c.key),
     }));
-  const tiles = shopTiles?.length ? shopTiles : areas(t);
+  const marketTiles = [
+    ...new Map((listings ?? []).map((l) => [l.animal.animalTypeId, l.animal])).values(),
+  ].map((a) => {
+    const type = types.data?.animalTypes.find((x) => x.id === a.animalTypeId);
+    return {
+      to: `/market?animalTypeId=${encodeURIComponent(a.animalTypeId)}`,
+      label: t('cats.market', { type: type ? typeName(type, locale) : a.animalTypeName }),
+      icon: 'cow' as IconName,
+    };
+  });
+  const tiles = shopTiles?.length
+    ? [
+        ...shopTiles,
+        ...marketTiles,
+        { to: '/shop?onSale=true', label: t('cats.deals'), icon: 'tag' as IconName },
+      ]
+    : areas(t);
   return (
     <section className="home-section" aria-labelledby="home-cats-title">
       <SectionHead
@@ -273,8 +333,10 @@ function Categories() {
         {tiles.map((tile) => (
           <li key={tile.to}>
             <Link to={tile.to} className="home-cat">
-              <Icon name={tile.icon} size={44} strokeWidth={1.4} />
-              <span>{tile.label}</span>
+              <span className="home-cat__icon" aria-hidden="true">
+                <Icon name={tile.icon} size={30} strokeWidth={1.5} />
+              </span>
+              <span className="home-cat__label">{tile.label}</span>
             </Link>
           </li>
         ))}
@@ -296,36 +358,37 @@ function DealsSection() {
       }),
     [],
   );
+  // Nothing on sale: the whole section (heading included) is left out.
+  if (list.data && list.data.items.length === 0) return null;
   return (
-    <section className="home-section" aria-labelledby="home-deals-title">
-      <SectionHead
-        id="home-deals-title"
-        title={t('deals.title')}
-        more={{ to: '/shop?onSale=true', label: t('deals.more') }}
-      />
-      <Loaded state={list} empty={t('deals.empty')}>
-        {(data) => (
-          <div className="home-grid">
-            {data.items.map((p) => (
-              <StoreProductCard key={p.id} product={p} />
-            ))}
-          </div>
-        )}
-      </Loaded>
-    </section>
+    <Band>
+      <section className="home-section" aria-labelledby="home-deals-title">
+        <SectionHead
+          id="home-deals-title"
+          title={t('deals.title')}
+          more={{ to: '/shop?onSale=true', label: t('deals.more') }}
+        />
+        <Loaded state={list}>
+          {(data) => (
+            <div className="home-grid">
+              {data.items.map((p) => (
+                <StoreProductCard key={p.id} product={p} />
+              ))}
+            </div>
+          )}
+        </Loaded>
+      </section>
+    </Band>
   );
 }
 
-function ListingsSection() {
+function ListingsSection({
+  state,
+}: {
+  state: { data: CursorPage<ListingDTO> | undefined; error: string | undefined; loading: boolean };
+}) {
   const t = useT('home');
-  const list = useAsync(
-    (signal) =>
-      api.request<CursorPage<ListingDTO>>('GET', '/marketplace/listings', {
-        signal,
-        query: { sort: 'newest', limit: 4 },
-      }),
-    [],
-  );
+  const first = state.data ? { ...state.data, items: state.data.items.slice(0, 4) } : undefined;
   return (
     <section className="home-section" aria-labelledby="home-listings-title">
       <SectionHead
@@ -333,7 +396,23 @@ function ListingsSection() {
         title={t('listings.title')}
         more={{ to: '/market', label: t('listings.more') }}
       />
-      <Loaded state={list} empty={t('listings.empty')}>
+      <Loaded
+        state={{ ...state, data: first }}
+        empty={
+          <div className="home-empty-cta">
+            <span className="home-empty-cta__icon" aria-hidden="true">
+              <Icon name="cow" size={28} />
+            </span>
+            <div>
+              <h3>{t('listings.emptyTitle')}</h3>
+              <p>{t('listings.emptyText')}</p>
+            </div>
+            <Link to="/market/sell" className="home-btn">
+              {t('listings.emptyAction')}
+            </Link>
+          </div>
+        }
+      >
         {(data) => (
           <div className="home-grid">
             {data.items.map((l) => (
@@ -391,32 +470,36 @@ function BestSellersSection() {
       }),
     [active],
   );
+  // Nothing sold yet in any category: the section is left out (an empty category tab still shows its note).
+  if (active === '' && list.data && list.data.items.length === 0) return null;
   return (
-    <section className="home-section" aria-labelledby="home-best-title">
-      <SectionHead id="home-best-title" title={t('best.title')}>
-        <div className="home-tabs" role="group" aria-label={t('best.pickCategory')}>
-          {tabs.map((tab) => (
-            <button
-              key={tab.key || 'all'}
-              type="button"
-              aria-pressed={active === tab.key}
-              onClick={() => setActive(tab.key)}
-            >
-              {tab.name}
-            </button>
-          ))}
-        </div>
-      </SectionHead>
-      <Loaded state={list} empty={t('best.empty')}>
-        {(data) => (
-          <div className="home-grid">
-            {data.items.map((p) => (
-              <StoreProductCard key={p.id} product={p} />
+    <Band>
+      <section className="home-section" aria-labelledby="home-best-title">
+        <SectionHead id="home-best-title" title={t('best.title')}>
+          <div className="home-tabs" role="group" aria-label={t('best.pickCategory')}>
+            {tabs.map((tab) => (
+              <button
+                key={tab.key || 'all'}
+                type="button"
+                aria-pressed={active === tab.key}
+                onClick={() => setActive(tab.key)}
+              >
+                {tab.name}
+              </button>
             ))}
           </div>
-        )}
-      </Loaded>
-    </section>
+        </SectionHead>
+        <Loaded state={list} empty={<p className="home-note">{t('best.empty')}</p>}>
+          {(data) => (
+            <div className="home-grid">
+              {data.items.map((p) => (
+                <StoreProductCard key={p.id} product={p} />
+              ))}
+            </div>
+          )}
+        </Loaded>
+      </section>
+    </Band>
   );
 }
 
@@ -438,7 +521,7 @@ function CommunitySection() {
         title={t('community.title')}
         more={{ to: '/community', label: t('community.more') }}
       />
-      <Loaded state={feed} empty={t('community.empty')}>
+      <Loaded state={feed} empty={<p className="home-note">{t('community.empty')}</p>}>
         {(data) => (
           <div className="home-grid">
             {data.items.map((post) => (
@@ -488,7 +571,7 @@ function CommunityTeaser({ signedIn }: { signedIn: boolean }) {
           <p>{t('teaser.text')}</p>
         </div>
       </div>
-      <Loaded state={feed} empty={t('community.empty')}>
+      <Loaded state={feed} empty={<p className="home-note">{t('community.empty')}</p>}>
         {(data) => (
           <ul className="home-teaser__posts">
             {data.items.slice(0, 2).map((post) => (
@@ -541,24 +624,34 @@ function SectionHead({
   );
 }
 
+/**
+ * A section's data: skeleton cards the size of the real ones while loading (nothing jumps, no empty state flashes
+ * before the data), the error, `empty` when there are no items, else the content.
+ */
 function Loaded<T extends { items: unknown[] }>({
   state,
-  empty,
+  empty = null,
   children,
 }: {
   state: { data: T | undefined; error: string | undefined; loading: boolean };
-  empty: string;
+  empty?: ReactNode;
   children: (data: T) => ReactNode;
 }) {
   const t = useT('home');
   if (state.error) return <p className="home-note">{t('loadFailed', { error: state.error })}</p>;
   if (!state.data)
     return (
-      <p className="home-note" role="status">
-        {t('loading')}
-      </p>
+      <div className="home-grid" role="status" aria-label={t('loading')}>
+        {Array.from({ length: 4 }, (_, i) => (
+          <div key={i} className="home-skeleton" aria-hidden="true">
+            <span className="home-skeleton__img" />
+            <span className="home-skeleton__line" />
+            <span className="home-skeleton__line home-skeleton__line--short" />
+          </div>
+        ))}
+      </div>
     );
-  if (state.data.items.length === 0) return <p className="home-note">{empty}</p>;
+  if (state.data.items.length === 0) return <>{empty}</>;
   return <>{children(state.data)}</>;
 }
 

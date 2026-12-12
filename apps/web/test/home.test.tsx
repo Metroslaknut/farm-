@@ -140,7 +140,8 @@ describe('home page (storefront structure)', () => {
     expect(paths.length).toBeGreaterThan(0);
     for (const path of paths)
       expect(path).toMatch(
-        /^\/(shop\/categories|shop\/products|marketplace\/listings|posts\/public)$/,
+        // `/animal-types` is the public catalog (names of the animal types in the category row).
+        /^\/(shop\/categories|shop\/products|marketplace\/listings|posts\/public|animal-types)$/,
       );
   });
 
