@@ -1,4 +1,4 @@
-import { useId, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { intlLocale } from '@farmplus/i18n';
 import type { SeriesPoint } from '@farmplus/shared-types';
 import { getLocale } from '../../../i18n';
@@ -13,9 +13,8 @@ export interface ChartSeries {
   points: SeriesPoint[];
 }
 
-/** View box widths: the line chart sits in the wide card, the bar chart in the narrow one (text stays the same size). */
+/** Starting view box width; the line chart then measures itself (axis text stays 12px). */
 const LINE_W = 640;
-const BAR_W = 440;
 const H = 280;
 const PAD = { top: 16, right: 16, bottom: 32, left: 64 };
 const PLOT_H = H - PAD.top - PAD.bottom;
@@ -102,11 +101,16 @@ function DataTable({
   series: ChartSeries[];
   format: (v: number) => string;
 }) {
+  const t = useFarmsT();
   const periods = series[0]?.points.map((p) => p.period) ?? [];
   return (
     <details className="fd-chart__table">
-      <summary>{caption}</summary>
+      <summary>
+        {t('home.viewTable')}
+        <span className="ds-sr-only">: {caption}</span>
+      </summary>
       <table>
+        <caption className="ds-sr-only">{caption}</caption>
         <thead>
           <tr>
             <th scope="col" />
@@ -189,7 +193,19 @@ export function LineChart({
 }) {
   const t = useFarmsT();
   const id = useId();
-  const W = LINE_W;
+  // The view box is as wide as the chart on screen, so axis text stays 12px on every screen size.
+  const plot = useRef<HTMLDivElement>(null);
+  const [W, setW] = useState(LINE_W);
+  useEffect(() => {
+    const node = plot.current;
+    if (!node || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) => {
+      const width = Math.round(entry?.contentRect.width ?? 0);
+      if (width > 0) setW(Math.max(320, width));
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
   const PLOT_W = plotWidth(W);
   const periods = series[0]?.points.map((p) => p.period) ?? [];
   const n = periods.length;
@@ -228,7 +244,7 @@ export function LineChart({
           ))}
         </ul>
       )}
-      <div className="fd-chart__plot">
+      <div className="fd-chart__plot" ref={plot}>
         <svg
           viewBox={`0 0 ${W} ${H}`}
           role="img"
@@ -293,107 +309,10 @@ export function LineChart({
   );
 }
 
-/** Single-series column chart with a per-bar tooltip and data table. */
-export function BarChart({
-  title,
-  series,
-  format,
-}: {
-  title: string;
-  series: ChartSeries;
-  format: (v: number) => string;
-}) {
-  const t = useFarmsT();
-  const id = useId();
-  const W = BAR_W;
-  const PLOT_W = plotWidth(W);
-  const points = series.points;
-  const n = points.length;
-  const { active, setActive, onKeyDown } = useActiveIndex(n);
-  const max = niceMax(Math.max(0, ...points.map((p) => p.value)));
-  const band = PLOT_W / Math.max(1, n);
-  const barW = Math.max(3, Math.min(14, band - 2));
-  const x = (i: number) => PAD.left + band * i + band / 2;
-  const h = (v: number) => (v / max) * PLOT_H;
-  const empty = points.every((p) => p.value === 0);
-  const r = Math.min(4, barW / 2);
-  return (
-    <figure className="fd-chart">
-      <div className="fd-chart__plot">
-        <svg
-          viewBox={`0 0 ${W} ${H}`}
-          role="img"
-          aria-labelledby={`${id}-desc`}
-          tabIndex={0}
-          onKeyDown={onKeyDown}
-          onBlur={() => setActive(null)}
-        >
-          <desc id={`${id}-desc`}>
-            {`${title}. ${t('home.chartLabel', {
-              name: series.label,
-              values: points.map((p) => `${periodLabel(p.period)} ${format(p.value)}`).join(', '),
-            })}`}
-          </desc>
-          <Grid max={max} format={format} w={W} labels={!empty} />
-          <XLabels periods={points.map((p) => p.period)} x={x} />
-          {points.map((p, i) => {
-            const bh = h(p.value);
-            const top = PAD.top + PLOT_H - bh;
-            const left = x(i) - barW / 2;
-            const rr = Math.min(r, bh);
-            // Rounded data end, square at the baseline.
-            const d =
-              bh <= 0
-                ? ''
-                : `M${left},${PAD.top + PLOT_H}V${top + rr}Q${left},${top} ${left + rr},${top}` +
-                  `H${left + barW - rr}Q${left + barW},${top} ${left + barW},${top + rr}V${PAD.top + PLOT_H}Z`;
-            return (
-              <g key={p.period}>
-                {d && (
-                  <path
-                    className={`fd-chart__bar fd-chart__bar--${series.slot}${active === i ? ' is-active' : ''}`}
-                    d={d}
-                  />
-                )}
-                <rect
-                  className="fd-chart__hit"
-                  x={PAD.left + band * i}
-                  y={PAD.top}
-                  width={band}
-                  height={PLOT_H}
-                  onPointerEnter={() => setActive(i)}
-                  onPointerLeave={() => setActive(null)}
-                />
-              </g>
-            );
-          })}
-        </svg>
-        {active !== null && points[active] && (
-          <Tooltip
-            index={active}
-            x={x(active)}
-            w={W}
-            title={periodLabel(points[active].period)}
-            rows={[
-              {
-                key: series.key,
-                label: series.label,
-                slot: series.slot,
-                value: format(points[active].value),
-              },
-            ]}
-          />
-        )}
-        {empty && <p className="fd-chart__empty">{t('home.noData')}</p>}
-      </div>
-      <DataTable caption={title} series={[series]} format={format} />
-    </figure>
-  );
-}
-
 /** Tiny trend line for a KPI card (decorative: the card states the figure and the change in words). */
 export function Sparkline({ values, slot = 1 }: { values: number[]; slot?: 1 | 2 }) {
-  if (values.length < 2) return null;
+  // Two points at least, and something to show: a flat line at zero says nothing.
+  if (values.length < 2 || values.every((v) => v === 0)) return null;
   const max = Math.max(1, ...values);
   const pts = values
     .map((v, i) => `${(i / (values.length - 1)) * 56 + 2},${20 - (v / max) * 16}`)

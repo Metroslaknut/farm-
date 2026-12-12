@@ -309,6 +309,8 @@ function AccountMenu() {
             {tt('ui.showAgain')}
           </button>
         )}
+        {/* Phones: the language button leaves the top bar (fewer icons) and lives here. */}
+        <LanguageMenuItem onDone={() => setOpen(false)} />
         <div className="fd-menu__theme">
           <span>{t('shell.theme')}</span>
           <ThemeToggle />
@@ -373,6 +375,92 @@ function SearchBox({ farmId }: { farmId: string | undefined }) {
             <Icon name="search" size={18} />
           </button>
         </form>
+      </div>
+    </div>
+  );
+}
+
+function LanguageMenuItem({ onDone }: { onDone: () => void }) {
+  const t = useFarmsT();
+  const [locale, setLocale] = useLocale();
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      className="fd-menu__language"
+      onClick={() => {
+        onDone();
+        setLocale(locale === 'th' ? 'en' : 'th');
+      }}
+    >
+      <Icon name="translate" size={18} />
+      {t('shell.language')}
+    </button>
+  );
+}
+
+/**
+ * Tablets and phones (sidebar off-canvas): the farm being viewed, next to the menu button. With several farms it opens
+ * a list to switch farm; with one it is just the name.
+ */
+function FarmTitle({
+  farms,
+  farmId,
+  name,
+}: {
+  farms: { id: string; name: string }[];
+  farmId: string | undefined;
+  name: string | undefined;
+}) {
+  const t = useFarmsT();
+  const navigate = useNavigate();
+  const [open, setOpen, panel, trigger] = usePopover();
+  const ids = useId();
+  if (!name) return null;
+  if (farms.length < 2)
+    return (
+      <span className="fd-topbar__farm">
+        <span className="fd-topbar__farm-name">{name}</span>
+      </span>
+    );
+  return (
+    <div className="fd-pop fd-topbar__farm">
+      <button
+        ref={trigger}
+        type="button"
+        className="fd-topbar__farm-btn"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={`${ids}-farms`}
+        onClick={() => setOpen(!open)}
+      >
+        <span className="fd-topbar__farm-name">{name}</span>
+        <Icon name="chevronDown" size={16} />
+        <span className="ds-sr-only">{t('shell.switchFarm')}</span>
+      </button>
+      <div
+        ref={panel}
+        id={`${ids}-farms`}
+        className="fd-pop__panel fd-menu fd-topbar__farm-menu"
+        role="menu"
+        aria-label={t('shell.switchFarm')}
+        hidden={!open}
+      >
+        {farms.map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            role="menuitemradio"
+            aria-checked={f.id === farmId}
+            onClick={() => {
+              setOpen(false);
+              navigate(`/farms/${f.id}`);
+            }}
+          >
+            {f.id === farmId && <Icon name="check" size={16} />}
+            {f.name}
+          </button>
+        ))}
       </div>
     </div>
   );
@@ -562,10 +650,17 @@ function Shell() {
           >
             <Icon name="menu" size={24} />
           </button>
+          <FarmTitle
+            farms={farms.some((f) => f.id === farmId) || !farm ? farms : [...farms, farm]}
+            farmId={farmId}
+            name={farm && farm.id === farmId ? farm.name : farms.find((f) => f.id === farmId)?.name}
+          />
           <div className="fd-topbar__actions">
             <SearchBox farmId={farmId} />
             <Notifications />
-            <LanguageButton />
+            <span className="fd-topbar__language">
+              <LanguageButton />
+            </span>
             <AccountMenu />
           </div>
         </header>

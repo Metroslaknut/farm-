@@ -15,7 +15,16 @@ const TONE = { warning: 'warning', action: 'info', info: 'info' } as const;
  * (`tip.<rule>.*` in the help catalog) and stores "hide" / "remind me in 7 days". Signed-in people only; nothing is
  * shown while loading, when there is nothing to suggest, or when the request fails (tips are optional help).
  */
-export function TipCards({ farmId, compact = false }: { farmId?: string; compact?: boolean }) {
+export function TipCards({
+  farmId,
+  compact = false,
+  brand = false,
+}: {
+  farmId?: string;
+  compact?: boolean;
+  /** Farm pages: suggestions in the light FARM+ green (warnings keep their tone); secondary buttons are ghosts. */
+  brand?: boolean;
+}) {
   const t = useT('help');
   const status = useContext(AuthContext)?.status ?? 'anonymous';
   const { pathname } = useLocation();
@@ -64,7 +73,10 @@ export function TipCards({ farmId, compact = false }: { farmId?: string; compact
             ? tip.params['reason']
             : null;
         return (
-          <Alert key={tip.key} tone={TONE[tip.severity]}>
+          <Alert
+            key={tip.key}
+            tone={brand && tip.severity !== 'warning' ? 'brand' : TONE[tip.severity]}
+          >
             <strong>{t(`tip.${tip.rule}.title`, params(tip))}</strong>
             <div>{t(`tip.${tip.rule}.body`, params(tip))}</div>
             {reason && <div>{t('tips.reason', { reason })}</div>}
@@ -86,10 +98,18 @@ export function TipCards({ farmId, compact = false }: { farmId?: string; compact
                   {t(`tip.${tip.rule}.action`)}
                 </Button>
               )}
-              <Button size="sm" onClick={() => choose(tip, 'snooze')}>
+              <Button
+                size="sm"
+                variant={brand ? 'ghost' : undefined}
+                onClick={() => choose(tip, 'snooze')}
+              >
                 {t('tips.snooze')}
               </Button>
-              <Button size="sm" onClick={() => choose(tip, 'hide')}>
+              <Button
+                size="sm"
+                variant={brand ? 'ghost' : undefined}
+                onClick={() => choose(tip, 'hide')}
+              >
                 {t('tips.hide')}
               </Button>
             </div>

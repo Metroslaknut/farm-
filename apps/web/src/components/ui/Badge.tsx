@@ -21,7 +21,10 @@ export function Alert({
   tone = 'info',
   className,
   ...rest
-}: HTMLAttributes<HTMLDivElement> & { tone?: Exclude<Tone, 'neutral'> }) {
+}: HTMLAttributes<HTMLDivElement> & {
+  /** `brand`: a suggestion in the FARM+ green (light green background), not a status. */
+  tone?: Exclude<Tone, 'neutral'> | 'brand';
+}) {
   return (
     <div
       {...rest}

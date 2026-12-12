@@ -51,6 +51,9 @@
   --ds-info-bg: light-dark(#dce9fb, #1b2f4d);
   --ds-info-fg: light-dark(#123e78, #a8c8f5);
   --ds-info-border: light-dark(#aac6ee, #34568a);
+  /* Brand suggestion (tips, "getting started"): the FARM+ green, light. Not a status. */
+  --ds-brand-bg: light-dark(#f3f8ec, #202c18);
+  --ds-brand-border: light-dark(#c8e0a9, #426b17);
 
   /* Elevation */
   --ds-shadow-sm: 0 1px 2px light-dark(rgb(16 24 20 / 0.08), rgb(0 0 0 / 0.5));
