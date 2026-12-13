@@ -242,8 +242,8 @@
   "relatedRoutes": [
    "/market",
    "/market/offers",
-   "/market/orders",
-   "/market/wallet"
+   "/farms/orders",
+   "/farms/wallet"
   ],
   "id": "th:buy-animals:0",
   "heading": "",
@@ -274,8 +274,8 @@
   "relatedRoutes": [
    "/market",
    "/market/offers",
-   "/market/orders",
-   "/market/wallet"
+   "/farms/orders",
+   "/farms/wallet"
   ],
   "id": "th:buy-animals:1",
   "heading": "ค้นหาและยื่นข้อเสนอ",
@@ -306,12 +306,12 @@
   "relatedRoutes": [
    "/market",
    "/market/offers",
-   "/market/orders",
-   "/market/wallet"
+   "/farms/orders",
+   "/farms/wallet"
   ],
   "id": "th:buy-animals:2",
   "heading": "สั่งซื้อและรับสัตว์",
-  "text": "1. เมื่อตกลงราคาแล้ว กด \"ดำเนินการสั่งซื้อ\" เลือกว่าจะไปรับเองหรือให้จัดส่ง แล้วกด \"ยืนยันคำสั่งซื้อ\"\n2. ชำระเงินและติดตามสถานะที่ \"คำสั่งซื้อของฉัน\" เมื่อได้รับแล้วกด \"ฉันได้รับสัตว์แล้ว\"\n3. เงินคืนและประวัติการชำระดูได้ที่ \"กระเป๋าเงิน\"\nถามผู้ขายก่อนตัดสินใจ\nกด \"ส่งข้อความถึงผู้ขาย\" ในหน้าประกาศ อย่าโอนเงินนอกระบบ FARM+\nกด \"ดำเนินการสั่งซื้อ\" แล้วขึ้นว่าการจองสิ้นสุดแล้ว\nราคาที่ตกลงมีเวลาจองจำกัด กลับไปที่การต่อรองแล้วตกลงกับผู้ขายอีกครั้ง"
+  "text": "1. เมื่อตกลงราคาแล้ว กด \"ดำเนินการสั่งซื้อ\" เลือกว่าจะไปรับเองหรือให้จัดส่ง แล้วกด \"ยืนยันคำสั่งซื้อ\"\n2. ชำระเงินและติดตามสถานะที่ ฟาร์มของฉัน → \"บัญชีของฉัน\" → \"คำสั่งซื้อของฉัน\" เมื่อได้รับแล้วกด \"ฉันได้รับสัตว์แล้ว\"\n3. เงินคืนและประวัติการชำระดูได้ที่ ฟาร์มของฉัน → \"บัญชีของฉัน\" → \"กระเป๋าเงิน\"\nถามผู้ขายก่อนตัดสินใจ\nกด \"ส่งข้อความถึงผู้ขาย\" ในหน้าประกาศ อย่าโอนเงินนอกระบบ FARM+\nกด \"ดำเนินการสั่งซื้อ\" แล้วขึ้นว่าการจองสิ้นสุดแล้ว\nราคาที่ตกลงมีเวลาจองจำกัด กลับไปที่การต่อรองแล้วตกลงกับผู้ขายอีกครั้ง"
  },
  {
   "slug": "community-videos-live",
@@ -1245,7 +1245,7 @@
   ],
   "relatedRoutes": [
    "/shop",
-   "/market/orders"
+   "/farms/orders"
   ],
   "id": "th:shop-cart:0",
   "heading": "",
@@ -1271,7 +1271,7 @@
   ],
   "relatedRoutes": [
    "/shop",
-   "/market/orders"
+   "/farms/orders"
   ],
   "id": "th:shop-cart:1",
   "heading": "ขั้นตอน",
@@ -1762,8 +1762,8 @@
   "relatedRoutes": [
    "/market",
    "/market/offers",
-   "/market/orders",
-   "/market/wallet"
+   "/farms/orders",
+   "/farms/wallet"
   ],
   "id": "en:buy-animals:0",
   "heading": "",
@@ -1794,8 +1794,8 @@
   "relatedRoutes": [
    "/market",
    "/market/offers",
-   "/market/orders",
-   "/market/wallet"
+   "/farms/orders",
+   "/farms/wallet"
   ],
   "id": "en:buy-animals:1",
   "heading": "Find animals and make an offer",
@@ -1826,12 +1826,12 @@
   "relatedRoutes": [
    "/market",
    "/market/offers",
-   "/market/orders",
-   "/market/wallet"
+   "/farms/orders",
+   "/farms/wallet"
   ],
   "id": "en:buy-animals:2",
   "heading": "Check out and receive the animal",
-  "text": "1. Once a price is agreed, press \"Proceed to checkout\", choose collection or delivery, then press \"Place order\".\n2. Pay and follow the status under \"My orders\". When it arrives, press \"I received the animal\".\n3. Refunds and payment history are in the \"Wallet\".\nAsk the seller first\nPress \"Message seller\" on the listing. Never pay outside FARM+.\nCheckout says the reservation has ended\nAn agreed price is held for a limited time. Go back to the negotiation and agree with the seller again."
+  "text": "1. Once a price is agreed, press \"Proceed to checkout\", choose collection or delivery, then press \"Place order\".\n2. Pay and follow the status under My Farm → \"My account\" → \"My orders\". When it arrives, press \"I received the animal\".\n3. Refunds and payment history are in My Farm → \"My account\" → \"Wallet\".\nAsk the seller first\nPress \"Message seller\" on the listing. Never pay outside FARM+.\nCheckout says the reservation has ended\nAn agreed price is held for a limited time. Go back to the negotiation and agree with the seller again."
  },
  {
   "slug": "community-videos-live",
@@ -2755,7 +2755,7 @@
   ],
   "relatedRoutes": [
    "/shop",
-   "/market/orders"
+   "/farms/orders"
   ],
   "id": "en:shop-cart:0",
   "heading": "",
@@ -2780,7 +2780,7 @@
   ],
   "relatedRoutes": [
    "/shop",
-   "/market/orders"
+   "/farms/orders"
   ],
   "id": "en:shop-cart:1",
   "heading": "Steps",
