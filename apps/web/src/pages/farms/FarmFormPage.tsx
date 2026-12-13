@@ -131,7 +131,6 @@ function FarmForm({ farm, onSaved }: { farm?: FarmDetail; onSaved?: () => void }
   const [placeLoadError, setPlaceLoadError] = useState(false);
   const [mapCenter, setMapCenter] = useState<[number, number]>(pinned ?? [13.2, 101.0]);
   const [pin, setPin] = useState<[number, number] | null>(pinned);
-  const [showMap, setShowMap] = useState(Boolean(pinned));
   useEffect(() => {
     let active = true;
     const loadLevel = async (level: 'province' | 'district' | 'subdistrict') => {
@@ -374,7 +373,10 @@ function FarmForm({ farm, onSaved }: { farm?: FarmDetail; onSaved?: () => void }
                     subdistrict: e.target.value,
                     postalCode: place?.postal_code ?? '',
                   });
-                  if (place?.lat && place.lon) setMapCenter([place.lat, place.lon]);
+                  // Coordinates come from an external address API: use them only when they are real numbers.
+                  const center = [Number(place?.lat), Number(place?.lon)] as [number, number];
+                  if (place?.lat != null && place.lon != null && center.every(Number.isFinite))
+                    setMapCenter(center);
                 }}
                 error={f('location.subdistrict')}
                 disabled={!selectedDistrict}
@@ -404,16 +406,8 @@ function FarmForm({ farm, onSaved }: { farm?: FarmDetail; onSaved?: () => void }
             <div style={{ marginTop: 'var(--ds-space-4)' }}>
               <strong>{t('form.pin')}</strong>
               <p className="ds-field__hint">{t('form.pinHint')}</p>
-              {showMap && mapCenter.every(Number.isFinite) ? (
-                <MapPinPicker center={mapCenter} pin={pin} onPin={setPin} />
-              ) : (
-                <div>
-                  <p role="status">{t('form.locationUnset')}</p>
-                  <Button type="button" onClick={() => setShowMap(true)}>
-                    {t('form.addLocation')}
-                  </Button>
-                </div>
-              )}
+              <MapPinPicker center={mapCenter} pin={pin} onPin={setPin} />
+              {!pin && <p className="ds-field__hint">{t('form.locationUnset')}</p>}
               {pin && (
                 <p>
                   📍 {pin[0].toFixed(6)}, {pin[1].toFixed(6)}{' '}
@@ -597,8 +591,9 @@ function MapPinPicker({
   const params = new URLSearchParams({
     bbox: `${bounds.west},${bounds.south},${bounds.east},${bounds.north}`,
     layer: 'mapnik',
-    marker: pin ? `${pin[0]},${pin[1]}` : '',
   });
+  // No pin yet: send no marker at all (an empty `marker=` makes the OSM embed throw "Invalid LngLat (NaN, NaN)").
+  if (pin && pin.every(Number.isFinite)) params.set('marker', `${pin[0]},${pin[1]}`);
   const pick = (event: MouseEvent<HTMLDivElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
     const x = (event.clientX - rect.left) / rect.width;

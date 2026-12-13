@@ -91,7 +91,19 @@ export default function TourOverlay({
     if (c) setCardSize({ w: c.offsetWidth, h: c.offsetHeight });
   }, [index, wide]);
 
-  // On phones the card is a bottom sheet: keep the element above it.
+  // On phones the card is a bottom sheet: give the page room to scroll past it, so an element at the very end of a
+  // short page (e.g. the farm setup's animal types, with no footer below on phones) can be brought above the sheet.
+  useEffect(() => {
+    if (wide) return;
+    const body = document.body;
+    const previous = body.style.paddingBottom;
+    body.style.paddingBottom = `${cardSize.h + GAP}px`;
+    return () => {
+      body.style.paddingBottom = previous;
+    };
+  }, [wide, cardSize.h]);
+
+  // ...and keep the element above it.
   useEffect(() => {
     if (wide || !box || box.height > window.innerHeight * TALL) return;
     const covered = box.top + box.height + PAD - (window.innerHeight - cardSize.h - GAP);

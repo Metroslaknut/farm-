@@ -42,11 +42,18 @@ export function HorizontalScroller({
     };
   }, [measure]);
 
+  // Center the active item by scrolling the row only. `scrollIntoView` would also scroll the page to a row that is
+  // below the fold (e.g. the home page's category tabs), so the visitor would land at the bottom of the page.
   useEffect(() => {
-    const active = viewport.current?.querySelector<HTMLElement>(
+    const node = viewport.current;
+    const active = node?.querySelector<HTMLElement>(
       '[aria-current="page"], [aria-selected="true"], [aria-pressed="true"]',
     );
-    active?.scrollIntoView?.({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+    if (!node || !active) return;
+    const row = node.getBoundingClientRect();
+    const item = active.getBoundingClientRect();
+    const delta = item.left + item.width / 2 - (row.left + row.width / 2);
+    if (Math.abs(delta) > 1) node.scrollBy?.({ left: delta, behavior: 'smooth' });
   }, [activeKey]);
 
   return (

@@ -148,7 +148,7 @@ describe('farm setup (step by step)', () => {
 });
 
 describe('editing the farm (from the profile)', () => {
-  it('does not render a map without finite coordinates, and lets the user add a location', async () => {
+  it('without finite coordinates: no NaN in the map, no marker, and "Location not set."', async () => {
     mockApi({
       'GET /animal-types': () => ({ animalTypes: TYPES }),
       'GET /farms/f1': () => {
@@ -162,14 +162,13 @@ describe('editing the farm (from the profile)', () => {
         };
       },
     });
-    const user = userEvent.setup();
     renderAt('/farms/f1/edit', <Route path="/farms/:farmId/edit" element={<FarmFormPage />} />);
 
     await screen.findByDisplayValue('Happy Farm');
-    expect(screen.queryByTitle('Map for selecting farm location')).toBeNull();
+    const src = screen.getByTitle('Map for selecting farm location').getAttribute('src')!;
+    expect(src).not.toContain('NaN');
+    expect(new URL(src).searchParams.has('marker')).toBe(false);
     expect(screen.getByText('Location not set.')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Add location' }));
-    expect(await screen.findByTitle('Map for selecting farm location')).toBeTruthy();
   });
 
   it('prefills the farm and saves changes with PATCH', async () => {
