@@ -130,6 +130,12 @@ export function ProductCard({ product, to }: { product: ProductDTO; to: string }
         <Stars average={product.rating.average} count={product.rating.count} />
       </p>
       {!product.inStock && <Badge tone="warning">{t('card.outOfStock')}</Badge>}
+      {product.viewer.isSellerSide && (
+        <p className="ds-row" style={{ margin: 0 }}>
+          <Badge tone="info">{t('card.yours')}</Badge>
+          <Link to={`/shop/sell/${product.farmId}/${product.id}`}>{t('card.edit')}</Link>
+        </p>
+      )}
     </article>
   );
 }

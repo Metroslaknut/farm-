@@ -1,4 +1,6 @@
+import { useContext } from 'react';
 import { Link } from 'react-router-dom';
+import { AuthContext } from '../../auth/AuthContext';
 import { useT, type Translate } from '../../i18n';
 import { Icon } from './Icon';
 import './site.css';
@@ -20,9 +22,9 @@ const COLUMNS: { title: Key; links: { to: string; label: Key }[] }[] = [
     title: 'footer.colAccount',
     links: [
       { to: '/farms', label: 'footer.farms' },
-      { to: '/market/orders', label: 'footer.orders' },
+      { to: '/farms/orders', label: 'footer.orders' },
       { to: '/market/offers', label: 'footer.offers' },
-      { to: '/market/wallet', label: 'footer.wallet' },
+      { to: '/farms/wallet', label: 'footer.wallet' },
     ],
   },
   {
@@ -37,7 +39,7 @@ const COLUMNS: { title: Key; links: { to: string; label: Key }[] }[] = [
     title: 'footer.colCommunity',
     links: [
       { to: '/community', label: 'footer.feed' },
-      { to: '/messages', label: 'footer.messages' },
+      { to: '/farms/messages', label: 'footer.messages' },
       { to: '/help', label: 'footer.helpCentre' },
     ],
   },
@@ -46,6 +48,7 @@ const COLUMNS: { title: Key; links: { to: string; label: Key }[] }[] = [
 /** Store-style footer: about blurb, link columns (only routes that exist) and a bottom bar. */
 export function SiteFooter() {
   const t = useT('layout');
+  const signedIn = useContext(AuthContext)?.status === 'authenticated';
   return (
     <footer className="site-footer">
       <div className="site-container">
@@ -66,11 +69,17 @@ export function SiteFooter() {
             <nav key={col.title} aria-label={t(col.title)} className="site-footer__col">
               <h2>{t(col.title)}</h2>
               <ul>
-                {col.links.map((l) => (
-                  <li key={l.to}>
-                    <Link to={l.to}>{t(l.label)}</Link>
-                  </li>
-                ))}
+                {col.links
+                  .filter(
+                    (l) =>
+                      signedIn ||
+                      !['/farms/orders', '/farms/wallet', '/farms/messages'].includes(l.to),
+                  )
+                  .map((l) => (
+                    <li key={l.to}>
+                      <Link to={l.to}>{t(l.label)}</Link>
+                    </li>
+                  ))}
               </ul>
             </nav>
           ))}

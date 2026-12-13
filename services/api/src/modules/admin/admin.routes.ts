@@ -26,6 +26,7 @@ export function adminModuleRouter(ctx: AppContext): Router {
   router.use(authenticate(ctx));
 
   router.get('/dashboard', requirePermission('reports.read'), c.dashboard);
+  router.post('/announcements', requirePermission('settings.manage'), c.createAnnouncement);
 
   router.get('/users', requirePermission('users.read'), c.listUsers);
   router.get('/users/:id', requirePermission('users.read'), c.getUser);

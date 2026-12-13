@@ -174,7 +174,9 @@ describe('Add friend (find people)', () => {
     expect(await within(rows[0]!).findByRole('button', { name: 'Cancel request' })).toBeTruthy();
     // A friend: 💬 opens the chat.
     await user.click(within(rows[2]!).getByRole('button', { name: 'Message Somchai 3' }));
-    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe(`/messages/${ID(9)}`));
+    await waitFor(() =>
+      expect(screen.getByTestId('where').textContent).toBe(`/farms/messages/${ID(9)}`),
+    );
   });
 });
 
@@ -201,7 +203,7 @@ describe('profile and post menu', () => {
     renderAs(
       <Routes>
         <Route path="/community/users/:id" element={<ProfilePage />} />
-        <Route path="/messages/:id" element={<Where />} />
+        <Route path="/farms/messages/:id" element={<Where />} />
       </Routes>,
       { route: `/community/users/${ID(5)}` },
     );

@@ -1,6 +1,7 @@
 import type { RequestHandler } from 'express';
 import {
   adminFarmArchiveSchema,
+  adminAnnouncementSchema,
   adminFarmListQuerySchema,
   adminOrderListQuerySchema,
   adminUserListQuerySchema,
@@ -9,6 +10,11 @@ import {
 import type { AppContext } from '../../context';
 import { parse, requireActor } from '../../lib/http';
 import { parseObjectId } from '../../lib/object-id';
+import { reportError } from '../../lib/error-reporter';
+import {
+  runPendingAdminAnnouncements,
+  createAdminAnnouncement,
+} from '../notifications/admin-announcements';
 import { setUserStatus } from '../../services/user.service';
 import {
   getAdminFarmDetail,
@@ -22,6 +28,17 @@ import { buildDashboard } from './dashboard.service';
 export const adminController = {
   dashboard: (async (req, res) => {
     res.json(await buildDashboard(requireActor(req)));
+  }) satisfies RequestHandler,
+
+  createAnnouncement: (async (req, res) => {
+    const result = await createAdminAnnouncement(
+      requireActor(req),
+      parse(adminAnnouncementSchema, req.body),
+    );
+    void runPendingAdminAnnouncements().catch((error: unknown) =>
+      reportError(error, { source: 'job', route: 'admin-announcements' }),
+    );
+    res.status(202).json({ announcement: result });
   }) satisfies RequestHandler,
 
   listUsers: (async (req, res) => {

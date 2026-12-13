@@ -152,7 +152,7 @@ export interface ProductDTO {
   };
   /** Seller side only. */
   inventory?: { stock: number; reserved: number; lowStockThreshold: number | null };
-  viewer: { isSellerSide: boolean };
+  viewer: { isSellerSide: boolean; isOwner?: boolean };
   createdAt: string;
   updatedAt: string;
 }

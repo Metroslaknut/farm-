@@ -31,7 +31,7 @@ export function ContactSellerButton({
       const res = await api.request<{ conversation: ConversationDTO }>('POST', '/conversations', {
         body: { ...(listingId ? { listingId } : { productId }), message: text.trim() },
       });
-      navigate(`/messages/${res.conversation.id}`);
+      navigate(`/farms/messages/${res.conversation.id}`);
     } catch (err) {
       setError(errorMessage(err));
       setBusy(false);

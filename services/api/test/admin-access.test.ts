@@ -85,6 +85,12 @@ const ENDPOINTS: {
   { method: 'get', path: '/admin/audit-logs', permission: 'audit_logs.read' },
   { method: 'get', path: '/admin/settings', permission: 'settings.read' },
   {
+    method: 'post',
+    path: '/admin/announcements',
+    permission: 'settings.manage',
+    body: { title: 'Test', body: 'Test announcement', reason: 'Testing access control' },
+  },
+  {
     method: 'patch',
     path: '/admin/settings',
     permission: 'settings.manage',

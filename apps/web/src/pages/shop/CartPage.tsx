@@ -136,7 +136,7 @@ export default function CartPage() {
       const res = await api.request<{ orders: OrderDTO[] }>('POST', '/shop/cart/checkout', {
         body: parsed.data,
       });
-      navigate(res.orders.length === 1 ? `/market/orders/${res.orders[0]!.id}` : '/market/orders');
+      navigate(res.orders.length === 1 ? `/farms/orders/${res.orders[0]!.id}` : '/farms/orders');
     } catch (e) {
       setError(errorMessage(e));
       reload();

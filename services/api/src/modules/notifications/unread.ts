@@ -40,7 +40,7 @@ export async function unreadCounts(userId: Types.ObjectId | string): Promise<Unr
   let total = 0;
   for (const r of rows) {
     byCategory[r._id] = r.n;
-    total += r.n;
+    if (r._id !== 'messages') total += r.n;
   }
   return { notifications: total, messages, byCategory };
 }

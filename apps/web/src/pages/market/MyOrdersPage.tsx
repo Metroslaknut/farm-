@@ -5,7 +5,7 @@ import { usePagedList } from '../community/usePagedList';
 import { useMarketT } from './common';
 import { OrderRow } from './orderCommon';
 
-/** `/market/orders` — the buyer's orders. */
+/** `/farms/orders` — the buyer's orders. */
 export default function MyOrdersPage() {
   const t = useMarketT();
   const list = usePagedList<OrderDTO>('/orders', { limit: 20 });
@@ -17,7 +17,7 @@ export default function MyOrdersPage() {
       <h1>{t('orders.title')}</h1>
       {list.error && <Alert tone="danger">{list.error}</Alert>}
       {list.items.map((o) => (
-        <OrderRow key={o.id} order={o} to={`/market/orders/${o.id}`} />
+        <OrderRow key={o.id} order={o} to={`/farms/orders/${o.id}`} />
       ))}
       {list.loading && <p role="status">{t('loading')}</p>}
       {!list.loading && !list.error && list.items.length === 0 && <p>{t('orders.empty')}</p>}

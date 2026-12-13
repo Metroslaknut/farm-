@@ -117,6 +117,23 @@ describe('money helpers', () => {
 });
 
 describe('browse', () => {
+  it('marks the seller’s own listing and links to its editor', async () => {
+    request.mockImplementation(async (_m: string, path: string) =>
+      path === '/animal-types'
+        ? { animalTypes: [{ id: ID(4), name: 'Buffalo' }] }
+        : { items: [listing({ viewer: { isSellerSide: true, favorited: false } })] },
+    );
+    render(
+      <MemoryRouter>
+        <BrowsePage />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('Your listing')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Edit' }).getAttribute('href')).toBe(
+      `/farms/${ID(2)}/listings/${ID(1)}`,
+    );
+  });
+
   it('sends filters with prices converted to satang and rejects bad price input without a request', async () => {
     request.mockImplementation(async (_m: string, path: string) =>
       path === '/animal-types'

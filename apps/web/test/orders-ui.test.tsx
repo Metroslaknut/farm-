@@ -300,7 +300,7 @@ describe('order page', () => {
 
   it('shows the status, payment deadline and the actions the server says are allowed — nothing else', async () => {
     open(order());
-    at(`/market/orders/${ID(9)}`, '/market/orders/:id', <OrderPage />);
+    at(`/farms/orders/${ID(9)}`, '/farms/orders/:id', <OrderPage />);
     expect(await screen.findByRole('heading', { name: /Order FP-261012-ABCD1234/ })).toBeTruthy();
     expect(screen.getByText(/Waiting for your payment/)).toBeTruthy();
     expect(screen.getByText(/Payment is confirmed automatically/)).toBeTruthy();
@@ -326,7 +326,7 @@ describe('order page', () => {
       }),
     );
     const user = userEvent.setup();
-    at(`/market/orders/${ID(9)}`, '/market/orders/:id', <OrderPage />);
+    at(`/farms/orders/${ID(9)}`, '/farms/orders/:id', <OrderPage />);
     await user.click(await screen.findByRole('button', { name: 'Cancel order' }));
     expect(screen.getByText(/will be refunded/)).toBeTruthy();
     const confirm = screen
@@ -368,7 +368,7 @@ describe('order page', () => {
       }),
     );
     const user = userEvent.setup();
-    const first = at(`/market/orders/${ID(9)}`, '/market/orders/:id', <OrderPage />);
+    const first = at(`/farms/orders/${ID(9)}`, '/farms/orders/:id', <OrderPage />);
     expect(await screen.findByText(/Platform fee \(deducted from your payout\)/)).toBeTruthy();
     expect(screen.getByText(/99\/9 Secret Street/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Start processing' }));
@@ -390,7 +390,7 @@ describe('order page', () => {
         },
       }),
     );
-    at(`/market/orders/${ID(9)}`, '/market/orders/:id', <OrderPage />);
+    at(`/farms/orders/${ID(9)}`, '/farms/orders/:id', <OrderPage />);
     await user.click(await screen.findByRole('button', { name: 'Mark as shipped' }));
     expect(
       (screen.getAllByRole('button', { name: 'Mark as shipped' }).at(-1) as HTMLButtonElement)
@@ -446,7 +446,7 @@ describe('order page', () => {
       }),
     );
     const user = userEvent.setup();
-    at(`/market/orders/${ID(9)}`, '/market/orders/:id', <OrderPage />);
+    at(`/farms/orders/${ID(9)}`, '/farms/orders/:id', <OrderPage />);
     const events = await screen.findByRole('list', { name: 'Tracking events' });
     expect(within(events).getByText(/carrier · Bangkok hub/)).toBeTruthy();
     expect(screen.getByText(/LE-12345-TH/)).toBeTruthy();
@@ -473,7 +473,7 @@ describe('order page', () => {
       );
     });
     const user = userEvent.setup();
-    at(`/market/orders/${ID(9)}`, '/market/orders/:id', <OrderPage />);
+    at(`/farms/orders/${ID(9)}`, '/farms/orders/:id', <OrderPage />);
     await user.click(await screen.findByRole('button', { name: 'Cancel order' }));
     await user.type(screen.getByLabelText('Reason'), 'Because');
     await user.click(screen.getAllByRole('button', { name: 'Cancel order' }).at(-1)!);
@@ -495,7 +495,7 @@ describe('order page', () => {
         },
       }),
     );
-    at(`/market/orders/${ID(9)}`, '/market/orders/:id', <OrderPage />);
+    at(`/farms/orders/${ID(9)}`, '/farms/orders/:id', <OrderPage />);
     expect(await screen.findByText(/refund of ฿42,500.00 is pending/)).toBeTruthy();
     expect(screen.getByText(/Shipment returned/)).toBeTruthy();
     expect(screen.getByText(/No actions available/)).toBeTruthy();

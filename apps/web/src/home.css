@@ -203,6 +203,7 @@
 /* ---- section heads */
 .home-section {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 30px;
 }
 .home-section__head {
@@ -475,8 +476,10 @@
 
 /* ---- category tabs */
 .home-tabs {
+  min-width: 0;
+}
+.home-tabs .horizontal-scroller__viewport {
   display: flex;
-  flex-wrap: wrap;
   gap: 10px;
 }
 .home-tabs button {
@@ -645,6 +648,10 @@
   .home-slider__controls button {
     width: var(--ds-touch-target);
     height: var(--ds-touch-target);
+  }
+  .home-tabs {
+    flex: 1 1 100%;
+    width: 100%;
   }
   .home-tabs button {
     min-height: var(--ds-touch-target);

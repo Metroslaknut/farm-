@@ -97,7 +97,7 @@ members: see "Public browsing" in [marketplace.md](marketplace.md).
 
 ## Search
 
-`GET /shop/products` — ACTIVE products in open categories only; text (title/brand/SKU, regex-escaped), category (incl. one level of children), price range, in stock, on sale, farm; sort by newest, price, rating, most sold; page/pageSize ≤ 48.
+`GET /shop/products` — ACTIVE products in open categories from non-archived farms and available sellers; text (title/brand/SKU, regex-escaped), category (incl. one level of children), price range, in stock, on sale, farm; sort by newest, price, rating, most sold; page/pageSize ≤ 48.
 Substring matching, not a search engine: replace with a real index for large catalogues.
 
 ## Limits / not done

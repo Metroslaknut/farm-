@@ -16,6 +16,9 @@ export default function SettingsPage() {
   );
   const [draft, setDraft] = useState<Record<string, SettingValue['value']>>({});
   const [confirming, setConfirming] = useState(false);
+  const [announcement, setAnnouncement] = useState({ title: '', body: '', link: '' });
+  const [confirmingAnnouncement, setConfirmingAnnouncement] = useState(false);
+  const [announcementQueued, setAnnouncementQueued] = useState(false);
 
   if (error)
     return (
@@ -82,6 +85,53 @@ export default function SettingsPage() {
           </button>
         )}
       </div>
+      {canManage && (
+        <section className="adm-card" aria-labelledby="admin-announcement-title">
+          <h2 id="admin-announcement-title">{t('announcements.title')}</h2>
+          <p className="adm-muted">{t('announcements.audience')}</p>
+          <div className="adm-form">
+            <label className="adm-field">
+              <span>{t('announcements.heading')}</span>
+              <input
+                maxLength={120}
+                value={announcement.title}
+                onChange={(event) =>
+                  setAnnouncement({ ...announcement, title: event.target.value })
+                }
+              />
+            </label>
+            <label className="adm-field">
+              <span>{t('announcements.body')}</span>
+              <textarea
+                maxLength={320}
+                rows={4}
+                value={announcement.body}
+                onChange={(event) => setAnnouncement({ ...announcement, body: event.target.value })}
+              />
+            </label>
+            <label className="adm-field">
+              <span>{t('announcements.link')}</span>
+              <input
+                maxLength={200}
+                placeholder="/notifications"
+                value={announcement.link}
+                onChange={(event) => setAnnouncement({ ...announcement, link: event.target.value })}
+              />
+            </label>
+            <button
+              className="adm-btn adm-btn--primary"
+              disabled={!announcement.title.trim() || !announcement.body.trim()}
+              onClick={() => {
+                setAnnouncementQueued(false);
+                setConfirmingAnnouncement(true);
+              }}
+            >
+              {t('announcements.send')}
+            </button>
+            {announcementQueued && <p role="status">{t('announcements.queued')}</p>}
+          </div>
+        </section>
+      )}
       {confirming && (
         <ConfirmActionDialog
           open
@@ -103,6 +153,35 @@ export default function SettingsPage() {
             reload();
           }}
           onClose={() => setConfirming(false)}
+        />
+      )}
+      {confirmingAnnouncement && (
+        <ConfirmActionDialog
+          open
+          title={t('announcements.confirmTitle')}
+          description={
+            <div>
+              <p>{t('announcements.audience')}</p>
+              <strong>{announcement.title}</strong>
+              <p>{announcement.body}</p>
+            </div>
+          }
+          confirmLabel={t('announcements.confirmLabel')}
+          requireReason
+          onConfirm={async (reason) => {
+            await api.request('POST', '/admin/announcements', {
+              body: {
+                title: announcement.title,
+                body: announcement.body,
+                ...(announcement.link.trim() ? { link: announcement.link.trim() } : {}),
+                reason,
+              },
+            });
+            setAnnouncement({ title: '', body: '', link: '' });
+            setAnnouncementQueued(true);
+            setConfirmingAnnouncement(false);
+          }}
+          onClose={() => setConfirmingAnnouncement(false)}
         />
       )}
     </>

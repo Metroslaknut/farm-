@@ -31,7 +31,7 @@ const SHIPMENT_NEXT: ShipmentStatus[] = ['out_for_delivery', 'delivered', 'faile
 
 type Dialog = 'cancel' | 'ship' | 'requote' | null;
 
-/** `/market/orders/:id` — one order for the buyer and the seller side: status, tracking, totals, address and the actions each may take. */
+/** `/farms/orders/:id` — one order for the buyer and the seller side. */
 export default function OrderPage() {
   const { id = '' } = useParams();
   const t = useMarketT();
@@ -118,7 +118,7 @@ export default function OrderPage() {
   return (
     <>
       <p>
-        <Link to={me === 'buyer' ? '/market/orders' : '/market/sell'}>
+        <Link to={me === 'buyer' ? '/farms/orders' : '/market/sell'}>
           {me === 'buyer' ? t('nav.myOrders') : t('nav.selling')}
         </Link>
       </p>

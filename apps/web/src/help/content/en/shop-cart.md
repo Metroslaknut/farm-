@@ -4,7 +4,7 @@ title: Buy in the shop and use the cart
 summary: Choose products, add them to the cart, pick how to receive them, place the order and pay
 audience: member
 category: buying
-relatedRoutes: [/shop, /market/orders]
+relatedRoutes: [/shop, /farms/orders]
 keywords: [shop, buy products, cart, add to cart, animal feed, equipment, place order, shipping, pick up, pay, several sellers]
 order: 31
 updatedAt: 2026-11-25

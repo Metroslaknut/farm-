@@ -25,6 +25,7 @@ import { PaymentProviderError } from './provider';
 import { decryptDestination } from './secrets';
 import { beforeCursor, createdKey, err, pageOf } from './shared';
 import type { FinanceDeps } from './payments.service';
+import { notify } from '../notifications/service';
 
 async function dtos(rows: WithdrawalDoc[], withNames: boolean): Promise<WithdrawalDTO[]> {
   const names = new Map<string, string>();
@@ -360,7 +361,20 @@ export async function completePayout(
         data: { withdrawalNo: w.withdrawalNo },
       });
   }
-  if (w.status === 'paid') await postWithdrawalPaid(w, actor);
+  if (w.status === 'paid') {
+    const result = await postWithdrawalPaid(w, actor);
+    if (result.posted)
+      await notify({
+        to: [w.sellerId],
+        type: 'market.withdrawal_paid',
+        params: {
+          withdrawalNo: w.withdrawalNo,
+          amountMinor: w.amountMinor,
+          link: '/farms/wallet',
+        },
+        eventKey: `withdrawal:${w._id}:paid`,
+      });
+  }
   return w;
 }
 
@@ -380,7 +394,20 @@ export async function failPayout(id: Types.ObjectId, failureCode: string): Promi
         data: { withdrawalNo: w.withdrawalNo, failureCode },
       });
   }
-  if (w.status === 'failed') await postWithdrawalRelease(w, PROVIDER);
+  if (w.status === 'failed') {
+    const result = await postWithdrawalRelease(w, PROVIDER);
+    if (result.posted)
+      await notify({
+        to: [w.sellerId],
+        type: 'market.withdrawal_failed',
+        params: {
+          withdrawalNo: w.withdrawalNo,
+          amountMinor: w.amountMinor,
+          link: '/farms/wallet',
+        },
+        eventKey: `withdrawal:${w._id}:failed`,
+      });
+  }
   return w;
 }
 

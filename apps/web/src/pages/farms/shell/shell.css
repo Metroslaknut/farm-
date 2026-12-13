@@ -120,13 +120,32 @@
 .fd-nav__sub {
   padding-left: var(--ds-space-6) !important;
 }
+.fd-nav__sub-scroller .horizontal-scroller__viewport {
+  overflow: visible;
+}
+.fd-nav__sub-scroller .horizontal-scroller__viewport > ul {
+  display: block;
+  width: auto;
+  min-width: 0;
+}
 .fd-nav__sub a {
   position: relative;
-  display: block;
+  display: flex;
+  align-items: center;
   padding: 9px var(--ds-space-4) 9px var(--ds-space-6);
   color: var(--fd-heading);
   text-decoration: none;
   font-weight: 500;
+}
+.fd-nav__badge {
+  margin-inline-start: auto;
+  padding: 1px 7px;
+  border-radius: var(--ds-radius-full);
+  background: var(--fd-green);
+  color: white;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.5;
 }
 .fd-nav__sub a::before {
   content: '';
@@ -1159,6 +1178,30 @@
 
 /* Phones: every tap target at least --ds-touch-target (44px) tall (staging QA 2026-11-25). Desktop is unchanged. */
 @media (max-width: 767px) {
+  .fd-nav__sub-scroller .horizontal-scroller__viewport {
+    overflow-x: auto;
+  }
+  .fd-nav__sub-scroller .horizontal-scroller__viewport > ul {
+    display: flex;
+    width: max-content;
+    min-width: max-content;
+    gap: var(--ds-space-2);
+    padding: 0 !important;
+  }
+  .fd-nav__sub > li {
+    flex: 0 0 auto;
+  }
+  .fd-nav__sub a {
+    min-height: var(--ds-touch-target);
+    align-items: center;
+    margin: 0;
+    padding: 0 var(--ds-space-3);
+    border-radius: var(--ds-radius-full);
+    background: var(--ds-surface-2);
+  }
+  .fd-nav__sub a::before {
+    display: none;
+  }
   .fd-desktop-table {
     display: none;
   }

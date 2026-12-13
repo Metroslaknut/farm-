@@ -5,8 +5,10 @@ import {
   NOTIFICATION_CATEGORIES,
   REALTIME_EVENTS,
   categoryOf,
+  notificationCategoriesForFilter,
   type NotificationCategory,
   type NotificationDTO,
+  type NotificationQueryCategory,
   type NotificationPage,
   type NotificationPreferencesDTO,
   type NotificationType,
@@ -43,6 +45,7 @@ async function enabledFor(
 export interface NotifyInput<T extends NotificationType> {
   /** Recipients; duplicates are folded, `exclude` (usually the person who did it) is skipped. */
   to: (Types.ObjectId | string)[];
+  actorId?: Types.ObjectId | string | null;
   exclude?: (Types.ObjectId | string | null | undefined)[];
   type: T;
   params: TemplateParams<T>;
@@ -90,6 +93,8 @@ async function insertOnce(
 ): Promise<NotificationDoc | null> {
   const doc = {
     userId,
+    actorId: input.actorId ?? input.exclude?.find(Boolean) ?? null,
+    target: content.link,
     type: input.type,
     category,
     ...content,
@@ -111,6 +116,7 @@ async function upsertGrouped(
   _content: Content,
 ): Promise<NotificationDoc | null> {
   const groupKey = input.groupKey!;
+  const actorId = input.actorId ?? input.exclude?.find(Boolean) ?? null;
   const attempt = async () => {
     const existing = await Notification.findOneAndUpdate(
       { userId, groupKey },
@@ -123,18 +129,27 @@ async function upsertGrouped(
         ...(input.params as object),
         count: existing.count,
       } as TemplateParams<NotificationType>;
+      if (existing.groupActorName && typeof p === 'object' && p !== null && 'who' in p)
+        (p as { who?: string }).who = existing.groupActorName;
       const content = render(input.type, p as never);
       existing.title = content.title;
       existing.body = content.body;
+      existing.target = content.link;
       await existing.save();
       return existing;
     }
+    const params =
+      input.params && typeof input.params === 'object' ? (input.params as { who?: unknown }) : {};
     return Notification.create({
       userId,
+      actorId: actorId ? new Types.ObjectId(String(actorId)) : null,
+      target: _content.link,
       type: input.type,
       category,
       ...render(input.type, { ...(input.params as object), count: 1 } as never),
       groupKey,
+      eventKey: input.eventKey ?? null,
+      groupActorName: typeof params.who === 'string' ? params.who : null,
       createdAt: new Date(),
     });
   };
@@ -155,7 +170,7 @@ export async function listNotifications(
     cursor?: string | undefined;
     limit?: number | undefined;
     unread?: boolean | undefined;
-    category?: NotificationCategory | undefined;
+    category?: NotificationQueryCategory | undefined;
   },
 ): Promise<NotificationPage> {
   const uid = new Types.ObjectId(userId);
@@ -166,7 +181,7 @@ export async function listNotifications(
       userId: uid,
       ...(q.cursor ? { _id: { $lt: new Types.ObjectId(q.cursor) } } : {}),
       ...(q.unread ? { readAt: null } : {}),
-      ...(q.category ? { category: q.category } : {}),
+      ...(q.category ? { category: { $in: notificationCategoriesForFilter(q.category) } } : {}),
     })
       .sort({ _id: -1 })
       .limit(limit + 1),
@@ -185,7 +200,7 @@ export async function markRead(userId: string, id: Types.ObjectId): Promise<Noti
   // someone else's notification is simply "not found"
   await Notification.updateOne(
     { _id: id, userId: uid, readAt: null },
-    { $set: { readAt: new Date(), groupKey: null } },
+    { $set: { readAt: new Date(), groupKey: null, groupActorName: null } },
   );
   const n = await Notification.findOne({ _id: id, userId: uid });
   if (!n) throw notFound('Notification not found');
@@ -195,11 +210,15 @@ export async function markRead(userId: string, id: Types.ObjectId): Promise<Noti
 
 export async function markAllRead(
   userId: string,
-  category?: NotificationCategory,
+  category?: NotificationQueryCategory,
 ): Promise<{ updated: number }> {
   const res = await Notification.updateMany(
-    { userId: new Types.ObjectId(userId), readAt: null, ...(category ? { category } : {}) },
-    { $set: { readAt: new Date(), groupKey: null } },
+    {
+      userId: new Types.ObjectId(userId),
+      readAt: null,
+      ...(category ? { category: { $in: notificationCategoriesForFilter(category) } } : {}),
+    },
+    { $set: { readAt: new Date(), groupKey: null, groupActorName: null } },
   );
   await pushUnread(userId);
   return { updated: res.modifiedCount };

@@ -1,14 +1,16 @@
-import type { Types } from 'mongoose';
+import { Types } from 'mongoose';
 import type { CommentDTO, ContentStatus, CursorPage } from '@farmplus/shared-types';
 import type { CreateCommentInput } from '@farmplus/validation';
 import type { Actor } from '../../context';
+import { reportError } from '../../lib/error-reporter';
 import { conflict, notFound } from '../../lib/errors';
 import { Comment, User, type CommentDoc } from '../../models';
 import type { ModerationEntryAttrs } from '../../models/post.model';
 import { recordAudit } from '../../services/audit.service';
 import { notify } from '../notifications/service';
 import { bumpContainerComments, loadVisibleContainer, type CommentContainer } from './containers';
-import { loadPublicPost } from './posts.service';
+import { loadPublicPost, visiblePostForUser } from './posts.service';
+import { visibleVideoForUser } from '../media/video-access';
 import { authorOf, authorsById, decodeCursor, encodeCursor, invalid, reactedSet } from './shared';
 
 const MAX_EDIT_HISTORY = 10;
@@ -168,6 +170,7 @@ export async function createComment(
     parentId,
     authorId: actor.userId,
     body: input.body,
+    mentionedUserIds: await validateMentionRecipients(input.mentionedUserIds),
   });
   await adjustCounts(comment, 1);
   await recordAudit({
@@ -201,7 +204,53 @@ export async function createComment(
         });
     }
   }
+  await notifyCommentMentions(comment, input.mentionedUserIds ?? [], actor, type);
   return (await toCommentDTOs(actor, [comment]))[0]!;
+}
+
+async function validateMentionRecipients(userIds: string[] | undefined): Promise<Types.ObjectId[]> {
+  const uniqueIds = [...new Set(userIds ?? [])];
+  if (!uniqueIds.length) return [];
+  const activeUsers = await User.find({ _id: { $in: uniqueIds }, status: 'active' }).select('_id');
+  if (activeUsers.length !== uniqueIds.length)
+    throw invalid('mentionedUserIds', 'One or more selected users are unavailable');
+  return uniqueIds.map((id) => new Types.ObjectId(id));
+}
+
+async function notifyCommentMentions(
+  comment: CommentDoc,
+  userIds: string[],
+  actor: Actor,
+  type: CommentContainer,
+): Promise<void> {
+  try {
+    const recipients: string[] = [];
+    for (const id of new Set(userIds)) {
+      if (id === actor.userId) continue;
+      const visible =
+        type === 'post'
+          ? await visiblePostForUser(id, comment.postId)
+          : await visibleVideoForUser(id, comment.postId);
+      if (visible) recipients.push(id);
+    }
+    if (!recipients.length) return;
+    const sender = await User.findById(actor.userId).select('displayName');
+    await notify({
+      to: recipients,
+      actorId: actor.userId,
+      type: 'social.mentioned',
+      params: {
+        who: sender?.displayName ?? 'Someone',
+        link:
+          type === 'post'
+            ? `/community/posts/${comment.postId}`
+            : `/videos/watch/${comment.postId}`,
+      },
+      eventKey: `comment:${comment._id}:mention`,
+    });
+  } catch (error) {
+    reportError(error, { source: 'job', route: 'notifications.communityMentioned' });
+  }
 }
 
 export async function updateComment(

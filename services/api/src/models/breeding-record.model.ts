@@ -103,6 +103,13 @@ schema.index({ farmId: 1, damId: 1, breedingDate: -1 });
 schema.index({ farmId: 1, sireId: 1, breedingDate: -1 });
 schema.index({ farmId: 1, status: 1 });
 schema.index(
+  { voided: 1, status: 1, expectedDeliveryDate: 1 },
+  {
+    name: 'breeding_due_reminders',
+    partialFilterExpression: { expectedDeliveryDate: { $type: 'date' } },
+  },
+);
+schema.index(
   { farmId: 1, code: 1 },
   { unique: true, partialFilterExpression: { code: { $type: 'string' } } },
 );

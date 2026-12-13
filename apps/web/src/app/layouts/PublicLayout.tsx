@@ -6,6 +6,7 @@ import { SiteFooter } from '../../components/layout/SiteFooter';
 import { SiteHeader } from '../../components/layout/SiteHeader';
 import { useT } from '../../i18n';
 import { InboxProvider } from '../../lib/inbox';
+import { useMinWidth } from '../../hooks/useMediaQuery';
 import '../../styles/index.css';
 // Self-hosted fonts (the CSP allows fonts from this origin only): Barlow for Latin, Noto Sans Thai for Thai.
 import '@fontsource/barlow/400.css';
@@ -34,6 +35,7 @@ export function PublicLayout({
   hideFooter?: boolean;
 }) {
   const t = useT('layout');
+  const desktop = useMinWidth('md');
   return (
     <InboxProvider>
       <div
@@ -64,7 +66,7 @@ export function PublicLayout({
             )}
           </RouteErrorBoundary>
         </main>
-        {!hideFooter && <SiteFooter />}
+        {!hideFooter && desktop && <SiteFooter />}
       </div>
     </InboxProvider>
   );

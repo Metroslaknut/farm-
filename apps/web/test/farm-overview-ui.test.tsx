@@ -141,6 +141,10 @@ const open = (path = '/farms/f1') =>
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/farms" element={<FarmShell />}>
+          <Route path="orders" element={<p>Orders page</p>} />
+          <Route path="wallet" element={<p>Wallet page</p>} />
+          <Route path="messages" element={<p>Messages page</p>} />
+          <Route path="messages/:conversationId" element={<p>Conversation page</p>} />
           <Route path=":farmId" element={<FarmHomePage />} />
         </Route>
       </Routes>
@@ -156,6 +160,18 @@ beforeEach(() => {
 });
 
 describe('farm overview', () => {
+  it('shows account-level orders, wallet and messages in the farm menu', async () => {
+    mockApi({});
+    const user = userEvent.setup();
+    open('/farms/orders');
+    expect(await screen.findByText('Orders page')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'My orders' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Wallet' })).toBeTruthy();
+    await user.click(screen.getByRole('link', { name: 'Messages' }));
+    expect(await screen.findByText('Messages page')).toBeTruthy();
+    expect(document.querySelector('.fd-shell')).not.toBeNull();
+  });
+
   it('a new seller farm: ฿0 cards without flat sparklines, a short empty state instead of the chart, and one checklist', async () => {
     mockApi({});
     const { container } = open();
@@ -252,7 +268,9 @@ describe('farm top bar on tablets and phones', () => {
   it('the language switch is also in the account menu (phones hide the top-bar button)', async () => {
     mockApi({});
     open();
-    await userEvent.click(await screen.findByRole('button', { name: 'My account' }));
+    const accountButton = document.querySelector<HTMLButtonElement>('.fd-account');
+    expect(accountButton).not.toBeNull();
+    await userEvent.click(accountButton!);
     expect(screen.getByRole('menuitem', { name: 'Switch to Thai' })).toBeTruthy();
   });
 });

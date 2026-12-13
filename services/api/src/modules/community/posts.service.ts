@@ -11,9 +11,11 @@ import type { CreatePostInput, UpdatePostInput } from '@farmplus/validation';
 import { escapeRegex } from '@farmplus/shared-utils';
 import type { Actor } from '../../context';
 import { HttpError, conflict, notFound } from '../../lib/errors';
+import { reportError } from '../../lib/error-reporter';
 import {
   Follow,
   Group,
+  GroupMember,
   HiddenPost,
   LiveSession,
   Media,
@@ -46,7 +48,7 @@ import {
   isDuplicateKey,
   reactedSet,
 } from './shared';
-import { activeGroup, groupMember, requireGroupMember } from './group-access';
+import { requireGroupMember } from './group-access';
 
 const TRENDING_DAYS = 7;
 const MAX_FOLLOWEES_IN_FEED = 2000;
@@ -92,42 +94,56 @@ export async function loadVisiblePost(
   postId: Types.ObjectId,
   options: { allowOwnPendingGroupPost?: boolean; allowPublicGroupRead?: boolean } = {},
 ): Promise<PostDoc> {
+  const post = await visiblePostForUser(actor.userId, postId, options);
+  if (!post) throw notFound('Post not found');
+  return post;
+}
+
+/** Reuses the same visibility rules when a background event needs to check a recipient, not a request actor. */
+export async function visiblePostForUser(
+  userId: string,
+  postId: Types.ObjectId,
+  options: { allowOwnPendingGroupPost?: boolean; allowPublicGroupRead?: boolean } = {},
+): Promise<PostDoc | null> {
   const post = await Post.findById(postId);
-  if (!post || post.status === 'deleted') throw notFound('Post not found');
-  const isAuthor = String(post.authorId) === actor.userId;
+  if (!post || post.status === 'deleted') return null;
+  const isAuthor = String(post.authorId) === userId;
   if (post.groupId) {
-    const group = await activeGroup(post.groupId);
-    const member = await groupMember(actor, post.groupId);
-    if (group.visibility === 'private' && !member) throw notFound('Post not found');
-    if (!member && !options.allowPublicGroupRead) throw notFound('Post not found');
+    const group = await Group.findOne({ _id: post.groupId, status: 'active' });
+    if (!group) return null;
+    const member = await GroupMember.findOne({
+      groupId: post.groupId,
+      userId,
+      state: 'active',
+    });
+    if (group.visibility === 'private' && !member) return null;
+    if (!member && !options.allowPublicGroupRead) return null;
     if (isAuthor && (post.status !== 'published' || post.publicationState !== 'published'))
       return post;
-    if (post.status !== 'published' || post.publicationState !== 'published')
-      throw notFound('Post not found');
+    if (post.status !== 'published' || post.publicationState !== 'published') return null;
     if (post.groupPostState !== 'approved') {
       if (
         options.allowOwnPendingGroupPost &&
         (isAuthor || member?.role === 'owner' || member?.role === 'moderator')
       )
         return post;
-      throw notFound('Post not found');
+      return null;
     }
     return post;
   }
   if (isAuthor) return post; // authors always see their own (also when moderated, with a notice)
-  if (post.status !== 'published' || post.publicationState !== 'published')
-    throw notFound('Post not found');
+  if (post.status !== 'published' || post.publicationState !== 'published') return null;
   if (post.visibility === 'public') return post;
   if (post.visibility === 'followers') {
-    const follows = await Follow.exists({ followerId: actor.userId, followeeId: post.authorId });
+    const follows = await Follow.exists({ followerId: userId, followeeId: post.authorId });
     if (follows) return post;
   }
   if (
     post.visibility === 'custom' &&
-    (post.allowedUserIds ?? []).some((userId) => String(userId) === actor.userId)
+    (post.allowedUserIds ?? []).some((allowedId) => String(allowedId) === userId)
   )
     return post;
-  throw notFound('Post not found'); // private, or followers-only to a non-follower: indistinguishable from missing
+  return null; // private, or followers-only to a non-follower: indistinguishable from missing
 }
 
 /**
@@ -413,6 +429,32 @@ async function validateTaggedUsers(userIds: string[] | undefined): Promise<Types
   return uniqueIds.map((id) => new Types.ObjectId(id));
 }
 
+async function notifyPostMentions(
+  postId: Types.ObjectId,
+  userIds: Types.ObjectId[],
+  actorId: string,
+  eventKey: string,
+): Promise<void> {
+  try {
+    const recipients: string[] = [];
+    for (const userId of userIds) {
+      const id = String(userId);
+      if (id !== actorId && (await visiblePostForUser(id, postId))) recipients.push(id);
+    }
+    if (!recipients.length) return;
+    const actor = await User.findById(actorId).select('displayName');
+    await notify({
+      to: recipients,
+      actorId,
+      type: 'social.mentioned',
+      params: { who: actor?.displayName ?? 'Someone', link: `/community/posts/${postId}` },
+      eventKey,
+    });
+  } catch (error) {
+    reportError(error, { source: 'job', route: 'notifications.communityMentioned' });
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Create / read / update / delete
 // ---------------------------------------------------------------------------
@@ -491,6 +533,13 @@ export async function createPost(
       media: post.media.length,
       mediaTypes: [...new Set(post.media.map((m) => m.kind))],
     });
+    if (post.publicationState === 'published' && post.groupPostState === 'approved')
+      await notifyPostMentions(
+        post._id,
+        taggedUserIds,
+        actor.userId,
+        `post:${post._id}:mention:${post.createdAt.getTime()}`,
+      );
     return (await toPostDTOs(actor, [post]))[0]!;
   } catch (error) {
     await Post.deleteOne({ _id: postId, authorId: actor.userId }).catch(() => undefined);
@@ -593,6 +642,7 @@ export async function updatePost(
   const visibilityChanged = input.visibility !== undefined && input.visibility !== post.visibility;
   const audienceChanged = input.allowedUserIds !== undefined;
   const taggedUsersChanged = input.taggedUserIds !== undefined;
+  const previousTaggedUserIds = new Set((post.taggedUserIds ?? []).map(String));
   const locationChanged =
     input.location !== undefined &&
     JSON.stringify(input.location) !== JSON.stringify(post.location ?? null);
@@ -657,6 +707,20 @@ export async function updatePost(
     taggedUsersChanged,
     locationChanged,
   });
+  const newlyTaggedUsers = (post.taggedUserIds ?? []).filter(
+    (userId) => !previousTaggedUserIds.has(String(userId)),
+  );
+  if (
+    newlyTaggedUsers.length &&
+    post.publicationState === 'published' &&
+    post.groupPostState === 'approved'
+  )
+    await notifyPostMentions(
+      post._id,
+      newlyTaggedUsers,
+      actor.userId,
+      `post:${post._id}:mention:${post.updatedAt.getTime()}`,
+    );
   return getPost(actor, id);
 }
 

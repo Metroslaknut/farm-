@@ -124,7 +124,12 @@ export interface ListingDTO {
   expiresAt?: string | null;
   /** When the sale completed (SOLD listings). */
   soldAt?: string | null;
-  viewer: { isSellerSide: boolean; favorited: boolean; negotiationId?: string | undefined };
+  viewer: {
+    isSellerSide: boolean;
+    isOwner?: boolean;
+    favorited: boolean;
+    negotiationId?: string | undefined;
+  };
   /** Seller side + moderators only. */
   review?:
     | {

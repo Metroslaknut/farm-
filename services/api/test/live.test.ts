@@ -2,7 +2,14 @@
 import { Types } from 'mongoose';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AuditLog, LiveComment, LiveSession, LiveViewer } from '../src/models';
+import {
+  AuditLog,
+  Follow,
+  LiveComment,
+  LiveSession,
+  LiveViewer,
+  Notification,
+} from '../src/models';
 import { runMediaCleanup } from '../src/modules/media/cleanup.service';
 import {
   createFarmer,
@@ -200,6 +207,30 @@ describe('controlling a session', () => {
 });
 
 describe('states and provider webhooks', () => {
+  it('notifies only the host’s followers once when a published live stream starts', async () => {
+    const s = await host();
+    const follower = await createUser(h.app);
+    const stranger = await createUser(h.app);
+    await Follow.create({ followerId: follower.id, followeeId: s.id });
+    const { live } = await goLive(s, { title: 'Morning check-in' });
+    const input = await inputOf(live.id);
+    expect((await connected(input)).status).toBe(200);
+    expect((await connected(input)).status).toBe(200);
+    expect(
+      await Notification.countDocuments({
+        userId: follower.id,
+        type: 'social.live_started',
+        target: `/live/${live.id}`,
+      }),
+    ).toBe(1);
+    expect(
+      await Notification.countDocuments({
+        userId: stranger.id,
+        type: 'social.live_started',
+      }),
+    ).toBe(0);
+  });
+
   it('created → live → interrupted → live → ended, driven by authenticated webhooks', async () => {
     const s = await host();
     const { live } = await goLive(s);

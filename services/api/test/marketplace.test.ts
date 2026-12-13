@@ -131,7 +131,11 @@ describe('public browsing (signed out)', () => {
     expect(ids).not.toContain(pending.id);
     // Personal fields are off for a visitor, and the answer may be cached publicly for a minute.
     for (const item of res.body.items) {
-      expect(item.viewer).toEqual({ isSellerSide: false, favorited: false });
+      expect(item.viewer).toEqual({
+        isSellerSide: false,
+        isOwner: false,
+        favorited: false,
+      });
       expect(item).not.toHaveProperty('minOfferMinor');
     }
     expect(res.headers['cache-control']).toBe('public, max-age=60');
@@ -594,6 +598,59 @@ describe('listing status flow and review', () => {
 });
 
 describe('search and filters', () => {
+  it('shows active listings from every available seller to guests and members, and hides pending or suspended sellers', async () => {
+    const sellerA = await shop();
+    const sellerB = await shop();
+    const sellerC = await shop();
+    const tag = `Public${Date.now()}`;
+    const listingA = await activate(sellerA, { title: `${tag} A` });
+    const listingB = await activate(sellerB, { title: `${tag} B` });
+    const listingC = await activate(sellerC, { title: `${tag} C` });
+    const pending = await draft(await shop(), { title: `${tag} pending` });
+    const guestPath = `${API}/marketplace/listings?limit=50&q=${tag}`;
+
+    const guest = await request(h.app).get(guestPath);
+    expect(guest.status).toBe(200);
+    expect(guest.body.items.map((listing: any) => listing.id)).toEqual(
+      expect.arrayContaining([listingA.id, listingB.id, listingC.id]),
+    );
+    expect(guest.body.items.map((listing: any) => listing.id)).not.toContain(pending.id);
+    expect(guest.body.items.every((listing: any) => listing.viewer.isOwner === false)).toBe(true);
+
+    const owner = await get(sellerA.seller, `/marketplace/listings?limit=50&q=${tag}`);
+    expect(owner.status).toBe(200);
+    expect(owner.body.items.map((listing: any) => listing.id)).not.toContain(pending.id);
+    expect(owner.body.items.map((listing: any) => listing.id)).toEqual(
+      expect.arrayContaining([listingA.id, listingB.id, listingC.id]),
+    );
+    expect(
+      owner.body.items.find((listing: any) => listing.id === listingA.id).viewer,
+    ).toMatchObject({ isSellerSide: true, isOwner: true });
+    expect(
+      owner.body.items.find((listing: any) => listing.id === listingB.id).viewer,
+    ).toMatchObject({
+      isSellerSide: false,
+      isOwner: false,
+    });
+
+    await User.updateOne({ _id: sellerB.seller.id }, { $set: { status: 'suspended' } });
+    await User.updateOne({ _id: sellerC.seller.id }, { $set: { sellerVerification: 'suspended' } });
+    expect(
+      (await request(h.app).get(guestPath)).body.items.map((listing: any) => listing.id),
+    ).toEqual([listingA.id]);
+    expect(
+      (await get(sellerA.seller, `/marketplace/listings?limit=50&q=${tag}`)).body.items.map(
+        (listing: any) => listing.id,
+      ),
+    ).toEqual([listingA.id]);
+    expect((await request(h.app).get(`${API}/marketplace/listings/${listingB.id}`)).status).toBe(
+      404,
+    );
+    expect((await request(h.app).get(`${API}/marketplace/listings/${listingC.id}`)).status).toBe(
+      404,
+    );
+  });
+
   it('filters by type, breed, location, sex, price and text; only ACTIVE listings appear', async () => {
     const khon = await shop();
     const lKhon = await activate(khon, { title: 'Swamp buffalo cow', askingPriceMinor: 3_000_000 });

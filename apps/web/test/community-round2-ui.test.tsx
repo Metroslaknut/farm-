@@ -117,11 +117,7 @@ describe('no site footer in the community and the chat', () => {
     }
   });
 
-  it('/messages has no footer; /notifications keeps it', async () => {
-    renderAs(<InboxApp area="messages" />, { route: '/messages' });
-    await waitFor(() => expect(document.querySelector('header.site-header')).not.toBeNull());
-    expect(document.querySelector('footer.site-footer')).toBeNull();
-    cleanup();
+  it('/notifications keeps the public footer', async () => {
     renderAs(<InboxApp area="notifications" />, { route: '/notifications' });
     await waitFor(() => expect(document.querySelector('footer.site-footer')).not.toBeNull());
   });

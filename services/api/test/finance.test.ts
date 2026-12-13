@@ -23,6 +23,7 @@ import {
   Wallet,
   WalletTransaction,
   Withdrawal,
+  Notification,
 } from '../src/models';
 import { verifyAuditChain } from '../src/modules/finance/audit';
 import { postJournal, sellerWallet, systemWallet } from '../src/modules/finance/ledger';
@@ -1522,6 +1523,13 @@ describe('withdrawals', () => {
     expect((await send(h.app, ev)).body.result).toBe('paid');
     expect((await send(h.app, ev)).body.result).toBe('duplicate');
     expect((await Withdrawal.findById(created.id))?.status).toBe('paid');
+    expect(
+      await Notification.countDocuments({
+        userId: seller.id,
+        type: 'market.withdrawal_paid',
+        target: '/farms/wallet',
+      }),
+    ).toBe(1);
     const paid = await WalletTransaction.find({ journalKey: `wd_paid:${created.id}` }).sort({
       lineNo: 1,
     });
@@ -1606,6 +1614,13 @@ describe('withdrawals', () => {
       status: 'failed',
       failureCode: 'account_closed',
     });
+    expect(
+      await Notification.countDocuments({
+        userId: seller.id,
+        type: 'market.withdrawal_failed',
+        target: '/farms/wallet',
+      }),
+    ).toBe(1);
     expect((await sellerBalance(seller)).availableMinor).toBe(4_000_000);
     expect(await WalletTransaction.countDocuments({ journalKey: `wd_release:${b.id}` })).toBe(2);
     // a late "paid" for a failed payout is not applied

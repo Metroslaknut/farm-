@@ -98,10 +98,10 @@ describe('chat panel', () => {
   it('"see all" opens the full chat page on the conversation open in the panel', async () => {
     renderAs(<ChatPanel />);
     const all = await screen.findByRole('link', { name: /all/i });
-    expect(all.getAttribute('href')).toBe('/messages');
+    expect(all.getAttribute('href')).toBe('/farms/messages');
     await userEvent.click(await screen.findByRole('button', { name: /Friend 1/ }));
     await screen.findByRole('log');
-    expect(all.getAttribute('href')).toBe(`/messages/${ID(1)}`);
+    expect(all.getAttribute('href')).toBe(`/farms/messages/${ID(1)}`);
   });
 
   it('Friends: 💬 opens (or starts) the chat with that person', async () => {

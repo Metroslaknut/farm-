@@ -8,6 +8,9 @@ vi.mock('../src/api', () => ({ api: { request } }));
 
 import MarketApp from '../src/pages/market/MarketApp';
 import ShopApp from '../src/pages/shop/ShopApp';
+import InboxApp from '../src/pages/inbox/InboxApp';
+import FarmsApp from '../src/pages/farms/FarmsApp';
+import { PublicLayout } from '../src/app/layouts/PublicLayout';
 import { renderAs } from './helpers';
 
 /** Fix prompt 2026-12-02, task 1: the marketplace and the shop are public; actions ask a visitor to sign in. */
@@ -78,15 +81,35 @@ function Where() {
   return <output data-testid="where">{pathname}</output>;
 }
 
+function SearchAndHash() {
+  const { search, hash } = useLocation();
+  return <output data-testid="search-hash">{search + hash}</output>;
+}
+
+function ReturnTo() {
+  const { state } = useLocation();
+  return <output data-testid="return-to">{(state as { from?: string } | null)?.from ?? ''}</output>;
+}
+
 const app = (route: string) =>
   renderAs(
     <>
       <Routes>
         <Route path="/market/*" element={<MarketApp />} />
         <Route path="/shop/*" element={<ShopApp />} />
-        <Route path="/farms/sign-in" element={<p>sign-in page</p>} />
+        <Route path="/messages/*" element={<InboxApp area="messages" />} />
+        <Route
+          path="/farms/sign-in"
+          element={
+            <>
+              <p>sign-in page</p>
+              <ReturnTo />
+            </>
+          }
+        />
       </Routes>
       <Where />
+      <SearchAndHash />
     </>,
     { status: 'anonymous', route },
   );
@@ -105,10 +128,36 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   document.title = '';
 });
 
 describe('public marketplace and shop (signed out)', () => {
+  it.each([
+    [375, false],
+    [1280, true],
+  ])('renders the site footer at viewport width %i: %s', (width, footerVisible) => {
+    vi.stubGlobal('matchMedia', (query: string) => {
+      const minWidth = Number(query.match(/\d+/)?.[0] ?? 0);
+      return {
+        matches: width >= minWidth,
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      };
+    });
+    renderAs(
+      <Routes>
+        <Route element={<PublicLayout />}>
+          <Route index element={<p>Page content</p>} />
+        </Route>
+      </Routes>,
+      { status: 'anonymous', route: '/' },
+    );
+    expect(Boolean(screen.queryByRole('contentinfo'))).toBe(footerVisible);
+  });
+
   it('the marketplace and the shop open without signing in', async () => {
     app('/market');
     expect(await screen.findByRole('heading', { name: 'Animal marketplace' })).toBeTruthy();
@@ -154,11 +203,53 @@ describe('public marketplace and shop (signed out)', () => {
     expect(request.mock.calls.filter((c) => c[1] === '/shop/cart' || c[0] !== 'GET')).toEqual([]);
   });
 
-  it('personal pages still need an account', () => {
-    for (const path of ['/market/offers', '/market/favorites', '/market/wallet', '/shop/cart']) {
+  it('private market and shop pages still need an account', () => {
+    for (const path of ['/market/offers', '/market/favorites', '/shop/cart']) {
       app(path);
       expect(screen.getByTestId('where').textContent, path).toBe('/farms/sign-in');
+      expect(screen.getByTestId('return-to').textContent, path).toBe(path);
       cleanup();
     }
+  });
+
+  it('old order, wallet, and message URLs redirect to the account routes preserving IDs and query strings', () => {
+    app('/market/orders/order-1?tab=tracking#details');
+    expect(screen.getByTestId('where').textContent).toBe('/farms/orders/order-1');
+    expect(screen.getByTestId('search-hash').textContent).toBe('?tab=tracking#details');
+    cleanup();
+    app('/market/wallet?tab=withdrawals');
+    expect(screen.getByTestId('where').textContent).toBe('/farms/wallet');
+    expect(screen.getByTestId('search-hash').textContent).toBe('?tab=withdrawals');
+    cleanup();
+    app('/shop/orders/order-2?tab=details');
+    expect(screen.getByTestId('where').textContent).toBe('/farms/orders/order-2');
+    expect(screen.getByTestId('search-hash').textContent).toBe('?tab=details');
+    cleanup();
+    app('/messages/conversation-3?focus=1');
+    expect(screen.getByTestId('where').textContent).toBe('/farms/messages/conversation-3');
+    expect(screen.getByTestId('search-hash').textContent).toBe('?focus=1');
+  });
+
+  it('guest access to the new account routes prompts sign-in and preserves the return URL', () => {
+    renderAs(
+      <>
+        <Routes>
+          <Route path="/farms/*" element={<FarmsApp />} />
+          <Route path="/farms/sign-in" element={<ReturnTo />} />
+        </Routes>
+        <Where />
+      </>,
+      { status: 'anonymous', route: '/farms/orders?tab=active' },
+    );
+    expect(screen.getByTestId('where').textContent).toBe('/farms/sign-in');
+    expect(screen.getByTestId('return-to').textContent).toBe('/farms/orders?tab=active');
+  });
+
+  it('does not render guest links to orders or wallet in the header or footer', async () => {
+    app('/market');
+    await screen.findByRole('heading', { name: 'Animal marketplace' });
+    expect(screen.queryByRole('link', { name: 'Track orders' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Wallet' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'My orders' })).toBeNull();
   });
 });

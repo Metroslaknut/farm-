@@ -4,7 +4,7 @@ title: ซื้อสินค้าในร้านค้าและตะ�
 summary: เลือกสินค้า ใส่ตะกร้า เลือกวิธีรับสินค้า สั่งซื้อ และชำระเงิน
 audience: member
 category: buying
-relatedRoutes: [/shop, /market/orders]
+relatedRoutes: [/shop, /farms/orders]
 keywords: [ร้านค้า, ซื้อสินค้า, ตะกร้า, ใส่ตะกร้า, เพิ่มลงตะกร้า, อาหารสัตว์, อุปกรณ์, สั่งซื้อ, ค่าจัดส่ง, รับสินค้าเอง, ชำระเงิน, หลายร้าน]
 order: 31
 updatedAt: 2026-11-25

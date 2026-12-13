@@ -6,6 +6,7 @@ import { api } from '../../../api';
 import { useAuth } from '../../../auth/AuthContext';
 import { Icon, type IconName } from '../../../components/layout/Icon';
 import { ThemeToggle } from '../../../components/layout/ThemeToggle';
+import { HorizontalScroller } from '../../../components/layout/HorizontalScroller';
 import { useLocale, useT } from '../../../i18n';
 import { formatDateTime } from '../../../lib/format';
 import { InboxProvider, useInbox } from '../../../lib/inbox';
@@ -51,6 +52,9 @@ const RESERVED = new Set([
   'invitations',
   'seller',
   'owner-request',
+  'orders',
+  'wallet',
+  'messages',
   'forgot-password',
   'reset-password',
 ]);
@@ -125,9 +129,15 @@ function menu(farm: FarmDetail | undefined, canCreateFarm: boolean): Group[] {
     });
   }
   groups.push(
-    { key: 'shell.orders', icon: 'box', items: [{ key: 'shell.orders', to: '/market/orders' }] },
-    { key: 'shell.wallet', icon: 'wallet', items: [{ key: 'shell.wallet', to: '/market/wallet' }] },
-    { key: 'shell.messages', icon: 'chat', items: [{ key: 'shell.messages', to: '/messages' }] },
+    {
+      key: 'shell.group.account',
+      icon: 'user',
+      items: [
+        { key: 'shell.orders', to: '/farms/orders' },
+        { key: 'shell.wallet', to: '/farms/wallet' },
+        { key: 'shell.messages', to: '/farms/messages' },
+      ],
+    },
     {
       key: 'shell.group.profile',
       icon: 'user',
@@ -494,6 +504,7 @@ function Sidebar({
   onNavigate: () => void;
 }) {
   const t = useFarmsT();
+  const { counts } = useInbox();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const ids = useId();
@@ -569,15 +580,31 @@ function Sidebar({
                   <span>{t(g.key)}</span>
                   <Icon name="chevronDown" size={18} className="fd-nav__chevron" />
                 </button>
-                <ul id={sub} className="fd-nav__sub" hidden={!open}>
-                  {g.items.map((i) => (
-                    <li key={i.to}>
-                      <NavLink to={i.to} end={i.end} onClick={onNavigate}>
-                        {t(i.key)}
-                      </NavLink>
-                    </li>
-                  ))}
-                </ul>
+                <div hidden={!open}>
+                  <HorizontalScroller
+                    label={t(g.key)}
+                    activeKey={pathname}
+                    className="fd-nav__sub-scroller"
+                  >
+                    <ul id={sub} className="fd-nav__sub">
+                      {g.items.map((i) => (
+                        <li key={i.to}>
+                          <NavLink to={i.to} end={i.end} onClick={onNavigate}>
+                            {t(i.key)}
+                            {i.to === '/farms/messages' && counts.messages > 0 && (
+                              <span
+                                className="fd-nav__badge"
+                                aria-label={t('shell.messagesUnread', { count: counts.messages })}
+                              >
+                                {counts.messages > 99 ? '99+' : counts.messages}
+                              </span>
+                            )}
+                          </NavLink>
+                        </li>
+                      ))}
+                    </ul>
+                  </HorizontalScroller>
+                </div>
               </li>
             );
           })}
@@ -686,7 +713,7 @@ function Shell() {
           <nav aria-label={t('shell.footerNav')}>
             <Link to="/">{t('shell.footerHome')}</Link>
             <Link to="/market">{t('shell.footerMarket')}</Link>
-            <Link to="/messages">{t('shell.footerHelp')}</Link>
+            <Link to="/help">{t('shell.footerHelp')}</Link>
           </nav>
         </footer>
       </div>

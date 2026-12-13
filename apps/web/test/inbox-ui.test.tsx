@@ -100,7 +100,7 @@ const note = (over: object = {}) => ({
   category: 'orders',
   title: 'Payment received',
   body: 'We received your payment for order FP-1.',
-  link: '/market/orders/o1',
+  link: '/farms/orders/o1',
   count: 1,
   readAt: null,
   createdAt: '2026-06-15T05:00:00.000Z',
@@ -167,24 +167,42 @@ describe('header counters', () => {
   it('shows unread counts from the API, follows live updates, and caps large numbers', async () => {
     request.mockResolvedValue({ notifications: 3, messages: 1, byCategory: {} });
     renderApp(<InboxLinks />);
-    expect(await screen.findByRole('link', { name: 'Notifications, 3 unread' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Notifications, 3 unread' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Messages, 1 unread' })).toBeTruthy();
     await subscribed('unread:update');
     act(() => fake.emit('unread:update', { notifications: 0, messages: 120, byCategory: {} }));
-    expect(screen.getByRole('link', { name: 'Notifications, 0 unread' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Notifications, 0 unread' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Messages, 120 unread' }).textContent).toContain('99+');
   });
 
   it('re-reads the counters after a reconnect (events are only hints) and shows when live updates are reconnecting', async () => {
     request.mockResolvedValue({ notifications: 1, messages: 0, byCategory: {} });
     renderApp(<InboxLinks />);
-    await screen.findByRole('link', { name: 'Notifications, 1 unread' });
+    await screen.findByRole('button', { name: 'Notifications, 1 unread' });
     await waitFor(() => expect(fake.client.onResync).toHaveBeenCalled());
     request.mockResolvedValue({ notifications: 4, messages: 0, byCategory: {} });
     act(() => fake.setState('reconnecting'));
     expect(screen.getByRole('status')).toBeTruthy();
     act(() => fake.resync());
-    expect(await screen.findByRole('link', { name: 'Notifications, 4 unread' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Notifications, 4 unread' })).toBeTruthy();
+  });
+
+  it('opens a live notification preview and marks an item read when its target is opened', async () => {
+    request.mockImplementation((method: string, path: string) => {
+      if (path === '/notifications/unread-count')
+        return Promise.resolve({ notifications: 1, messages: 0, byCategory: {} });
+      if (path === '/notifications' && method === 'GET')
+        return Promise.resolve({ items: [note()], unread: 1 });
+      if (/\/read$/.test(path))
+        return Promise.resolve({ notification: note({ readAt: '2026-06-15T07:00:00.000Z' }) });
+      return Promise.resolve({});
+    });
+    renderApp(<InboxLinks />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
+    const target = await screen.findByRole('link', { name: /Payment received/ });
+    expect(target.getAttribute('href')).toBe('/farms/orders/o1');
+    await userEvent.click(target);
+    await waitFor(() => expect(calls('POST', /\/notifications\/n1\/read$/)).toHaveLength(1));
   });
 
   it('renders nothing and opens no connection when signed out', () => {
@@ -221,7 +239,7 @@ describe('notifications page', () => {
     const item = (await screen.findByText('Payment received')).closest('li')!;
     expect(within(item).getByText(/FP-1/)).toBeTruthy();
     expect(within(item).getByRole('link', { name: 'Open' }).getAttribute('href')).toBe(
-      '/market/orders/o1',
+      '/farms/orders/o1',
     );
     await userEvent.click(
       within(item).getByRole('button', { name: /Mark “Payment received” as read/ }),
@@ -243,16 +261,16 @@ describe('notifications page', () => {
     await waitFor(() =>
       expect(calls('GET', /^\/notifications$/).at(-1)![2].query).toMatchObject({ unread: true }),
     );
-    await userEvent.selectOptions(screen.getByLabelText('Category'), 'offers');
+    await userEvent.click(screen.getByRole('tab', { name: 'Market & offers' }));
     await waitFor(() =>
       expect(calls('GET', /^\/notifications$/).at(-1)![2].query).toMatchObject({
-        category: 'offers',
+        category: 'market',
         unread: true,
       }),
     );
     await userEvent.click(screen.getByRole('button', { name: 'Mark all as read' }));
     await waitFor(() =>
-      expect(calls('POST', /read-all/)[0]![2].body).toEqual({ category: 'offers' }),
+      expect(calls('POST', /read-all/)[0]![2].body).toEqual({ category: 'market' }),
     );
   });
 
@@ -280,9 +298,7 @@ describe('notifications page', () => {
     const orders = (await screen.findByLabelText(/Orders & shipping/)) as HTMLInputElement;
     expect(orders.disabled).toBe(true);
     expect(orders.checked).toBe(true);
-    expect(
-      (screen.getByLabelText(/Moderation & account decisions/) as HTMLInputElement).disabled,
-    ).toBe(true);
+    expect((screen.getByLabelText(/System/) as HTMLInputElement).disabled).toBe(true);
     const messages = screen.getByLabelText('Messages') as HTMLInputElement;
     expect(messages.checked).toBe(false);
     await userEvent.click(messages);
@@ -334,11 +350,11 @@ function chatRoutes(
     },
   );
 }
-const renderChat = (route = '/messages/c1') =>
+const renderChat = (route = '/farms/messages/c1') =>
   renderApp(
     <Routes>
-      <Route path="/messages" element={<MessagesPage />} />
-      <Route path="/messages/:conversationId" element={<MessagesPage />} />
+      <Route path="/farms/messages" element={<MessagesPage />} />
+      <Route path="/farms/messages/:conversationId" element={<MessagesPage />} />
     </Routes>,
     route,
   );
@@ -542,7 +558,7 @@ describe('contact seller', () => {
     renderApp(
       <Routes>
         <Route path="/" element={<ContactSellerButton listingId="l1" />} />
-        <Route path="/messages/:id" element={<p>thread opened</p>} />
+        <Route path="/farms/messages/:id" element={<p>thread opened</p>} />
       </Routes>,
     );
     await userEvent.click(screen.getByRole('button', { name: 'Message seller' }));
@@ -694,9 +710,9 @@ describe('inbox in Thai', () => {
     });
     renderApp(
       <Routes>
-        <Route path="/messages/:conversationId" element={<MessagesPage />} />
+        <Route path="/farms/messages/:conversationId" element={<MessagesPage />} />
       </Routes>,
-      '/messages/c1',
+      '/farms/messages/c1',
     );
     expect(await screen.findByText('เกี่ยวกับ: Swamp buffalo')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'ข้อความ', level: 1 })).toBeTruthy();

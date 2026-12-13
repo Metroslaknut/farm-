@@ -36,6 +36,10 @@ import RecordFormPage from './records/RecordFormPage';
 import RecordListPage from './records/RecordListPage';
 import { KIND_LIST } from './records/recordConfigs';
 import NotFoundPage from '../NotFoundPage';
+import MyOrdersPage from '../market/MyOrdersPage';
+import OrderPage from '../market/OrderPage';
+import WalletPage from '../market/WalletPage';
+import MessagesPage from '../inbox/MessagesPage';
 
 /**
  * A page for one animal, started afresh for each animal: following a parent or offspring link must not keep the
@@ -66,6 +70,11 @@ export default function FarmsApp() {
         <Route element={<FarmShell />}>
           <Route path="profile" element={<UserProfilePage />} />
           <Route path="settings" element={<AccountSettingsPage />} />
+          <Route path="orders" element={<MyOrdersPage />} />
+          <Route path="orders/:id" element={<OrderPage />} />
+          <Route path="wallet" element={<WalletPage />} />
+          <Route path="messages" element={<MessagesPage />} />
+          <Route path="messages/:conversationId" element={<MessagesPage />} />
           {/* Reachable without a farm of one's own: an invitation may be how a person gets their first farm. */}
           <Route path="invitations" element={<MyInvitationsPage />} />
           {/* Anyone signed in may apply to sell; no farm needed (a seller may only sell products). */}

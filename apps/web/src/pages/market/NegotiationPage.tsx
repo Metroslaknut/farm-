@@ -162,7 +162,7 @@ export default function NegotiationPage() {
             (n.order.orderId ? (
               <>
                 {' '}
-                <Link to={`/market/orders/${n.order.orderId}`} className="ds-btn ds-btn--primary">
+                <Link to={`/farms/orders/${n.order.orderId}`} className="ds-btn ds-btn--primary">
                   {t('neg.viewOrder')}
                 </Link>
               </>

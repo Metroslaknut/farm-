@@ -1,0 +1,12 @@
+const API = 'https://farmplus-api-staging.onrender.com/api/v1';
+const j = async (m, p, t, b) => { const r = await fetch(API + p, { method: m, headers: { 'content-type': 'application/json', ...(t ? { authorization: `Bearer ${t}` } : {}) }, body: b ? JSON.stringify(b) : undefined }); const x = await r.text(); try { return { s: r.status, b: JSON.parse(x) }; } catch { return { s: r.status, b: x }; } };
+const login = async (e) => (await j('POST', '/auth/login', null, { identifier: e, password: process.env.QA_PW })).b.tokens.accessToken;
+const A = await login('f01@mockup.farmplus.test'), B = await login('f02@mockup.farmplus.test');
+const p = (await j('POST', '/posts', A, { body: '[QA 2026-12-11] count check (will be deleted)', visibility: 'public' })).b.post;
+const count = async () => (await j('GET', `/posts/${p.id}`, A)).b.post.commentCount;
+console.log('start', await count());
+console.log('B comment', (await j('POST', `/posts/${p.id}/comments`, B, { body: '[QA] b' })).s, '→', await count());
+console.log('A comment', (await j('POST', `/posts/${p.id}/comments`, A, { body: '[QA] a' })).s, '→', await count());
+const list = (await j('GET', `/posts/${p.id}/comments`, A)).b.items.map((c) => c.body);
+console.log('listed', list);
+console.log('cleanup', (await j('DELETE', `/posts/${p.id}`, A)).s);

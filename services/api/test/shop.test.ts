@@ -12,6 +12,8 @@ import {
   Product,
   ProductCategory,
   Setting,
+  User,
+  Notification,
 } from '../src/models';
 import { createStaff, createUser, startHarness, type TestHarness } from './helpers';
 import { API } from './orders-helpers';
@@ -623,6 +625,52 @@ describe('search and browse', () => {
     expect((await request(h.app).get(`${API}/shop/products/${draft.id}`)).status).toBe(404);
   });
 
+  it('shows every available seller to guests and members, identifies the owner, and hides pending or suspended products', async () => {
+    const owner = await w.seller('Public Shop A');
+    const sellerB = await w.seller('Public Shop B');
+    const sellerC = await w.seller('Public Shop C');
+    const tag = `Public${Date.now()}`;
+    const productA = await w.live(owner, { title: `${tag} A` });
+    const productB = await w.live(sellerB, { title: `${tag} B` });
+    const productC = await w.live(sellerC, { title: `${tag} C` });
+    const pending = await w.create(owner, { title: `${tag} pending` });
+    const guestPath = `${API}/shop/products?q=${tag}`;
+
+    const guest = await request(h.app).get(guestPath);
+    expect(guest.status).toBe(200);
+    expect(guest.body.items.map((p: any) => p.id)).toEqual(
+      expect.arrayContaining([productA.id, productB.id, productC.id]),
+    );
+    expect(guest.body.items.map((p: any) => p.id)).not.toContain(pending.id);
+    expect(guest.body.items.every((p: any) => p.viewer.isOwner === false)).toBe(true);
+
+    const ownerPage = await w.call('get', owner.user, `/shop/products?q=${tag}`);
+    expect(ownerPage.body.items.map((p: any) => p.id)).toEqual(
+      expect.arrayContaining([productA.id, productB.id, productC.id]),
+    );
+    expect(ownerPage.body.items.map((p: any) => p.id)).not.toContain(pending.id);
+    expect(ownerPage.body.items.find((p: any) => p.id === productA.id).viewer).toMatchObject({
+      isSellerSide: true,
+      isOwner: true,
+    });
+    expect(ownerPage.body.items.find((p: any) => p.id === productB.id).viewer).toMatchObject({
+      isSellerSide: false,
+      isOwner: false,
+    });
+
+    await User.updateOne({ _id: sellerB.user.id }, { $set: { status: 'suspended' } });
+    await User.updateOne({ _id: sellerC.user.id }, { $set: { sellerVerification: 'suspended' } });
+    expect((await request(h.app).get(guestPath)).body.items.map((p: any) => p.id)).toEqual([
+      productA.id,
+    ]);
+    expect(
+      (await w.call('get', owner.user, `/shop/products?q=${tag}`)).body.items.map((p: any) => p.id),
+    ).toEqual([productA.id]);
+
+    expect((await request(h.app).get(`${API}/shop/products/${productB.id}`)).status).toBe(404);
+    expect((await request(h.app).get(`${API}/shop/products/${productC.id}`)).status).toBe(404);
+  });
+
   it('filters by text, category, price (what the buyer pays now), stock and promotion; sorts and paginates deterministically', async () => {
     const s = await w.seller('Search Farm');
     const tag = `Sx${Date.now()}`;
@@ -722,6 +770,7 @@ describe('search and browse', () => {
     // validation of the query itself
     for (const bad of [
       'pageSize=500',
+      'limit=20',
       'page=0',
       'sort=cheapest',
       'minPriceMinor=9&maxPriceMinor=1',
@@ -1573,6 +1622,15 @@ describe('reviews', () => {
       mine: true,
       status: 'published',
     });
+    const reviewNotice = await Notification.findOne({
+      userId: s.user.id,
+      type: 'market.review_new',
+    });
+    expect(reviewNotice).toMatchObject({
+      category: 'offers',
+      target: `/shop/product/${p.id}`,
+    });
+    expect(reviewNotice?.body).not.toContain('Cows liked it.');
     expect((await rev(buyer, p.id, { rating: 5, body: 'Again' })).body.error.code).toBe(
       'ALREADY_REVIEWED',
     );
@@ -1655,7 +1713,7 @@ describe('access control', () => {
     const reviews = await anon('get', `/shop/products/${p.id}/reviews`);
     expect(reviews.body.eligibility).toMatchObject({ eligible: false, reviewed: false });
     const product = (await anon('get', `/shop/products/${p.id}`)).body.product;
-    expect(product.viewer).toEqual({ isSellerSide: false });
+    expect(product.viewer).toEqual({ isSellerSide: false, isOwner: false });
     expect(product).not.toHaveProperty('review');
     for (const [m, path] of [
       ['post', `/shop/products/${p.id}/reviews`],

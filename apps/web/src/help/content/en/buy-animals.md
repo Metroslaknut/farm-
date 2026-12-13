@@ -4,7 +4,7 @@ title: Buy animals in the market
 summary: Find animals, make and negotiate offers, check out, pay and track your order
 audience: member
 category: buying
-relatedRoutes: [/market, /market/offers, /market/orders, /market/wallet]
+relatedRoutes: [/market, /market/offers, /farms/orders, /farms/wallet]
 keywords: [buy animals, livestock market, buy cow, buy goat, buy chicken, make offer, negotiate, request to buy, checkout, pay, track order, delivery, collect, wallet, refund, saved]
 order: 30
 updatedAt: 2026-11-25
@@ -25,8 +25,8 @@ goTo: /market
 ## Check out and receive the animal
 
 5. Once a price is agreed, press "Proceed to checkout", choose collection or delivery, then press "Place order".
-6. Pay and follow the status under "My orders". When it arrives, press "I received the animal".
-7. Refunds and payment history are in the "Wallet".
+6. Pay and follow the status under My Farm → "My account" → "My orders". When it arrives, press "I received the animal".
+7. Refunds and payment history are in My Farm → "My account" → "Wallet".
 
 :::note Ask the seller first
 Press "Message seller" on the listing. Never pay outside FARM+.

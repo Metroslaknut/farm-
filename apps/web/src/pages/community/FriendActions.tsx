@@ -26,7 +26,7 @@ export function useStartChat() {
         body: { userId },
       },
     );
-    navigate(`/messages/${res.conversation.id}`);
+    navigate(`/farms/messages/${res.conversation.id}`);
   };
 }
 

@@ -1,7 +1,7 @@
 import type { Types } from 'mongoose';
 import { reportError } from '../../lib/error-reporter';
 import type { OrderActor, OrderStatus } from '@farmplus/shared-types';
-import { FarmMember, type OrderDoc } from '../../models';
+import { FarmMember, Follow, User, type OrderDoc } from '../../models';
 import { SELLER_ROLES, maySell } from '../marketplace/seller-side';
 import { notify } from './service';
 
@@ -37,7 +37,7 @@ const sideOf = (order: Pick<OrderDoc, 'buyerId'>, userId: string | null) =>
   userId && String(order.buyerId) === userId ? 'buyer' : 'seller';
 
 async function orderPlaced_(order: OrderDoc): Promise<void> {
-  const link = `/market/orders/${order._id}`;
+  const link = `/farms/orders/${order._id}`;
   await notify({
     to: await sellerSideUserIds(order.farmId),
     exclude: [order.buyerId],
@@ -59,7 +59,7 @@ async function orderMoved_(
   const seller = () => sellerSideUserIds(order.farmId);
   const buyer = [order.buyerId];
   const orderNo = order.orderNo;
-  const link = `/market/orders/${order._id}`;
+  const link = `/farms/orders/${order._id}`;
   switch (to) {
     case 'PAID':
       await Promise.all([
@@ -333,3 +333,23 @@ export const orderMoved = safe('orderMoved', orderMoved_);
 export const offerReceived = safe('offerReceived', offerReceived_);
 export const offerCountered = safe('offerCountered', offerCountered_);
 export const offerClosed = safe('offerClosed', offerClosed_);
+export const liveStarted = safe(
+  'liveStarted',
+  async (hostId: Types.ObjectId, liveId: Types.ObjectId, title: string) => {
+    const [followers, host] = await Promise.all([
+      Follow.find({ followeeId: hostId }).select('followerId'),
+      User.findById(hostId).select('displayName'),
+    ]);
+    await notify({
+      to: followers.map((follow) => follow.followerId),
+      exclude: [hostId],
+      type: 'social.live_started',
+      params: {
+        who: host?.displayName ?? 'Someone',
+        title,
+        link: `/live/${liveId}`,
+      },
+      eventKey: `live:${liveId}:started`,
+    });
+  },
+);

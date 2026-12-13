@@ -273,8 +273,6 @@ export const TOURS: TourDefinition[] = [
       step('market-buyer', 2, 'market-filters'),
       step('market-buyer', 3, 'market-favorites'),
       step('market-buyer', 4, 'market-my-offers'),
-      step('market-buyer', 5, 'header-orders', { optional: true }),
-      step('market-buyer', 6, 'header-wallet', { optional: true, helpSlug: 'buy-animals' }),
     ],
   },
   {

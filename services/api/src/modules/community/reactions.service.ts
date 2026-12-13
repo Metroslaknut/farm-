@@ -100,6 +100,7 @@ export async function react(
               link: `/community/posts/${id}`,
             },
             eventKey: `post:${id}:reaction:${actor.userId}`,
+            groupKey: `post:${id}:reactions`,
           });
       }
       return { reacted: true, reactionCount };

@@ -284,7 +284,9 @@ describe('community bar (phones)', () => {
       { route: '/videos' },
     );
     expect(screen.getByRole('link', { name: 'Community' }).getAttribute('href')).toBe('/community');
-    expect(screen.getByRole('link', { name: 'Messages' }).getAttribute('href')).toBe('/messages');
+    expect(screen.getByRole('link', { name: 'Messages' }).getAttribute('href')).toBe(
+      '/farms/messages',
+    );
     await user.click(screen.getByRole('button', { name: 'Search' }));
     await user.type(screen.getByRole('searchbox', { name: 'Search' }), 'buffalo{Enter}');
     expect(screen.getByTestId('where').textContent).toBe('/community?q=buffalo');

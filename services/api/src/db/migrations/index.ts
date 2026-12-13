@@ -277,6 +277,57 @@ export const MIGRATIONS: Migration[] = [
       log('created unique partial hostId_1');
     },
   },
+  {
+    id: '0008-notification-retention-90-days',
+    description: 'Shortens notification TTL retention from 180 days to 90 days.',
+    async up({ db, log }) {
+      const notifications = db.collection('notifications');
+      let indexes: Awaited<ReturnType<typeof notifications.indexes>>;
+      try {
+        indexes = await notifications.indexes();
+      } catch (error) {
+        if ((error as { code?: number }).code !== 26) throw error;
+        indexes = [];
+      }
+      const ttl = indexes.find((index) => index.name === 'notif_ttl');
+      if (!ttl) {
+        await notifications.createIndex(
+          { createdAt: 1 },
+          { name: 'notif_ttl', expireAfterSeconds: 90 * 24 * 3600 },
+        );
+        log('created notif_ttl with 90-day retention');
+      } else if (ttl.expireAfterSeconds !== 90 * 24 * 3600) {
+        await db.command({
+          collMod: 'notifications',
+          index: { name: 'notif_ttl', expireAfterSeconds: 90 * 24 * 3600 },
+        });
+        log('updated notif_ttl to 90-day retention');
+      } else {
+        log('notif_ttl already uses 90-day retention');
+      }
+    },
+  },
+  {
+    id: '0009-farm-due-reminder-indexes',
+    description: 'Adds indexes for scanning upcoming health and breeding due dates.',
+    async up({ db, log }) {
+      await db.collection('health_records').createIndex(
+        { voided: 1, type: 1, nextDueOn: 1 },
+        {
+          name: 'health_due_reminders',
+          partialFilterExpression: { nextDueOn: { $type: 'date' } },
+        },
+      );
+      await db.collection('breeding_records').createIndex(
+        { voided: 1, status: 1, expectedDeliveryDate: 1 },
+        {
+          name: 'breeding_due_reminders',
+          partialFilterExpression: { expectedDeliveryDate: { $type: 'date' } },
+        },
+      );
+      log('created due-date reminder indexes');
+    },
+  },
 ];
 
 /** Frozen copy for migration 0007: `ACTIVE_LIVE_STATES` in models/live-session.model.ts when it was written (a test checks it). */

@@ -36,7 +36,7 @@ interface Pending {
   failed?: string;
 }
 
-/** `/messages` and `/messages/:conversationId` — buyer ↔ farm chat. The server decides every permission. */
+/** `/farms/messages` and `/farms/messages/:conversationId` — buyer ↔ farm chat. */
 export default function MessagesPage() {
   const { conversationId } = useParams();
   const { client, refresh } = useInbox();
@@ -81,7 +81,7 @@ export default function MessagesPage() {
           {convs.map((c) => (
             <Link
               key={c.id}
-              to={`/messages/${c.id}`}
+              to={`/farms/messages/${c.id}`}
               className="chat-conv"
               aria-current={c.id === conversationId}
             >
@@ -124,7 +124,7 @@ export default function MessagesPage() {
 
 /**
  * One conversation: messages (older ones on demand), live updates, sending (Enter sends, Shift+Enter is a new line),
- * marking read, block and report. Used by `/messages` and by the community chat panel (`onBack` closes it there).
+ * marking read, block and report. Used by `/farms/messages` and by the community chat panel (`onBack` closes it there).
  */
 export function Thread({
   id,
@@ -133,7 +133,7 @@ export function Thread({
 }: {
   id: string;
   onChanged: () => void;
-  /** In a panel: a "back to the list" button instead of the link to `/messages`. */
+  /** In a panel: a "back to the list" button instead of the link to `/farms/messages`. */
   onBack?: () => void;
 }) {
   const { client, state } = useInbox();
@@ -371,7 +371,7 @@ export function Thread({
               {t('thread.back')}
             </button>
           ) : (
-            <Link to="/messages" className="inbox-muted">
+            <Link to="/farms/messages" className="inbox-muted">
               {t('thread.back')}
             </Link>
           )}

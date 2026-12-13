@@ -60,6 +60,10 @@ const schema = new Schema<HealthRecordAttrs>(
 schema.index({ farmId: 1, animalId: 1, recordedOn: -1 });
 schema.index({ farmId: 1, type: 1, recordedOn: -1 });
 schema.index({ farmId: 1, recordedOn: 1 });
+schema.index(
+  { voided: 1, type: 1, nextDueOn: 1 },
+  { name: 'health_due_reminders', partialFilterExpression: { nextDueOn: { $type: 'date' } } },
+);
 // Default list order (newest first, `_id` tie-break) straight from the index, without an in-memory sort.
 schema.index({ farmId: 1, recordedOn: -1, _id: -1 });
 export type HealthRecordDoc = HydratedDocument<HealthRecordAttrs>;
