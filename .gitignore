@@ -40,3 +40,6 @@ e2e/.stg-debug-tmp*
 
 # Xcode per-user state (IDE layout, schemes): personal, never committed
 xcuserdata/
+
+# Fix prompts / QA briefs stay local (not in the public repo).
+docs/qa/fix-prompt-*
