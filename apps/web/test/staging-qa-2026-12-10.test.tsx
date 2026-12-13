@@ -242,7 +242,9 @@ describe('Q6 shop filters on phones and tablets', () => {
     expect(screen.queryByRole('complementary', { name: 'Filter products' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Filters (1)' }));
     const sheet = screen.getByRole('dialog', { name: 'Filter products' });
-    expect(within(sheet).getByRole('checkbox', { name: 'Animal feed' })).toBeTruthy();
+    // On phones the categories are chips above the products (not checkboxes in the sheet).
+    expect(within(sheet).queryByRole('checkbox', { name: 'Animal feed' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Animal feed', pressed: true })).toBeTruthy();
     await userEvent.click(within(sheet).getByRole('button', { name: 'Show 1 products' }));
   });
 });

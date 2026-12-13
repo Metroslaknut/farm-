@@ -31,6 +31,10 @@ test('buyer and seller chat live in two browsers: unread badges, realtime delive
   // The seller is already looking at the site (any page with the header) when the buyer writes.
   await signIn(sp, seller, '/market');
   await expect(sp.getByRole('link', { name: /Messages, 0 unread/ })).toBeVisible();
+  const notifications = sp.getByRole('button', { name: /Notifications, \d+ unread/ });
+  const previousUnread = Number(
+    (await notifications.getAttribute('aria-label'))?.match(/\d+/)?.[0],
+  );
 
   // --- the buyer contacts the seller from the listing page ---------------------------------------------------------
   await signIn(bp, buyer, `/market/listing/${listingId}`);
@@ -45,7 +49,10 @@ test('buyer and seller chat live in two browsers: unread badges, realtime delive
 
   // --- the seller's header badge updates by itself (Socket.IO), without a reload ----------------------------------
   await expect(sp.getByRole('link', { name: /Messages, 1 unread/ })).toBeVisible();
-  await expect(sp.getByRole('link', { name: /Notifications, 1 unread/ })).toBeVisible();
+  await expect(notifications).toHaveAttribute(
+    'aria-label',
+    new RegExp(`Notifications, ${previousUnread + 1} unread`),
+  );
   const persistedNotifications = await (
     await request.get(`${process.env['E2E_API']}/api/v1/notifications`, authed(seller))
   ).json();

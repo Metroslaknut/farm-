@@ -31,6 +31,9 @@ pnpm-debug.log*
 e2e/test-results/
 e2e/playwright-report/
 e2e/load/results/
+e2e/.staging-qa-tmp*
+e2e/.stg-debug-tmp*
+.qa-tmp/
 
 # Local agent worktrees are not project source or submodules.
 .claude/worktrees/

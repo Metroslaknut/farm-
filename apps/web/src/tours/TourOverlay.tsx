@@ -62,7 +62,7 @@ export default function TourOverlay({
   useEffect(() => {
     const el = anchorEl(step.anchor);
     if (!el) return;
-    const behavior = reduceMotion ? 'auto' : 'smooth';
+    const behavior = reduceMotion || !wide ? 'auto' : 'smooth';
     const r0 = el.getBoundingClientRect();
     if (r0.height > window.innerHeight * TALL) {
       // Taller than half the screen: show its top (its heading), just below a sticky header.
@@ -84,7 +84,7 @@ export default function TourOverlay({
       window.removeEventListener('scroll', measure, true);
       window.removeEventListener('resize', measure);
     };
-  }, [step.anchor, reduceMotion]);
+  }, [step.anchor, reduceMotion, wide]);
 
   useLayoutEffect(() => {
     const c = card.current;
@@ -95,8 +95,8 @@ export default function TourOverlay({
   useEffect(() => {
     if (wide || !box || box.height > window.innerHeight * TALL) return;
     const covered = box.top + box.height + PAD - (window.innerHeight - cardSize.h - GAP);
-    if (covered > 0) window.scrollBy({ top: covered, behavior: reduceMotion ? 'auto' : 'smooth' });
-  }, [wide, box, cardSize.h, reduceMotion]);
+    if (covered > 0) window.scrollBy({ top: covered, behavior: 'auto' });
+  }, [wide, box, cardSize.h]);
 
   // Focus into the card when the tour opens; keep it inside when a button disappears (e.g. "Back" on step 1).
   useEffect(() => {

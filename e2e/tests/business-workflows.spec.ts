@@ -119,7 +119,7 @@ test('WF-UI-H03 a buyer adds a shop product to the cart, checks out and pays in 
   await page.goto('/shop/cart');
   await page.getByLabel('I collect it from the seller').check();
   await page.getByRole('button', { name: 'Place order' }).click();
-  await expect(page).toHaveURL(/\/market\/orders\/[a-f0-9]{24}/);
+  await expect(page).toHaveURL(/\/farms\/orders\/[a-f0-9]{24}/);
   const orderId = new URL(page.url()).pathname.split('/').pop()!;
   await page.getByRole('button', { name: /^Pay ฿3,600\.00/ }).click();
   await page.getByRole('button', { name: 'Simulate successful payment' }).click();

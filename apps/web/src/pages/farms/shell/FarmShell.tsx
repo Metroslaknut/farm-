@@ -582,7 +582,7 @@ function Sidebar({
                 </button>
                 <div hidden={!open}>
                   <HorizontalScroller
-                    label={t(g.key)}
+                    label={t('shell.submenu', { name: t(g.key) })}
                     activeKey={pathname}
                     className="fd-nav__sub-scroller"
                   >

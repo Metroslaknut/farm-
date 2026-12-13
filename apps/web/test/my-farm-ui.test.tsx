@@ -148,6 +148,30 @@ describe('farm setup (step by step)', () => {
 });
 
 describe('editing the farm (from the profile)', () => {
+  it('does not render a map without finite coordinates, and lets the user add a location', async () => {
+    mockApi({
+      'GET /animal-types': () => ({ animalTypes: TYPES }),
+      'GET /farms/f1': () => {
+        const result = detail(['farm.read', 'farm.update']);
+        return {
+          ...result,
+          farm: {
+            ...result.farm,
+            location: { province: 'ขอนแก่น', latitude: Number.NaN, longitude: Number.NaN },
+          },
+        };
+      },
+    });
+    const user = userEvent.setup();
+    renderAt('/farms/f1/edit', <Route path="/farms/:farmId/edit" element={<FarmFormPage />} />);
+
+    await screen.findByDisplayValue('Happy Farm');
+    expect(screen.queryByTitle('Map for selecting farm location')).toBeNull();
+    expect(screen.getByText('Location not set.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Add location' }));
+    expect(await screen.findByTitle('Map for selecting farm location')).toBeTruthy();
+  });
+
   it('prefills the farm and saves changes with PATCH', async () => {
     const patched = vi.fn((opts?: { body?: unknown }) => {
       void opts;

@@ -111,9 +111,14 @@ function FarmForm({ farm, onSaved }: { farm?: FarmDetail; onSaved?: () => void }
   const required = Boolean(
     (useLocation().state as { setupRequired?: boolean } | null)?.setupRequired,
   );
+  const latitude = farm?.location.latitude;
+  const longitude = farm?.location.longitude;
   const pinned: [number, number] | null =
-    farm?.location.latitude !== undefined && farm.location.longitude !== undefined
-      ? [farm.location.latitude, farm.location.longitude]
+    typeof latitude === 'number' &&
+    Number.isFinite(latitude) &&
+    typeof longitude === 'number' &&
+    Number.isFinite(longitude)
+      ? [latitude, longitude]
       : null;
   const [draft, setDraft] = useState<Draft>(farm ? draftOf(farm) : EMPTY);
   const [typeIds, setTypeIds] = useState<string[]>(farm?.animalTypeIds ?? []);
@@ -126,6 +131,7 @@ function FarmForm({ farm, onSaved }: { farm?: FarmDetail; onSaved?: () => void }
   const [placeLoadError, setPlaceLoadError] = useState(false);
   const [mapCenter, setMapCenter] = useState<[number, number]>(pinned ?? [13.2, 101.0]);
   const [pin, setPin] = useState<[number, number] | null>(pinned);
+  const [showMap, setShowMap] = useState(Boolean(pinned));
   useEffect(() => {
     let active = true;
     const loadLevel = async (level: 'province' | 'district' | 'subdistrict') => {
@@ -398,7 +404,16 @@ function FarmForm({ farm, onSaved }: { farm?: FarmDetail; onSaved?: () => void }
             <div style={{ marginTop: 'var(--ds-space-4)' }}>
               <strong>{t('form.pin')}</strong>
               <p className="ds-field__hint">{t('form.pinHint')}</p>
-              <MapPinPicker center={mapCenter} pin={pin} onPin={setPin} />
+              {showMap && mapCenter.every(Number.isFinite) ? (
+                <MapPinPicker center={mapCenter} pin={pin} onPin={setPin} />
+              ) : (
+                <div>
+                  <p role="status">{t('form.locationUnset')}</p>
+                  <Button type="button" onClick={() => setShowMap(true)}>
+                    {t('form.addLocation')}
+                  </Button>
+                </div>
+              )}
               {pin && (
                 <p>
                   📍 {pin[0].toFixed(6)}, {pin[1].toFixed(6)}{' '}
@@ -572,6 +587,7 @@ function MapPinPicker({
   onPin: (value: [number, number]) => void;
 }) {
   const t = useFarmsT();
+  if (!center.every(Number.isFinite)) return null;
   const bounds = {
     north: center[0] + 0.15,
     south: center[0] - 0.15,
