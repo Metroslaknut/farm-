@@ -595,22 +595,14 @@
 @media (max-width: 767px) {
   .home-band,
   .home-band--soft {
-    padding-block: 16px;
+    padding-block: 32px;
   }
   .home-slider {
     min-height: 0;
-    padding: 20px 16px 68px;
-  }
-  .home-slider h1 {
-    margin-block: 8px 12px;
-    font-size: 1.75rem;
-  }
-  .home-slider p {
-    margin-bottom: 16px;
-    font-size: 1rem;
+    padding: 32px 22px 84px;
   }
   .home-slider__dots {
-    left: 16px;
+    left: 22px;
   }
   .home-hero__side,
   .home-features {
@@ -624,9 +616,7 @@
     gap: 12px;
   }
   .home-cat {
-    height: 100px;
-    gap: 8px;
-    padding: 12px;
+    height: 130px;
   }
   .home-feature {
     padding: 20px;
