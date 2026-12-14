@@ -147,13 +147,14 @@
 /* ---- Card ---- */
 .ds-card {
   background: var(--ds-surface);
-  border: 1px solid var(--ds-border);
+  border: 1px solid var(--ds-card-border);
   border-radius: var(--ds-radius-lg);
-  box-shadow: var(--ds-shadow-sm);
+  box-shadow: var(--ds-shadow-card);
   padding: var(--ds-space-5);
 }
 .ds-card--flat {
   box-shadow: none;
+  border-color: var(--ds-border);
 }
 .ds-card__title {
   margin: 0 0 var(--ds-space-2);
