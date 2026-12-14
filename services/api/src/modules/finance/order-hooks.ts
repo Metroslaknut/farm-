@@ -4,6 +4,7 @@ import { isDuplicateKey } from '../community/shared';
 import { SYSTEM, recordFinancial } from './audit';
 import { postRelease } from './ledger';
 import { newRefundNo } from './refunds.numbers';
+import { notify } from '../notifications/service';
 
 /**
  * Called by the orders module at the moments money has to follow an order's state. They are deliberately small and
@@ -46,9 +47,20 @@ export async function openRefundForOrder(
 
 /** Order delivered: the seller's earnings become withdrawable. */
 export async function releaseSellerFunds(
-  order: Pick<OrderDoc, '_id' | 'sellerId' | 'sellerPayoutMinor'>,
+  order: Pick<OrderDoc, '_id' | 'sellerId' | 'sellerPayoutMinor' | 'orderNo'>,
 ): Promise<void> {
-  await postRelease(order);
+  const result = await postRelease(order);
+  if (result.posted)
+    await notify({
+      to: [order.sellerId],
+      type: 'market.wallet_credited',
+      params: {
+        orderNo: order.orderNo,
+        amountMinor: order.sellerPayoutMinor,
+        link: '/farms/wallet',
+      },
+      eventKey: `wallet:release:${order._id}`,
+    });
 }
 
 /** The order can no longer be paid (cancelled, expired, re-quoted): any open attempt is abandoned. */

@@ -3,7 +3,15 @@ import type { Page, ProductCategoryDTO, ProductDTO, ProductSort } from '@farmplu
 import type { Actor } from '../../context';
 import { notFound } from '../../lib/errors';
 import { Product, ProductCategory } from '../../models';
-import { escapeRegex, isModerator, isSellerSide } from '../marketplace/common';
+import {
+  archivedFarmIds,
+  escapeRegex,
+  isFarmArchived,
+  isModerator,
+  isSellerSide,
+  isSellerUnavailable,
+  unavailableSellerIds,
+} from '../marketplace/common';
 import { categoryDTO, toProductDTOs } from './products.service';
 
 export async function listCategories(): Promise<ProductCategoryDTO[]> {
@@ -65,8 +73,18 @@ export async function searchProducts(
     const wanted = new Set([q.category, ...children]);
     keys = open.filter((k) => wanted.has(k));
   }
-  const match: Record<string, unknown> = { status: 'ACTIVE', categoryKey: { $in: keys } };
-  if (q.farmId) match['farmId'] = new Types.ObjectId(q.farmId);
+  const [unavailableFarms, unavailableSellers] = await Promise.all([
+    archivedFarmIds(),
+    unavailableSellerIds(),
+  ]);
+  const farmMatch: Record<string, unknown> = { $nin: unavailableFarms };
+  if (q.farmId) farmMatch['$eq'] = new Types.ObjectId(q.farmId);
+  const match: Record<string, unknown> = {
+    status: 'ACTIVE',
+    categoryKey: { $in: keys },
+    farmId: farmMatch,
+    sellerId: { $nin: unavailableSellers },
+  };
   if (q.q) {
     const rx = { $regex: escapeRegex(q.q), $options: 'i' };
     match['$or'] = [{ title: rx }, { brand: rx }, { sku: rx }];
@@ -130,6 +148,12 @@ export async function getProduct(actor: Actor | null, id: Types.ObjectId): Promi
   const privileged =
     !!actor && (isModerator(actor) || (await isSellerSide(actor.userId, p.farmId)));
   if (p.status !== 'ACTIVE' && !privileged) throw notFound('Product not found');
+  if (
+    p.status === 'ACTIVE' &&
+    !privileged &&
+    ((await isFarmArchived(p.farmId)) || (await isSellerUnavailable(p.sellerId)))
+  )
+    throw notFound('Product not found');
   if (p.status === 'ACTIVE' && !privileged) {
     const cat = await ProductCategory.findOne({ key: p.categoryKey });
     if (!cat?.salesEnabled || cat.regulation === 'prohibited') throw notFound('Product not found');

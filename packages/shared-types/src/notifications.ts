@@ -13,6 +13,42 @@ export const NOTIFICATION_CATEGORIES = [
 ] as const;
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
 
+export const NOTIFICATION_FILTER_CATEGORIES = [
+  'orders',
+  'market',
+  'community',
+  'farm',
+  'system',
+] as const;
+export type NotificationFilterCategory = (typeof NOTIFICATION_FILTER_CATEGORIES)[number];
+export type NotificationQueryCategory = NotificationFilterCategory | NotificationCategory;
+
+export const notificationCategoriesForFilter = (
+  category: NotificationQueryCategory,
+): readonly NotificationCategory[] => {
+  if ((NOTIFICATION_CATEGORIES as readonly string[]).includes(category))
+    return [category as NotificationCategory];
+  switch (category) {
+    case 'orders':
+      return ['orders'];
+    case 'market':
+      return ['offers'];
+    case 'community':
+      return ['social'];
+    case 'farm':
+      return ['farm'];
+    case 'system':
+      return ['moderation'];
+    default:
+      return [category as NotificationCategory];
+  }
+};
+
+export const notificationFilterMatches = (
+  filter: NotificationFilterCategory,
+  category: NotificationCategory,
+): boolean => notificationCategoriesForFilter(filter).includes(category);
+
 /** Orders and moderation outcomes affect money and account standing, so they cannot be switched off. */
 export const LOCKED_CATEGORIES: readonly NotificationCategory[] = ['orders', 'moderation'];
 
@@ -31,6 +67,10 @@ export const NOTIFICATION_TYPES = [
   'offer.accepted',
   'offer.rejected',
   'offer.withdrawn',
+  'market.review_new',
+  'market.wallet_credited',
+  'market.withdrawal_paid',
+  'market.withdrawal_failed',
   'farm.member_added',
   'farm.member_removed',
   'farm.member_role_changed',
@@ -40,6 +80,8 @@ export const NOTIFICATION_TYPES = [
   'farm.join_requested',
   'farm.join_rejected',
   'farm.sale_completed',
+  'farm.health_due',
+  'farm.breeding_due',
   'moderation.listing_approved',
   'moderation.listing_rejected',
   'moderation.listing_suspended',
@@ -52,6 +94,8 @@ export const NOTIFICATION_TYPES = [
   'moderation.content_removed',
   'moderation.content_restored',
   'moderation.registration_decided',
+  'moderation.new_device_login',
+  'moderation.system_announcement',
   'moderation.message_report_resolved',
   'moderation.message_warning',
   'moderation.farm_archived',
@@ -73,6 +117,7 @@ export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 const PREFIX_CATEGORY: Record<string, NotificationCategory> = {
   order: 'orders',
   offer: 'offers',
+  market: 'offers',
   farm: 'farm',
   moderation: 'moderation',
   message: 'messages',

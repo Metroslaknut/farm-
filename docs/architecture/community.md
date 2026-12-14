@@ -8,8 +8,9 @@ Layout: search and the shortcuts (feed, groups, profile, saved — short labels,
 above the stories, ending in a red "Live" button that opens the composer's start-a-live popup (with a count of lives on
 now). At 1200px and up the feed fills the width next to the chat panel (`clamp(360px, 28vw, 440px)` wide), which is
 sticky under the header and exactly as tall as the rest of the screen (`--site-header-h`, measured by `SiteHeader`);
-lists and messages scroll inside it. Below 1200px it is one column and chat is the `/messages` page. `/community/*` and
-`/messages/*` have no site footer (`<PublicLayout hideFooter />`); Help and © sit in small print under the chat panel.
+lists and messages scroll inside it. Below 1200px it is one column and chat is the `/farms/messages` page
+(`/messages/*` remains a redirect for older links). `/community/*` and chat have no desktop site footer; the mobile
+layout suppresses the site footer on every route and keeps its utility links in the bottom-bar Menu tab.
 Mobile: `apps/mobile/app/community/**`, `src/components/community/**` (entry card on the Home tab).
 
 ## Model
@@ -43,7 +44,7 @@ moderators keep the evidence and every status change is appended to `moderation[
 - **Story videos**: stories referencing a missing, hidden, removed, deleted, or not-ready video are omitted from feeds and return `404` on direct reads, without preventing other stories from loading.
 - **Reactions are idempotent**: the unique index decides; the counter only moves when a row was really inserted/removed (30 parallel likes → 1 row, count 1).
 - **Follows**: idempotent; not yourself; target must be an active user. `GET /users/:id/profile` shows counts of _public_ posts only.
-- **Notifications**: post reactions, comments, comment replies and new followers create in-app notifications and realtime notification events; actor-triggered self-notifications are excluded.
+- **Notifications**: post reactions (grouped while unread), comments, comment replies, explicit post/comment mentions and new followers create in-app notifications and realtime notification events; actor-triggered self-notifications are excluded. Mention recipients are checked against the post/video visibility rules. Starting a live notifies followers.
 - **Reports**: only on content you can see, not your own, one open report per reporter/target (`409 ALREADY_REPORTED`). Moderators resolve with `dismiss` / `hide` / `remove`;
   an action settles every open report on the same content. Self-moderation (own content, own report) is refused.
 - **Moderation permission** `content.moderate` (roles `moderator`, `admin`, `super_admin` by default; MFA-protected like every staff permission → `403 MFA_REQUIRED` without it).

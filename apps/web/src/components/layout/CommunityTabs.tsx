@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useT } from '../../i18n';
 import { useInbox } from '../../lib/inbox';
 import { Icon } from './Icon';
+import { HorizontalScroller } from './HorizontalScroller';
 
 type Tab = 'feed' | 'groups';
 
@@ -60,7 +61,7 @@ export function CommunityTabs() {
           <Icon name="search" size={20} />
         </button>
         <Link
-          to="/messages"
+          to="/farms/messages"
           className="site-community-bar__icon"
           aria-label={t('communityTabs.messages')}
         >
@@ -86,11 +87,17 @@ export function CommunityTabs() {
         </form>
       )}
       <nav className="site-community-tabs" aria-label={t('communityTabs.label')}>
-        {tabs.map((tab) => (
-          <Link key={tab.key} to={tab.to} aria-current={active === tab.key ? 'page' : undefined}>
-            {tab.label}
-          </Link>
-        ))}
+        <HorizontalScroller
+          label={t('communityTabs.label')}
+          activeKey={pathname}
+          className="site-community-tabs__scroller"
+        >
+          {tabs.map((tab) => (
+            <Link key={tab.key} to={tab.to} aria-current={active === tab.key ? 'page' : undefined}>
+              {tab.label}
+            </Link>
+          ))}
+        </HorizontalScroller>
       </nav>
     </div>
   );

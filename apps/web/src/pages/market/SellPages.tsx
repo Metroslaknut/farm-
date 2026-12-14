@@ -48,7 +48,7 @@ export function SellFarmsPage() {
       </p>
       <h1>{t('sell.title')}</h1>
       <p>
-        <Link to="/market/wallet" data-tour="market-sell-earnings">
+        <Link to="/farms/wallet" data-tour="market-sell-earnings">
           {t('sell.earnings')}
         </Link>
       </p>
@@ -118,7 +118,7 @@ export function SellListingsPage() {
       {!inbox.loading && inbox.items.length === 0 && <p>{t('sellList.noOpenOffers')}</p>}
       <h2>{t('sellList.orders')}</h2>
       {orders.items.map((o) => (
-        <OrderRow key={o.id} order={o} to={`/market/orders/${o.id}`} />
+        <OrderRow key={o.id} order={o} to={`/farms/orders/${o.id}`} />
       ))}
       {!orders.loading && orders.items.length === 0 && <p>{t('sellList.noOrders')}</p>}
     </>

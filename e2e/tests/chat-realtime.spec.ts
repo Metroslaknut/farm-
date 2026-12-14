@@ -45,7 +45,14 @@ test('buyer and seller chat live in two browsers: unread badges, realtime delive
 
   // --- the seller's header badge updates by itself (Socket.IO), without a reload ----------------------------------
   await expect(sp.getByRole('link', { name: /Messages, 1 unread/ })).toBeVisible();
-  await expect(sp.getByRole('link', { name: /Notifications, 1 unread/ })).toBeVisible();
+  // The bell counts every notification except chat messages, which have their own counter (the Messages badge).
+  const counts = await (
+    await request.get(`${process.env['E2E_API']}/api/v1/notifications/unread-count`, authed(seller))
+  ).json();
+  expect(counts.byCategory.messages).toBe(1);
+  await expect(
+    sp.getByRole('button', { name: `Notifications, ${counts.notifications} unread`, exact: true }),
+  ).toBeVisible();
   const persistedNotifications = await (
     await request.get(`${process.env['E2E_API']}/api/v1/notifications`, authed(seller))
   ).json();
@@ -66,7 +73,21 @@ test('buyer and seller chat live in two browsers: unread badges, realtime delive
   await expect(sp.getByRole('log', { name: 'Messages' })).toContainText(
     'Is the buffalo still available?',
   );
-  await expect(sp.getByRole('link', { name: /Messages, 0 unread/ })).toBeVisible();
+  // Messages now live in "My farm" (/farms/messages): reading clears the menu's unread badge and the stored counter.
+  await expect(sp.getByLabel(/\d+ unread messages/)).toHaveCount(0);
+  await expect
+    .poll(
+      async () =>
+        (
+          await (
+            await request.get(
+              `${process.env['E2E_API']}/api/v1/notifications/unread-count`,
+              authed(seller),
+            )
+          ).json()
+        ).messages,
+    )
+    .toBe(0);
   await sp.getByLabel('Write a message').fill('Yes! Come and see her on Sunday.');
   await sp.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(bp.getByRole('log', { name: 'Messages' })).toContainText(

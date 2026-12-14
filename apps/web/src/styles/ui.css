@@ -224,6 +224,11 @@
   color: var(--ds-danger-fg);
   border-color: var(--ds-danger-border);
 }
+.ds-alert--brand {
+  background: var(--ds-brand-bg);
+  color: var(--ds-text);
+  border-color: var(--ds-brand-border);
+}
 
 /* ---- Modal (native <dialog>: focus trap, Escape and top layer come from the browser) ---- */
 .ds-modal {
@@ -417,6 +422,43 @@
   padding: 0;
   cursor: pointer;
   font-weight: 700;
+}
+
+.ds-table-cards {
+  display: grid;
+  gap: var(--ds-space-3);
+}
+.ds-table-cards__item {
+  min-width: 0;
+  margin: 0;
+}
+.ds-table-cards__item h2 {
+  margin: 0 0 var(--ds-space-3);
+  font-size: var(--ds-text-md);
+}
+.ds-table-cards__item dl {
+  display: grid;
+  gap: var(--ds-space-2);
+  margin: 0;
+}
+.ds-table-cards__item dl > div {
+  display: grid;
+  grid-template-columns: minmax(6rem, 0.7fr) minmax(0, 1.3fr);
+  gap: var(--ds-space-2);
+}
+.ds-table-cards__item dt {
+  color: var(--ds-text-muted);
+  font-size: var(--ds-text-sm);
+}
+.ds-table-cards__item dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.ds-table-cards__empty {
+  margin: 0;
+  padding: var(--ds-space-4);
+  color: var(--ds-text-muted);
 }
 
 /* Phones: every tap target at least --ds-touch-target (44px) tall (staging QA 2026-11-25). Desktop is unchanged. */

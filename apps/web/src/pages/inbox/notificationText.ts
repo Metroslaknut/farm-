@@ -144,6 +144,40 @@ const SPECS: Record<NotificationType, Spec> = {
     'n.offer.withdrawn.body',
     'title',
   ),
+  'market.review_new': titled(
+    'New product review',
+    'n.market.review_new.title',
+    'A verified buyer reviewed “{title}”.',
+    'n.market.review_new.body',
+    'title',
+  ),
+  'market.wallet_credited': {
+    title: [fixed('Funds added to your wallet', 'n.market.wallet_credited.title')],
+    body: [
+      v(
+        pattern('{amount} from order {orderNo} is now available in your wallet.'),
+        'n.market.wallet_credited.body',
+        'amount',
+        'orderNo',
+      ),
+    ],
+  },
+  'market.withdrawal_paid': titled(
+    'Withdrawal completed',
+    'n.market.withdrawal_paid.title',
+    'Your withdrawal {withdrawalNo} for {amount} was successful.',
+    'n.market.withdrawal_paid.body',
+    'withdrawalNo',
+    'amount',
+  ),
+  'market.withdrawal_failed': titled(
+    'Withdrawal failed',
+    'n.market.withdrawal_failed.title',
+    'Your withdrawal {withdrawalNo} for {amount} could not be completed. The funds were returned to your available balance.',
+    'n.market.withdrawal_failed.body',
+    'withdrawalNo',
+    'amount',
+  ),
   'farm.member_added': titled(
     'You were added to a farm',
     'n.farm.member_added.title',
@@ -212,6 +246,18 @@ const SPECS: Record<NotificationType, Spec> = {
     '“{title}” was delivered to the buyer and the sale is complete.',
     'n.farm.sale_completed.body',
     'title',
+  ),
+  'farm.health_due': titled(
+    'Health follow-up due soon',
+    'n.farm.health_due.title',
+    'A vaccination or health follow-up is due within 7 days.',
+    'n.farm.health_due.body',
+  ),
+  'farm.breeding_due': titled(
+    'Expected delivery due soon',
+    'n.farm.breeding_due.title',
+    'A farm breeding record has an expected delivery date within 7 days.',
+    'n.farm.breeding_due.body',
   ),
   'moderation.listing_approved': titled(
     'Listing approved',
@@ -307,6 +353,16 @@ const SPECS: Record<NotificationType, Spec> = {
     ],
     body: [], // the moderator's reason, shown as written
   },
+  'moderation.new_device_login': {
+    title: [fixed('New device signed in', 'n.moderation.new_device_login.title')],
+    body: [
+      fixed(
+        'A new device signed in to your account. If this was not you, secure your account.',
+        'n.moderation.new_device_login.body',
+      ),
+    ],
+  },
+  'moderation.system_announcement': { title: [], body: [] },
   'moderation.message_report_resolved': titled(
     'Your message report was reviewed',
     'n.moderation.message_report_resolved.title',
@@ -346,13 +402,18 @@ const SPECS: Record<NotificationType, Spec> = {
       v(/^(\d+) new messages\.$/, 'n.message.new.bodyMany', 'count'),
     ],
   },
-  'social.post_reacted': titled(
-    'Someone reacted to your post',
-    'n.social.post_reacted.title',
-    '{who} reacted to your post.',
-    'n.social.post_reacted.body',
-    'who',
-  ),
+  'social.post_reacted': {
+    title: [fixed('Someone reacted to your post', 'n.social.post_reacted.title')],
+    body: [
+      v(pattern('{who} reacted to your post.'), 'n.social.post_reacted.body', 'who'),
+      v(
+        /^(.+?) and (\d+) other(?:s)? reacted to your post\.$/,
+        'n.social.post_reacted.bodyMany',
+        'who',
+        'count',
+      ),
+    ],
+  },
   'social.post_commented': titled(
     'New comment on your post',
     'n.social.post_commented.title',
@@ -377,7 +438,7 @@ const SPECS: Record<NotificationType, Spec> = {
   'social.mentioned': titled(
     'You were mentioned',
     'n.social.mentioned.title',
-    '{who} mentioned you in a post.',
+    '{who} mentioned you in the community.',
     'n.social.mentioned.body',
     'who',
   ),
@@ -458,6 +519,7 @@ export function notificationText(
   n: Pick<NotificationDTO, 'type' | 'category' | 'title' | 'body'>,
 ): { title: string; body: string } {
   if (locale === 'en') return { title: n.title, body: n.body };
+  if (n.type === 'moderation.system_announcement') return { title: n.title, body: n.body };
   const spec = SPECS[n.type] as Spec | undefined;
   return {
     title: (spec && reword(t, spec.title, n.title)) ?? t(`category.${n.category}`),

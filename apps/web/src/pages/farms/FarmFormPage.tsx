@@ -111,9 +111,14 @@ function FarmForm({ farm, onSaved }: { farm?: FarmDetail; onSaved?: () => void }
   const required = Boolean(
     (useLocation().state as { setupRequired?: boolean } | null)?.setupRequired,
   );
+  const latitude = farm?.location.latitude;
+  const longitude = farm?.location.longitude;
   const pinned: [number, number] | null =
-    farm?.location.latitude !== undefined && farm.location.longitude !== undefined
-      ? [farm.location.latitude, farm.location.longitude]
+    typeof latitude === 'number' &&
+    Number.isFinite(latitude) &&
+    typeof longitude === 'number' &&
+    Number.isFinite(longitude)
+      ? [latitude, longitude]
       : null;
   const [draft, setDraft] = useState<Draft>(farm ? draftOf(farm) : EMPTY);
   const [typeIds, setTypeIds] = useState<string[]>(farm?.animalTypeIds ?? []);
@@ -368,7 +373,10 @@ function FarmForm({ farm, onSaved }: { farm?: FarmDetail; onSaved?: () => void }
                     subdistrict: e.target.value,
                     postalCode: place?.postal_code ?? '',
                   });
-                  if (place?.lat && place.lon) setMapCenter([place.lat, place.lon]);
+                  // Coordinates come from an external address API: use them only when they are real numbers.
+                  const center = [Number(place?.lat), Number(place?.lon)] as [number, number];
+                  if (place?.lat != null && place.lon != null && center.every(Number.isFinite))
+                    setMapCenter(center);
                 }}
                 error={f('location.subdistrict')}
                 disabled={!selectedDistrict}
@@ -399,6 +407,7 @@ function FarmForm({ farm, onSaved }: { farm?: FarmDetail; onSaved?: () => void }
               <strong>{t('form.pin')}</strong>
               <p className="ds-field__hint">{t('form.pinHint')}</p>
               <MapPinPicker center={mapCenter} pin={pin} onPin={setPin} />
+              {!pin && <p className="ds-field__hint">{t('form.locationUnset')}</p>}
               {pin && (
                 <p>
                   📍 {pin[0].toFixed(6)}, {pin[1].toFixed(6)}{' '}
@@ -572,6 +581,7 @@ function MapPinPicker({
   onPin: (value: [number, number]) => void;
 }) {
   const t = useFarmsT();
+  if (!center.every(Number.isFinite)) return null;
   const bounds = {
     north: center[0] + 0.15,
     south: center[0] - 0.15,
@@ -581,8 +591,9 @@ function MapPinPicker({
   const params = new URLSearchParams({
     bbox: `${bounds.west},${bounds.south},${bounds.east},${bounds.north}`,
     layer: 'mapnik',
-    marker: pin ? `${pin[0]},${pin[1]}` : '',
   });
+  // No pin yet: send no marker at all (an empty `marker=` makes the OSM embed throw "Invalid LngLat (NaN, NaN)").
+  if (pin && pin.every(Number.isFinite)) params.set('marker', `${pin[0]},${pin[1]}`);
   const pick = (event: MouseEvent<HTMLDivElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
     const x = (event.clientX - rect.left) / rect.width;

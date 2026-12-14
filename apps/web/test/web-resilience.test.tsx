@@ -1,7 +1,7 @@
 import { act, render, renderHook, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { lazy, type ReactNode } from 'react';
-import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -87,7 +87,6 @@ describe('M-05: unknown paths in each area show "not found"', () => {
     ['/market/no-such-page/really', <MarketApp key="m" />],
     ['/videos/no-such-page', <VideosApp key="v" />],
     ['/notifications/no-such-page', <InboxApp key="n" area="notifications" />],
-    ['/messages/c1/no-such-page', <InboxApp key="i" area="messages" />],
   ])('%s', async (path, app) => {
     const area = path.split('/')[1];
     render(
@@ -98,6 +97,23 @@ describe('M-05: unknown paths in each area show "not found"', () => {
     );
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeTruthy();
     expect(request).not.toHaveBeenCalled();
+  });
+
+  it('the old /messages/... URL redirects to /farms/messages/... (unknown paths are handled there)', async () => {
+    function Where() {
+      return <p data-testid="where">{useLocation().pathname}</p>;
+    }
+    render(
+      <MemoryRouter initialEntries={['/messages/c1/no-such-page?x=1']}>
+        <Routes>
+          <Route path="/messages/*" element={<InboxApp area="messages" />} />
+          <Route path="/farms/*" element={<Where />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect((await screen.findByTestId('where')).textContent).toBe(
+      '/farms/messages/c1/no-such-page',
+    );
   });
 });
 

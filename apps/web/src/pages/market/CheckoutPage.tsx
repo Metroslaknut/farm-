@@ -89,7 +89,7 @@ export default function CheckoutPage() {
     return (
       <Alert tone="info">
         {rich(t('checkout.exists'), {
-          link: <Link to={`/market/orders/${n.order.orderId}`}>{t('checkout.openIt')}</Link>,
+          link: <Link to={`/farms/orders/${n.order.orderId}`}>{t('checkout.openIt')}</Link>,
         })}
       </Alert>
     );
@@ -167,7 +167,7 @@ export default function CheckoutPage() {
     setErrors({});
     try {
       const res = await api.request<{ order: OrderDTO }>('POST', '/orders', { body: parsed.data });
-      navigate(`/market/orders/${res.order.id}`);
+      navigate(`/farms/orders/${res.order.id}`);
     } catch (e) {
       const mapped = localizeErrors(
         fieldErrorsFromDetails((e as { details?: { path: string; message: string }[] }).details),

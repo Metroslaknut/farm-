@@ -171,6 +171,12 @@ export function ListingCard({
         <ListingStatusBadge status={listing.status} />
         {!listing.negotiable && <Badge>{t('fixedPrice')}</Badge>}
       </p>
+      {listing.viewer.isSellerSide && (
+        <p className="ds-row" style={{ margin: 0 }}>
+          <Badge tone="info">{t('card.yours')}</Badge>
+          <Link to={`/farms/${listing.farmId}/listings/${listing.id}`}>{t('card.edit')}</Link>
+        </p>
+      )}
       {footer}
     </article>
   );

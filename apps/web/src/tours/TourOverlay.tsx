@@ -62,7 +62,7 @@ export default function TourOverlay({
   useEffect(() => {
     const el = anchorEl(step.anchor);
     if (!el) return;
-    const behavior = reduceMotion ? 'auto' : 'smooth';
+    const behavior = reduceMotion || !wide ? 'auto' : 'smooth';
     const r0 = el.getBoundingClientRect();
     if (r0.height > window.innerHeight * TALL) {
       // Taller than half the screen: show its top (its heading), just below a sticky header.
@@ -84,19 +84,31 @@ export default function TourOverlay({
       window.removeEventListener('scroll', measure, true);
       window.removeEventListener('resize', measure);
     };
-  }, [step.anchor, reduceMotion]);
+  }, [step.anchor, reduceMotion, wide]);
 
   useLayoutEffect(() => {
     const c = card.current;
     if (c) setCardSize({ w: c.offsetWidth, h: c.offsetHeight });
   }, [index, wide]);
 
-  // On phones the card is a bottom sheet: keep the element above it.
+  // On phones the card is a bottom sheet: give the page room to scroll past it, so an element at the very end of a
+  // short page (e.g. the farm setup's animal types, with no footer below on phones) can be brought above the sheet.
+  useEffect(() => {
+    if (wide) return;
+    const body = document.body;
+    const previous = body.style.paddingBottom;
+    body.style.paddingBottom = `${cardSize.h + GAP}px`;
+    return () => {
+      body.style.paddingBottom = previous;
+    };
+  }, [wide, cardSize.h]);
+
+  // ...and keep the element above it.
   useEffect(() => {
     if (wide || !box || box.height > window.innerHeight * TALL) return;
     const covered = box.top + box.height + PAD - (window.innerHeight - cardSize.h - GAP);
-    if (covered > 0) window.scrollBy({ top: covered, behavior: reduceMotion ? 'auto' : 'smooth' });
-  }, [wide, box, cardSize.h, reduceMotion]);
+    if (covered > 0) window.scrollBy({ top: covered, behavior: 'auto' });
+  }, [wide, box, cardSize.h]);
 
   // Focus into the card when the tour opens; keep it inside when a button disappears (e.g. "Back" on step 1).
   useEffect(() => {

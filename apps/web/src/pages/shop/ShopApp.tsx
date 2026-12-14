@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { PublicLayout } from '../../app/layouts/PublicLayout';
 import NotFoundPage from '../NotFoundPage';
 import RequireSignIn from '../farms/RequireSignIn';
@@ -6,6 +6,12 @@ import ShopBrowsePage from './BrowsePage';
 import CartPage from './CartPage';
 import ProductPage from './ProductPage';
 import { ProductFormPage, SellFarmsPage, SellProductsPage } from './SellPages';
+
+function LegacyOrdersRedirect() {
+  const { id } = useParams();
+  const { search, hash } = useLocation();
+  return <Navigate replace to={`/farms/orders${id ? `/${id}` : ''}${search}${hash}`} />;
+}
 
 /** Everything under /shop: browse, product pages, cart and checkout, and the seller's product tools. */
 export default function ShopApp() {
@@ -18,6 +24,9 @@ export default function ShopApp() {
       </Route>
       <Route element={<PublicLayout />}>
         <Route path="product/:id" element={<ProductPage />} />
+        <Route path="orders" element={<LegacyOrdersRedirect />} />
+        <Route path="orders/:id" element={<LegacyOrdersRedirect />} />
+        <Route path="orders/*" element={<LegacyOrdersRedirect />} />
         <Route element={<RequireSignIn />}>
           <Route path="cart" element={<CartPage />} />
           <Route path="sell" element={<SellFarmsPage />} />

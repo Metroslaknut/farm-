@@ -40,7 +40,8 @@ describe('shortcut row: live button and short labels', () => {
     expect(saved.textContent?.trim()).toBe('🔖 Saved');
     const goLive = within(menu).getByRole('button', { name: 'Go live' });
     expect(goLive.textContent?.trim()).toBe('🔴 Live');
-    expect(menu.lastElementChild).toBe(goLive);
+    // The row scrolls sideways on phones (HorizontalScroller): "Go live" is the last item of the row.
+    expect(goLive.parentElement!.lastElementChild).toBe(goLive);
   });
 
   it('in Thai: โปรไฟล์ / บันทึก / ไลฟ์สด, with the full names kept as labels', () => {
@@ -92,7 +93,8 @@ describe('shortcut row: live button and short labels', () => {
 describe('no site footer in the community and the chat', () => {
   it('/community has no footer; Help and © are small links under the chat panel', async () => {
     vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: query.includes('1200px'),
+      // A wide desktop: the public footer would show here (it is desktop-only), so its absence is meaningful.
+      matches: query.includes('1200px') || query.includes('768px'),
       media: query,
       addEventListener: () => undefined,
       removeEventListener: () => undefined,
@@ -117,13 +119,19 @@ describe('no site footer in the community and the chat', () => {
     }
   });
 
-  it('/messages has no footer; /notifications keeps it', async () => {
-    renderAs(<InboxApp area="messages" />, { route: '/messages' });
-    await waitFor(() => expect(document.querySelector('header.site-header')).not.toBeNull());
-    expect(document.querySelector('footer.site-footer')).toBeNull();
-    cleanup();
-    renderAs(<InboxApp area="notifications" />, { route: '/notifications' });
-    await waitFor(() => expect(document.querySelector('footer.site-footer')).not.toBeNull());
+  it('/notifications keeps the public footer on desktop (phones have no footer)', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(min-width: 768px)',
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    try {
+      renderAs(<InboxApp area="notifications" />, { route: '/notifications' });
+      await waitFor(() => expect(document.querySelector('footer.site-footer')).not.toBeNull());
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('the header publishes its height as --site-header-h (the chat panel fills the rest)', async () => {

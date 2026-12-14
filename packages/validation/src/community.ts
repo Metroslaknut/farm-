@@ -155,6 +155,7 @@ export const createCommentSchema = z
     body: plainText(POST_LIMITS.comment).default(''),
     /** Reply to a comment. Replies to replies attach to the top-level comment (one level of nesting). */
     parentId: objectId.optional(),
+    mentionedUserIds: z.array(objectId).max(20).optional(),
     photoKey: z
       .string()
       .regex(/^[a-f0-9]{48}$/)

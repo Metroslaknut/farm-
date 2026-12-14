@@ -5,6 +5,11 @@ export { UserDevice, type UserDeviceAttrs, type UserDeviceDoc } from './user-dev
 export { Passkey, PasskeyChallenge, type PasskeyAttrs, type PasskeyDoc } from './passkey.model';
 export { VerificationToken, type VerificationPurpose } from './verification-token.model';
 export { AuditLog } from './audit-log.model';
+export {
+  AdminAnnouncement,
+  type AdminAnnouncementAttrs,
+  type AdminAnnouncementDoc,
+} from './admin-announcement.model';
 export { Registration, type RegistrationAttrs } from './registration.model';
 export { Setting } from './setting.model';
 export { Farm, type FarmAttrs, type FarmDoc } from './farm.model';

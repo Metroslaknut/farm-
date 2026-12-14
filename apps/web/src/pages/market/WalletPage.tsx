@@ -38,7 +38,7 @@ const newKey = () =>
   `web-${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
 
 /**
- * `/market/wallet` — a seller's EARNINGS (not a stored-value wallet): money from completed sales, a payout account and
+ * `/farms/wallet` — a seller's EARNINGS (not a stored-value wallet): money from completed sales, a payout account and
  * withdrawal requests. Balances are shown, never edited: they come from the server's ledger.
  */
 export default function WalletPage() {

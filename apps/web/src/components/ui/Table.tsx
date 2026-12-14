@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useT } from '../../i18n';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 
 export interface TableColumn<T> {
   key: string;
@@ -54,6 +55,31 @@ export function Table<T>({
   emptyMessage,
 }: Props<T>) {
   const t = useT('layout');
+  const mobile = useMediaQuery('(max-width: 767px)');
+  if (mobile) {
+    const [title, ...details] = columns;
+    return (
+      <div className="ds-table-cards" role="list" aria-label={caption}>
+        {rows.length === 0 ? (
+          <p className="ds-table-cards__empty">{emptyMessage ?? t('ui.tableEmpty')}</p>
+        ) : (
+          rows.map((row) => (
+            <article key={rowKey(row)} className="ds-card ds-table-cards__item" role="listitem">
+              {title && <h2>{title.cell(row)}</h2>}
+              <dl>
+                {details.map((column) => (
+                  <div key={column.key}>
+                    <dt>{column.header}</dt>
+                    <dd>{column.cell(row)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </article>
+          ))
+        )}
+      </div>
+    );
+  }
   return (
     <div
       className="ds-table-wrap"

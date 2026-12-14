@@ -138,3 +138,18 @@ export { objectId as objectIdSchema };
 
 /** `POST /admin/farms/:id/archive|restore` (D1): platform staff must say why; the reason is audited and sent to the owner. */
 export const adminFarmArchiveSchema = z.object({ reason }).strict();
+
+export const adminAnnouncementSchema = z
+  .object({
+    title: z.string().trim().min(1).max(120),
+    body: z.string().trim().min(1).max(320),
+    reason,
+    link: z
+      .string()
+      .trim()
+      .max(200)
+      .regex(/^\/(?!\/)[^\s]*$/, 'Use an in-app path beginning with one slash')
+      .optional(),
+  })
+  .strict();
+export type AdminAnnouncementInput = z.infer<typeof adminAnnouncementSchema>;

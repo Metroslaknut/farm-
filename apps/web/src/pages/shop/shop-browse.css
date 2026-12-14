@@ -119,6 +119,19 @@
   align-items: end;
   gap: var(--ds-space-3);
 }
+@media (max-width: 860px) {
+  .shop-toolbar-scroller .horizontal-scroller__viewport {
+    overflow-x: auto;
+  }
+  .shop-toolbar-scroller .horizontal-scroller__viewport > .shop-bar__tools {
+    width: max-content;
+    min-width: max-content;
+    flex-wrap: nowrap;
+  }
+  .shop-bar__tools > * {
+    flex: 0 0 auto;
+  }
+}
 /* Fields sit on one baseline with the view toggle: drop the form spacing and give every control the same height. */
 .shop-bar__tools .ds-field {
   margin-bottom: 0;
@@ -169,6 +182,43 @@
 .shop-grid--list > .ds-card > :first-child {
   grid-row: span 6;
 }
+.shop-category-chips,
+.market-mobile-controls {
+  display: grid;
+  gap: var(--ds-space-2);
+  margin-bottom: var(--ds-space-3);
+}
+.shop-category-chips .horizontal-scroller__viewport,
+.market-type-chips .horizontal-scroller__viewport,
+.market-shortcut-chips .horizontal-scroller__viewport {
+  display: flex;
+  gap: var(--ds-space-2);
+}
+.shop-category-chips button,
+.market-type-chips button {
+  min-height: var(--ds-touch-target, 44px);
+  padding: 0 var(--ds-space-4);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-full);
+  background: var(--ds-surface);
+  color: var(--ds-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.shop-category-chips button[aria-pressed='true'],
+.market-type-chips button[aria-pressed='true'] {
+  border-color: var(--ds-primary);
+  background: color-mix(in srgb, var(--ds-primary) 12%, var(--ds-surface));
+  color: var(--ds-primary);
+}
+.market-mobile-controls {
+  margin-bottom: var(--ds-space-4);
+}
+.market-shortcut-chips .ds-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
 .shop-empty {
   margin: 0;
   padding: var(--ds-space-6);
@@ -192,6 +242,10 @@
 
 /* Phones: every tap target at least --ds-touch-target (44px) tall (staging QA 2026-11-25). Desktop is unchanged. */
 @media (max-width: 767px) {
+  .shop-grid:not(.shop-grid--list) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--ds-space-2);
+  }
   /* The track stays 6px: the slider's own box (what a finger hits) is 44px tall. */
   .shop-range {
     height: var(--ds-touch-target);

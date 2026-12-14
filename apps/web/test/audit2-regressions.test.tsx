@@ -202,9 +202,9 @@ describe('AUDIT2-W3: catching up after a reconnect follows every page', () => {
       return {};
     });
     render(
-      <MemoryRouter initialEntries={['/messages/c1']}>
+      <MemoryRouter initialEntries={['/farms/messages/c1']}>
         <Routes>
-          <Route path="/messages/:conversationId" element={<MessagesPage />} />
+          <Route path="/farms/messages/:conversationId" element={<MessagesPage />} />
         </Routes>
       </MemoryRouter>,
     );

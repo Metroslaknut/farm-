@@ -28,6 +28,7 @@ import { MfaService } from './mfa.service';
 import { revokeAllSessions, revokeSession } from './session.service';
 import { loadPublicUser } from './user.service';
 import { VerificationService } from './verification.service';
+import { notify } from '../modules/notifications/service';
 
 const MAX_FAILED_LOGINS = 10;
 const LOCK_MS = 15 * 60 * 1000;
@@ -239,6 +240,8 @@ export class AuthService {
     meta: RequestMeta,
     origin: SessionOriginInfo = { via: 'login' },
   ): Promise<AuthenticatedResponse> {
+    const knownDevice =
+      !meta.userAgent || (await Session.exists({ userId: user._id, userAgent: meta.userAgent }));
     await User.updateOne(
       { _id: user._id },
       { $set: { failedLoginCount: 0, lockedUntil: null, lastLoginAt: new Date() } },
@@ -252,6 +255,13 @@ export class AuthService {
       ip: meta.ip,
       metadata: { mfa: mfaVerified, via: origin.via },
     });
+    if (!knownDevice && (origin.via === 'login' || origin.via === 'passkey'))
+      await notify({
+        to: [user._id],
+        type: 'moderation.new_device_login',
+        params: undefined,
+        eventKey: `auth:new-device:${user._id}:${sha256Hex(meta.userAgent!)}`,
+      });
     return { status: 'authenticated', user: await loadPublicUser(user), tokens };
   }
 

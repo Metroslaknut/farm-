@@ -538,6 +538,7 @@ export const validationMessages: Record<string, string> = {
   'Use YYYY-MM-DD': 'ใช้รูปแบบวันที่ ปปปป-ดด-วว (ค.ศ.)',
   'Use an ISO date-time': 'วันที่และเวลาไม่ถูกต้อง',
   'Use 24-hour HH:MM': 'ใช้รูปแบบเวลา 24 ชั่วโมง ชช:นน',
+  'Use an in-app path beginning with one slash': 'ใช้ลิงก์ภายในเว็บที่ขึ้นต้นด้วย / ตัวเดียว',
   'Give a reason': 'กรุณาระบุเหตุผล',
   'A reason of at least 3 characters is required': 'กรุณาระบุเหตุผลอย่างน้อย 3 ตัวอักษร',
   'Lowercase letters, digits and underscores':

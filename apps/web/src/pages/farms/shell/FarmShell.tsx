@@ -6,6 +6,7 @@ import { api } from '../../../api';
 import { useAuth } from '../../../auth/AuthContext';
 import { Icon, type IconName } from '../../../components/layout/Icon';
 import { ThemeToggle } from '../../../components/layout/ThemeToggle';
+import { HorizontalScroller } from '../../../components/layout/HorizontalScroller';
 import { useLocale, useT } from '../../../i18n';
 import { formatDateTime } from '../../../lib/format';
 import { InboxProvider, useInbox } from '../../../lib/inbox';
@@ -51,6 +52,9 @@ const RESERVED = new Set([
   'invitations',
   'seller',
   'owner-request',
+  'orders',
+  'wallet',
+  'messages',
   'forgot-password',
   'reset-password',
 ]);
@@ -125,9 +129,15 @@ function menu(farm: FarmDetail | undefined, canCreateFarm: boolean): Group[] {
     });
   }
   groups.push(
-    { key: 'shell.orders', icon: 'box', items: [{ key: 'shell.orders', to: '/market/orders' }] },
-    { key: 'shell.wallet', icon: 'wallet', items: [{ key: 'shell.wallet', to: '/market/wallet' }] },
-    { key: 'shell.messages', icon: 'chat', items: [{ key: 'shell.messages', to: '/messages' }] },
+    {
+      key: 'shell.group.account',
+      icon: 'user',
+      items: [
+        { key: 'shell.orders', to: '/farms/orders' },
+        { key: 'shell.wallet', to: '/farms/wallet' },
+        { key: 'shell.messages', to: '/farms/messages' },
+      ],
+    },
     {
       key: 'shell.group.profile',
       icon: 'user',
@@ -309,6 +319,8 @@ function AccountMenu() {
             {tt('ui.showAgain')}
           </button>
         )}
+        {/* Phones: the language button leaves the top bar (fewer icons) and lives here. */}
+        <LanguageMenuItem onDone={() => setOpen(false)} />
         <div className="fd-menu__theme">
           <span>{t('shell.theme')}</span>
           <ThemeToggle />
@@ -378,6 +390,92 @@ function SearchBox({ farmId }: { farmId: string | undefined }) {
   );
 }
 
+function LanguageMenuItem({ onDone }: { onDone: () => void }) {
+  const t = useFarmsT();
+  const [locale, setLocale] = useLocale();
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      className="fd-menu__language"
+      onClick={() => {
+        onDone();
+        setLocale(locale === 'th' ? 'en' : 'th');
+      }}
+    >
+      <Icon name="translate" size={18} />
+      {t('shell.language')}
+    </button>
+  );
+}
+
+/**
+ * Tablets and phones (sidebar off-canvas): the farm being viewed, next to the menu button. With several farms it opens
+ * a list to switch farm; with one it is just the name.
+ */
+function FarmTitle({
+  farms,
+  farmId,
+  name,
+}: {
+  farms: { id: string; name: string }[];
+  farmId: string | undefined;
+  name: string | undefined;
+}) {
+  const t = useFarmsT();
+  const navigate = useNavigate();
+  const [open, setOpen, panel, trigger] = usePopover();
+  const ids = useId();
+  if (!name) return null;
+  if (farms.length < 2)
+    return (
+      <span className="fd-topbar__farm">
+        <span className="fd-topbar__farm-name">{name}</span>
+      </span>
+    );
+  return (
+    <div className="fd-pop fd-topbar__farm">
+      <button
+        ref={trigger}
+        type="button"
+        className="fd-topbar__farm-btn"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={`${ids}-farms`}
+        onClick={() => setOpen(!open)}
+      >
+        <span className="fd-topbar__farm-name">{name}</span>
+        <Icon name="chevronDown" size={16} />
+        <span className="ds-sr-only">{t('shell.switchFarm')}</span>
+      </button>
+      <div
+        ref={panel}
+        id={`${ids}-farms`}
+        className="fd-pop__panel fd-menu fd-topbar__farm-menu"
+        role="menu"
+        aria-label={t('shell.switchFarm')}
+        hidden={!open}
+      >
+        {farms.map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            role="menuitemradio"
+            aria-checked={f.id === farmId}
+            onClick={() => {
+              setOpen(false);
+              navigate(`/farms/${f.id}`);
+            }}
+          >
+            {f.id === farmId && <Icon name="check" size={16} />}
+            {f.name}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function LanguageButton() {
   const t = useFarmsT();
   const [locale, setLocale] = useLocale();
@@ -406,6 +504,7 @@ function Sidebar({
   onNavigate: () => void;
 }) {
   const t = useFarmsT();
+  const { counts } = useInbox();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const ids = useId();
@@ -481,15 +580,31 @@ function Sidebar({
                   <span>{t(g.key)}</span>
                   <Icon name="chevronDown" size={18} className="fd-nav__chevron" />
                 </button>
-                <ul id={sub} className="fd-nav__sub" hidden={!open}>
-                  {g.items.map((i) => (
-                    <li key={i.to}>
-                      <NavLink to={i.to} end={i.end} onClick={onNavigate}>
-                        {t(i.key)}
-                      </NavLink>
-                    </li>
-                  ))}
-                </ul>
+                <div hidden={!open}>
+                  <HorizontalScroller
+                    label={t('shell.submenu', { name: t(g.key) })}
+                    activeKey={pathname}
+                    className="fd-nav__sub-scroller"
+                  >
+                    <ul id={sub} className="fd-nav__sub">
+                      {g.items.map((i) => (
+                        <li key={i.to}>
+                          <NavLink to={i.to} end={i.end} onClick={onNavigate}>
+                            {t(i.key)}
+                            {i.to === '/farms/messages' && counts.messages > 0 && (
+                              <span
+                                className="fd-nav__badge"
+                                aria-label={t('shell.messagesUnread', { count: counts.messages })}
+                              >
+                                {counts.messages > 99 ? '99+' : counts.messages}
+                              </span>
+                            )}
+                          </NavLink>
+                        </li>
+                      ))}
+                    </ul>
+                  </HorizontalScroller>
+                </div>
               </li>
             );
           })}
@@ -562,10 +677,17 @@ function Shell() {
           >
             <Icon name="menu" size={24} />
           </button>
+          <FarmTitle
+            farms={farms.some((f) => f.id === farmId) || !farm ? farms : [...farms, farm]}
+            farmId={farmId}
+            name={farm && farm.id === farmId ? farm.name : farms.find((f) => f.id === farmId)?.name}
+          />
           <div className="fd-topbar__actions">
             <SearchBox farmId={farmId} />
             <Notifications />
-            <LanguageButton />
+            <span className="fd-topbar__language">
+              <LanguageButton />
+            </span>
             <AccountMenu />
           </div>
         </header>
@@ -591,7 +713,7 @@ function Shell() {
           <nav aria-label={t('shell.footerNav')}>
             <Link to="/">{t('shell.footerHome')}</Link>
             <Link to="/market">{t('shell.footerMarket')}</Link>
-            <Link to="/messages">{t('shell.footerHelp')}</Link>
+            <Link to="/help">{t('shell.footerHelp')}</Link>
           </nav>
         </footer>
       </div>

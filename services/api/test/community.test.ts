@@ -106,6 +106,45 @@ describe('posts: create / validation', () => {
     await post(alice, { taggedUserIds: ['e'.repeat(24)] }, 400);
   });
 
+  it('notifies only selected mention recipients who can view the community target', async () => {
+    const publicPost = await post(alice, { taggedUserIds: [bob.id] });
+    const postMention = await Notification.findOne({
+      userId: new Types.ObjectId(bob.id),
+      type: 'social.mentioned',
+      link: `/community/posts/${publicPost.id}`,
+    });
+    expect(postMention).toMatchObject({ actorId: new Types.ObjectId(alice.id) });
+
+    await send('post', alice, `/posts/${publicPost.id}/comments`, {
+      body: 'Thanks for reading',
+      mentionedUserIds: [carol.id],
+    });
+    expect(
+      await Notification.findOne({
+        userId: new Types.ObjectId(carol.id),
+        type: 'social.mentioned',
+        link: `/community/posts/${publicPost.id}`,
+      }),
+    ).not.toBeNull();
+
+    const privatePost = await post(alice, {
+      visibility: 'custom',
+      allowedUserIds: [carol.id],
+      taggedUserIds: [bob.id],
+    });
+    await send('post', carol, `/posts/${privatePost.id}/comments`, {
+      body: 'Private reply',
+      mentionedUserIds: [bob.id],
+    });
+    expect(
+      await Notification.findOne({
+        userId: new Types.ObjectId(bob.id),
+        type: 'social.mentioned',
+        link: `/community/posts/${privatePost.id}`,
+      }),
+    ).toBeNull();
+  });
+
   it('creates a post with externally hosted image and video', async () => {
     const p = await post(alice, {
       body: '',

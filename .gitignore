@@ -31,9 +31,15 @@ pnpm-debug.log*
 e2e/test-results/
 e2e/playwright-report/
 e2e/load/results/
+e2e/.staging-qa-tmp*
+e2e/.stg-debug-tmp*
+.qa-tmp/
 
 # Local agent worktrees are not project source or submodules.
 .claude/worktrees/
 
 # Xcode per-user state (IDE layout, schemes): personal, never committed
 xcuserdata/
+
+# Fix prompts / QA briefs stay local (not in the public repo).
+docs/qa/fix-prompt-*

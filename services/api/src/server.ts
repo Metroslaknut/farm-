@@ -13,6 +13,8 @@ import { configureLogger, logger, maskText } from './lib/logger';
 import { seedAnimalTypes } from './modules/animal-types/seed';
 import { runMarketplaceCleanup } from './modules/marketplace/cleanup.service';
 import { runOrdersCleanup } from './modules/orders/orders.service';
+import { runFarmDueReminders } from './modules/notifications/farm-reminders';
+import { runPendingAdminAnnouncements } from './modules/notifications/admin-announcements';
 import { seedProductCategories } from './modules/products/compliance';
 import { createPaymentProvider } from './modules/finance/provider';
 import { runMediaCleanup } from './modules/media/cleanup.service';
@@ -78,12 +80,16 @@ async function main(): Promise<void> {
   // Housekeeping for failed/expired uploads and stale live sessions. Idempotent, so running it on every instance is safe.
   const job = (name: string, run: () => Promise<unknown>) =>
     run().catch((error: unknown) => reportError(error, { source: 'job', route: name }));
+  void job('farm-due-reminders', () => runFarmDueReminders());
+  void job('admin-announcements', () => runPendingAdminAnnouncements());
   const cleanup = setInterval(() => {
     void job('media-cleanup', () => runMediaCleanup({ env, video, photos }));
     // Offers, listings and reservations that ran out of time.
     void job('marketplace-cleanup', () => runMarketplaceCleanup());
     // Unpaid orders past their deadline, shipped orders past the confirmation grace period.
     void job('orders-cleanup', () => runOrdersCleanup(new Date(), payments));
+    void job('farm-due-reminders', () => runFarmDueReminders());
+    void job('admin-announcements', () => runPendingAdminAnnouncements());
   }, 10 * 60_000);
   cleanup.unref();
 

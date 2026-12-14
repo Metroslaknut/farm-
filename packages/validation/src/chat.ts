@@ -4,6 +4,7 @@ import {
   MESSAGE_REPORT_ACTIONS,
   MESSAGE_REPORT_STATUSES,
   NOTIFICATION_CATEGORIES,
+  NOTIFICATION_FILTER_CATEGORIES,
   REPORT_REASONS,
 } from '@farmplus/shared-types';
 import { noControlChars } from './text';
@@ -31,11 +32,17 @@ export const notificationListQuerySchema = z
     cursor: objectId.optional(),
     limit: limit.optional(),
     unread: bool.optional(),
-    category: z.enum(NOTIFICATION_CATEGORIES).optional(),
+    category: z
+      .union([z.enum(NOTIFICATION_FILTER_CATEGORIES), z.enum(NOTIFICATION_CATEGORIES)])
+      .optional(),
   })
   .strict();
 export const markAllReadSchema = z
-  .object({ category: z.enum(NOTIFICATION_CATEGORIES).optional() })
+  .object({
+    category: z
+      .union([z.enum(NOTIFICATION_FILTER_CATEGORIES), z.enum(NOTIFICATION_CATEGORIES)])
+      .optional(),
+  })
   .strict();
 export const notificationPreferencesSchema = z
   .object({

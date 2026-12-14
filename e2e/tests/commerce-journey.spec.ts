@@ -41,8 +41,9 @@ test('offer → accept → checkout → pay → process → received, in the bro
   await bp.goto(`/market/checkout/${negotiationId}`);
   await bp.getByLabel('I will collect the animal').check();
   await bp.getByRole('button', { name: 'Place order' }).click();
-  await expect(bp).toHaveURL(/\/market\/orders\/[a-f0-9]{24}/);
+  await expect(bp).toHaveURL(/\/farms\/orders\/[a-f0-9]{24}/);
   const orderPath = new URL(bp.url()).pathname;
+  const orderId = orderPath.split('/').pop()!;
   await expect(bp.getByText(/Order\s+FP-/)).toBeVisible();
 
   // --- pay with the test-mode provider -------------------------------------------------------------------------------
@@ -68,15 +69,13 @@ test('offer → accept → checkout → pay → process → received, in the bro
     .poll(async () => (await walletOf()).availableMinor, { timeout: 15_000 })
     .toBe(4_500_000);
   expect((await walletOf()).pendingMinor).toBe(0);
-  const order = await (
-    await request.get(`${api}/api/v1${orderPath.replace('/market', '')}`, authed(buyer))
-  ).json();
+  const order = await (await request.get(`${api}/api/v1/orders/${orderId}`, authed(buyer))).json();
   expect(order.order.status).toBe('DELIVERED');
   expect(order.order.totals.grandTotalMinor).toBe(4_500_000);
 
   // Confirm the completed browser flow is durable in the disposable MongoDB, not only in UI state/API DTOs.
   const db = mongoose.connection.db!;
-  const orderObjectId = new mongoose.Types.ObjectId(orderPath.split('/').pop()!);
+  const orderObjectId = new mongoose.Types.ObjectId(orderId);
   const storedOrder = await db.collection('orders').findOne({ _id: orderObjectId });
   expect(storedOrder?.status).toBe('DELIVERED');
   expect(storedOrder?.grandTotalMinor).toBe(4_500_000);

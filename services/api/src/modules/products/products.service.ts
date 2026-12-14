@@ -91,6 +91,9 @@ export async function toProductDTOs(
   const sellerFarms = new Set(
     members.filter((m) => maySell(m.role, m.permissions)).map((m) => String(m.farmId)),
   );
+  const ownedFarms = new Set(
+    members.filter((m) => m.role === 'owner').map((m) => String(m.farmId)),
+  );
   return products.map((p) => {
     const price = priceNow(p);
     const mine = sellerFarms.has(String(p.farmId));
@@ -156,7 +159,7 @@ export async function toProductDTOs(
             },
           }
         : {}),
-      viewer: { isSellerSide: mine },
+      viewer: { isSellerSide: mine, isOwner: ownedFarms.has(String(p.farmId)) },
       createdAt: p.createdAt.toISOString(),
       updatedAt: p.updatedAt.toISOString(),
     };

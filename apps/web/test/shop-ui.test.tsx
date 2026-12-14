@@ -77,6 +77,27 @@ beforeEach(() => {
 });
 
 describe('shop browse', () => {
+  it('marks the seller’s own catalogue item and links to its editor', async () => {
+    request.mockImplementation(async (_m: string, path: string) => {
+      if (path === '/shop/categories') return { categories: [] };
+      return {
+        items: [product({ viewer: { isSellerSide: true, isOwner: true } })],
+        total: 1,
+        page: 1,
+        pageSize: 12,
+      };
+    });
+    render(
+      <MemoryRouter>
+        <ShopBrowsePage />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('Your product')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Edit' }).getAttribute('href')).toBe(
+      `/shop/sell/${ID(10)}/${ID(1)}`,
+    );
+  });
+
   it('shows only open categories in the filter, shows promotions and out-of-stock, and validates prices before searching', async () => {
     request.mockImplementation(async (_m: string, path: string) => {
       if (path === '/shop/categories') return { categories };
@@ -293,8 +314,8 @@ const renderCart = () =>
     <MemoryRouter initialEntries={['/shop/cart']}>
       <Routes>
         <Route path="/shop/cart" element={<CartPage />} />
-        <Route path="/market/orders/:id" element={<p>order page</p>} />
-        <Route path="/market/orders" element={<p>orders list</p>} />
+        <Route path="/farms/orders/:id" element={<p>order page</p>} />
+        <Route path="/farms/orders" element={<p>orders list</p>} />
         <Route path="*" element={<p>elsewhere</p>} />
       </Routes>
     </MemoryRouter>,

@@ -13,6 +13,7 @@ import { InboxLinks } from '../inbox/InboxLinks';
 import { useInbox } from '../../lib/inbox';
 import type { NavItem } from './Header';
 import { Icon, type IconName } from './Icon';
+import { HorizontalScroller } from './HorizontalScroller';
 import { LanguageToggle } from './LanguageToggle';
 import { ThemeToggle } from './ThemeToggle';
 import './site.css';
@@ -206,12 +207,6 @@ export function SiteHeader({ community = false }: { community?: boolean } = {}) 
             </p>
             <nav aria-label={t('header.quickLinks')} className="site-topbar__links">
               <a href="/#about">{t('header.about')}</a>
-              <Link to="/market/orders" data-tour="header-orders">
-                {t('header.trackOrders')}
-              </Link>
-              <Link to="/market/wallet" data-tour="header-wallet">
-                {t('header.wallet')}
-              </Link>
             </nav>
             <LanguageToggle />
             <ThemeToggle />
@@ -436,27 +431,32 @@ export function SiteHeader({ community = false }: { community?: boolean } = {}) 
               data-tour="main-menu"
               data-open={menuOpen}
             >
-              <ul>
-                {items.map((item) => (
-                  <li key={item.to}>
-                    <NavLink
-                      to={item.to}
-                      end={item.end}
-                      data-tour={item.to === '/farms' ? 'nav-my-farm' : undefined}
-                    >
-                      {item.label}
-                    </NavLink>
-                  </li>
-                ))}
-              </ul>
+              <HorizontalScroller
+                label={t('header.mainMenu')}
+                activeKey={pathname}
+                className="site-navbar__scroller"
+              >
+                <ul>
+                  {items.map((item) => (
+                    <li key={item.to}>
+                      <NavLink
+                        to={item.to}
+                        end={item.end}
+                        data-tour={item.to === '/farms' ? 'nav-my-farm' : undefined}
+                      >
+                        {item.label}
+                      </NavLink>
+                    </li>
+                  ))}
+                </ul>
+              </HorizontalScroller>
               {mobile && (
                 <div className="site-mobile-menu__extra">
                   <div className="site-mobile-menu__preferences">
                     <LanguageToggle />
                     <ThemeToggle />
                   </div>
-                  <Link to="/market/orders">{t('header.trackOrders')}</Link>
-                  <Link to="/market/wallet">{t('header.wallet')}</Link>
+                  <Link to="/#about">{t('header.about')}</Link>
                   <Link to="/help">{t('header.help')}</Link>
                   <Link to="/market/sell">{t('header.sellAnimals')}</Link>
                   <Link to="/shop?onSale=true">{t('header.promotions')}</Link>
@@ -477,6 +477,9 @@ export function SiteHeader({ community = false }: { community?: boolean } = {}) 
                   ) : (
                     <Link to="/farms/sign-in">{t('header.signIn')}</Link>
                   )}
+                  <small className="site-mobile-menu__copyright">
+                    {t('footer.copyright', { year: new Date().getFullYear() })}
+                  </small>
                 </div>
               )}
             </nav>

@@ -2,7 +2,7 @@ import type { Types } from 'mongoose';
 import type { ListingEventDTO, ListingStatus } from '@farmplus/shared-types';
 import type { Actor } from '../../context';
 import { conflict } from '../../lib/errors';
-import { Animal, Farm, ListingEvent, type ListingDoc } from '../../models';
+import { Animal, Farm, ListingEvent, User, type ListingDoc } from '../../models';
 import { authorOf, authorsById } from '../community/shared';
 
 export const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -32,6 +32,20 @@ export async function assertAnimalSellable(animalId: Types.ObjectId): Promise<vo
  */
 export const archivedFarmIds = (): Promise<Types.ObjectId[]> =>
   Farm.distinct('_id', { status: 'archived' });
+
+/** Accounts that cannot currently publish marketplace items. */
+export const unavailableSellerIds = (): Promise<Types.ObjectId[]> =>
+  User.distinct('_id', {
+    $or: [{ status: { $ne: 'active' } }, { sellerVerification: 'suspended' }],
+  });
+
+export const isSellerUnavailable = async (sellerId: Types.ObjectId): Promise<boolean> =>
+  Boolean(
+    await User.exists({
+      _id: sellerId,
+      $or: [{ status: { $ne: 'active' } }, { sellerVerification: 'suspended' }],
+    }),
+  );
 
 export const isFarmArchived = async (farmId: Types.ObjectId): Promise<boolean> =>
   Boolean(await Farm.exists({ _id: farmId, status: 'archived' }));

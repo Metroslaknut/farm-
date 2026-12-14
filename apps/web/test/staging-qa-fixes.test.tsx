@@ -167,6 +167,7 @@ describe('Thai names in the market and the shop', () => {
     askingPriceMinor: 150000,
     photos: [],
     location: { province: 'ขอนแก่น' },
+    viewer: { isSellerSide: false, favorited: false },
     animal: {
       animalTypeId: T1,
       animalTypeName: 'Other animals',

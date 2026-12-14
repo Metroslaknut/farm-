@@ -22,6 +22,7 @@ import {
   isDuplicateKey,
 } from '../community/shared';
 import { getBooleanSetting } from '../settings/settings.service';
+import { liveStarted } from '../notifications/events';
 import { loadVisibleLive } from './live-access';
 import { ProviderError, type VideoProvider } from './provider';
 
@@ -371,7 +372,7 @@ export async function onLiveConnected(providerInputId: string, provider: string)
     status: 'published',
   });
   if (live) {
-    if (res.modifiedCount === 1)
+    if (res.modifiedCount === 1) {
       await recordAudit({
         actorId: live.hostId,
         action: 'live.started',
@@ -379,6 +380,8 @@ export async function onLiveConnected(providerInputId: string, provider: string)
         targetId: live._id,
         metadata: { access: live.access },
       });
+      await liveStarted(live.hostId, live._id, live.title);
+    }
     const result = await Post.updateOne(
       { liveSessionId: live._id },
       {

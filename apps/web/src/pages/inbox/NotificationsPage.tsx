@@ -2,8 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   NOTIFICATION_CATEGORIES,
+  NOTIFICATION_FILTER_CATEGORIES,
   REALTIME_EVENTS,
   type NotificationCategory,
+  type NotificationFilterCategory,
   type NotificationDTO,
   type NotificationPage,
   type NotificationPreferencesDTO,
@@ -13,7 +15,9 @@ import { Alert, Button } from '../../components/ui';
 import { errorMessage, formatDateTime } from '../../lib/format';
 import { useLocale, useT } from '../../i18n';
 import { useInbox } from '../../lib/inbox';
+import { notificationFilterMatches } from '@farmplus/shared-types';
 import { notificationText } from './notificationText';
+import { HorizontalScroller } from '../../components/layout/HorizontalScroller';
 import '../../components/inbox/inbox.css';
 
 /** `/notifications` — the signed-in user's notifications, with unread filter, categories and preferences. */
@@ -21,11 +25,14 @@ export default function NotificationsPage() {
   const { client, counts, refresh } = useInbox();
   const t = useT('inbox');
   const [locale] = useLocale();
-  const categoryLabel = (c: NotificationCategory) => t(`category.${c}`);
+  const categoryLabel = (c: NotificationCategory) =>
+    t(
+      `category.${c === 'offers' ? 'market' : c === 'social' ? 'community' : c === 'moderation' ? 'system' : c}`,
+    );
   const [items, setItems] = useState<NotificationDTO[]>([]);
   const [next, setNext] = useState<string | undefined>();
   const [unreadOnly, setUnreadOnly] = useState(false);
-  const [category, setCategory] = useState<NotificationCategory | ''>('');
+  const [category, setCategory] = useState<NotificationFilterCategory | ''>('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
   const [prefs, setPrefs] = useState<NotificationPreferencesDTO>();
@@ -73,7 +80,11 @@ export default function NotificationsPage() {
   useEffect(() => {
     if (!client) return;
     const offNew = client.on(REALTIME_EVENTS.notification, (n: NotificationDTO) => {
-      if ((category && n.category !== category) || items.some((i) => i.id === n.id)) return;
+      if (
+        (category && !notificationFilterMatches(category, n.category)) ||
+        items.some((i) => i.id === n.id)
+      )
+        return;
       setItems((prev) => [n, ...prev.filter((p) => p.id !== n.id)]);
     });
     const offResync = client.onResync(() => void load());
@@ -132,6 +143,32 @@ export default function NotificationsPage() {
       <h1>{t('notifications.title')}</h1>
       <p className="inbox-muted">{t('notifications.unread', { count: counts.notifications })}</p>
       <div className="ds-row" role="group" aria-label={t('notifications.filters')}>
+        <HorizontalScroller
+          label={t('notifications.filters')}
+          role="tablist"
+          activeKey={category || 'all'}
+          className="notification-filter-tabs"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!category}
+            onClick={() => setCategory('')}
+          >
+            {t('notifications.all')}
+          </button>
+          {NOTIFICATION_FILTER_CATEGORIES.map((c) => (
+            <button
+              key={c}
+              type="button"
+              role="tab"
+              aria-selected={category === c}
+              onClick={() => setCategory(c)}
+            >
+              {t(`category.${c}`)}
+            </button>
+          ))}
+        </HorizontalScroller>
         <label>
           <input
             type="checkbox"
@@ -139,20 +176,6 @@ export default function NotificationsPage() {
             onChange={(e) => setUnreadOnly(e.target.checked)}
           />{' '}
           {t('notifications.unreadOnly')}
-        </label>
-        <label>
-          {t('notifications.category')}{' '}
-          <select
-            value={category}
-            onChange={(e) => setCategory(e.target.value as NotificationCategory | '')}
-          >
-            <option value="">{t('notifications.all')}</option>
-            {NOTIFICATION_CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {categoryLabel(c)}
-              </option>
-            ))}
-          </select>
         </label>
         <Button size="sm" onClick={() => void markAll()}>
           {t('notifications.markAll')}

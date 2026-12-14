@@ -17,7 +17,7 @@ export const TEMPLATES = {
   'order.placed': (p: { link?: string; orderNo: string }): Rendered => ({
     title: 'New order received',
     body: `Order ${p.orderNo} was placed and is waiting for payment.`,
-    link: p.link ?? '/market/orders',
+    link: p.link ?? '/farms/orders',
   }),
   'order.paid': (p: { link?: string; orderNo: string; side: 'buyer' | 'seller' }): Rendered => ({
     title: p.side === 'buyer' ? 'Payment received' : 'Order paid',
@@ -25,17 +25,17 @@ export const TEMPLATES = {
       p.side === 'buyer'
         ? `We received your payment for order ${p.orderNo}.`
         : `Order ${p.orderNo} is paid. You can start preparing it.`,
-    link: p.link ?? '/market/orders',
+    link: p.link ?? '/farms/orders',
   }),
   'order.processing': (p: { link?: string; orderNo: string }): Rendered => ({
     title: 'Order is being prepared',
     body: `The seller started preparing order ${p.orderNo}.`,
-    link: p.link ?? '/market/orders',
+    link: p.link ?? '/farms/orders',
   }),
   'order.shipped': (p: { link?: string; orderNo: string }): Rendered => ({
     title: 'Order shipped',
     body: `Order ${p.orderNo} is on its way.`,
-    link: p.link ?? '/market/orders',
+    link: p.link ?? '/farms/orders',
   }),
   'order.delivered': (p: {
     link?: string;
@@ -47,27 +47,27 @@ export const TEMPLATES = {
       p.side === 'buyer'
         ? `Order ${p.orderNo} was marked as received.`
         : `Order ${p.orderNo} was received by the buyer.`,
-    link: p.link ?? '/market/orders',
+    link: p.link ?? '/farms/orders',
   }),
   'order.cancelled': (p: { link?: string; orderNo: string }): Rendered => ({
     title: 'Order cancelled',
     body: `Order ${p.orderNo} was cancelled.`,
-    link: p.link ?? '/market/orders',
+    link: p.link ?? '/farms/orders',
   }),
   'order.refund_pending': (p: { link?: string; orderNo: string }): Rendered => ({
     title: 'Refund started',
     body: `Order ${p.orderNo} was cancelled after payment; a refund is being processed.`,
-    link: p.link ?? '/market/orders',
+    link: p.link ?? '/farms/orders',
   }),
   'order.refunded': (p: { link?: string; orderNo: string }): Rendered => ({
     title: 'Refund completed',
     body: `The refund for order ${p.orderNo} was completed.`,
-    link: p.link ?? '/market/orders',
+    link: p.link ?? '/farms/orders',
   }),
   'order.payment_expired': (p: { link?: string; orderNo: string }): Rendered => ({
     title: 'Order expired',
     body: `Order ${p.orderNo} was cancelled because it was not paid in time.`,
-    link: p.link ?? '/market/orders',
+    link: p.link ?? '/farms/orders',
   }),
   'offer.received': (p: { link?: string; amountMinor: number; title: string }): Rendered => ({
     title: 'New offer',
@@ -93,6 +93,38 @@ export const TEMPLATES = {
     title: 'Offer withdrawn',
     body: `The buyer withdrew the offer on “${p.title}”.`,
     link: p.link ?? '/market/offers',
+  }),
+  'market.review_new': (p: { link?: string; productTitle: string }): Rendered => ({
+    title: 'New product review',
+    body: `A verified buyer reviewed “${p.productTitle}”.`,
+    link: p.link ?? '/shop',
+  }),
+  'market.wallet_credited': (p: {
+    link?: string;
+    orderNo: string;
+    amountMinor: number;
+  }): Rendered => ({
+    title: 'Funds added to your wallet',
+    body: `${baht(p.amountMinor)} from order ${p.orderNo} is now available in your wallet.`,
+    link: p.link ?? '/farms/wallet',
+  }),
+  'market.withdrawal_paid': (p: {
+    link?: string;
+    withdrawalNo: string;
+    amountMinor: number;
+  }): Rendered => ({
+    title: 'Withdrawal completed',
+    body: `Your withdrawal ${p.withdrawalNo} for ${baht(p.amountMinor)} was successful.`,
+    link: p.link ?? '/farms/wallet',
+  }),
+  'market.withdrawal_failed': (p: {
+    link?: string;
+    withdrawalNo: string;
+    amountMinor: number;
+  }): Rendered => ({
+    title: 'Withdrawal failed',
+    body: `Your withdrawal ${p.withdrawalNo} for ${baht(p.amountMinor)} could not be completed. The funds were returned to your available balance.`,
+    link: p.link ?? '/farms/wallet',
   }),
   'farm.member_added': (p: { farmName: string; role: string; farmId: string }): Rendered => ({
     title: 'You were added to a farm',
@@ -150,6 +182,16 @@ export const TEMPLATES = {
     title: 'Sale completed',
     body: `“${p.title}” was delivered to the buyer and the sale is complete.`,
     link: `/farms/${p.farmId}`,
+  }),
+  'farm.health_due': (p: { link: string }): Rendered => ({
+    title: 'Health follow-up due soon',
+    body: 'A vaccination or health follow-up is due within 7 days.',
+    link: p.link,
+  }),
+  'farm.breeding_due': (p: { link: string }): Rendered => ({
+    title: 'Expected delivery due soon',
+    body: 'A farm breeding record has an expected delivery date within 7 days.',
+    link: p.link,
   }),
   'moderation.listing_approved': (p: { title: string }): Rendered => ({
     title: 'Listing approved',
@@ -215,6 +257,20 @@ export const TEMPLATES = {
     body: p.reason,
     link: null,
   }),
+  'moderation.new_device_login': (): Rendered => ({
+    title: 'New device signed in',
+    body: 'A new device signed in to your account. If this was not you, secure your account.',
+    link: '/farms/settings',
+  }),
+  'moderation.system_announcement': (p: {
+    title: string;
+    body: string;
+    link?: string;
+  }): Rendered => ({
+    title: p.title,
+    body: p.body,
+    link: p.link ?? '/notifications',
+  }),
   'moderation.message_report_resolved': (p: { outcome: string }): Rendered => ({
     title: 'Your message report was reviewed',
     body: `A moderator reviewed your report (${p.outcome}). Thank you for helping keep FARM+ safe.`,
@@ -246,11 +302,14 @@ export const TEMPLATES = {
   'message.new': (p: { count?: number; who: string; link?: string }): Rendered => ({
     title: `New message from ${p.who}`,
     body: (p.count ?? 1) > 1 ? `${p.count} new messages.` : 'You have a new message.',
-    link: p.link ?? '/messages',
+    link: p.link ?? '/farms/messages',
   }),
-  'social.post_reacted': (p: { who: string; link?: string }): Rendered => ({
+  'social.post_reacted': (p: { who: string; link?: string; count?: number }): Rendered => ({
     title: 'Someone reacted to your post',
-    body: `${p.who} reacted to your post.`,
+    body:
+      (p.count ?? 1) > 1
+        ? `${p.who} and ${p.count! - 1} other${p.count! === 2 ? '' : 's'} reacted to your post.`
+        : `${p.who} reacted to your post.`,
     link: p.link ?? '/community',
   }),
   'social.post_commented': (p: { who: string; link?: string }): Rendered => ({
@@ -270,7 +329,7 @@ export const TEMPLATES = {
   }),
   'social.mentioned': (p: { who: string; link?: string }): Rendered => ({
     title: 'You were mentioned',
-    body: `${p.who} mentioned you in a post.`,
+    body: `${p.who} mentioned you in the community.`,
     link: p.link ?? '/community',
   }),
   'social.story_reacted': (p: { who: string; link?: string }): Rendered => ({

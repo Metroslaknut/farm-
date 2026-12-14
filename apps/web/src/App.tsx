@@ -8,6 +8,7 @@ import { apiFileUrl } from './lib/fileUrl';
 import { shopCategories } from './lib/shopCategories';
 import { AuthContext } from './auth/AuthContext';
 import { Icon, type IconName } from './components/layout/Icon';
+import { HorizontalScroller } from './components/layout/HorizontalScroller';
 import { categoryIcon } from './components/layout/SiteHeader';
 import { useLocale, useT, type Translate } from './i18n';
 import { useMinWidth } from './hooks/useMediaQuery';
@@ -478,16 +479,22 @@ function BestSellersSection() {
       <section className="home-section" aria-labelledby="home-best-title">
         <SectionHead id="home-best-title" title={t('best.title')}>
           <div className="home-tabs" role="group" aria-label={t('best.pickCategory')}>
-            {tabs.map((tab) => (
-              <button
-                key={tab.key || 'all'}
-                type="button"
-                aria-pressed={active === tab.key}
-                onClick={() => setActive(tab.key)}
-              >
-                {tab.name}
-              </button>
-            ))}
+            <HorizontalScroller
+              label={t('best.pickCategory')}
+              activeKey={active}
+              className="home-tabs__scroller"
+            >
+              {tabs.map((tab) => (
+                <button
+                  key={tab.key || 'all'}
+                  type="button"
+                  aria-pressed={active === tab.key}
+                  onClick={() => setActive(tab.key)}
+                >
+                  {tab.name}
+                </button>
+              ))}
+            </HorizontalScroller>
           </div>
         </SectionHead>
         <Loaded state={list} empty={<p className="home-note">{t('best.empty')}</p>}>

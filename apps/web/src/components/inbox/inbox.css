@@ -8,8 +8,20 @@
   display: inline-flex;
   padding: 0.35rem 0.5rem;
   border-radius: 8px;
-  text-decoration: none;
+  border: 0;
+  background: transparent;
   color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: none;
+}
+/* Phones: a full-height tap target. The width stays as it is, so the header search box keeps room for its hint. */
+@media (max-width: 767px) {
+  .inbox-link {
+    min-height: var(--ds-touch-target, 44px);
+    align-items: center;
+    justify-content: center;
+  }
 }
 .inbox-link:hover,
 .inbox-link:focus-visible {
@@ -32,6 +44,63 @@
 .inbox-status {
   color: var(--ds-text-muted, #666);
   font-size: 0.9rem;
+}
+.inbox-notification-menu {
+  position: relative;
+}
+.inbox-notification-popover {
+  position: absolute;
+  z-index: 80;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  width: min(22rem, calc(100vw - 2rem));
+  max-height: min(75vh, 30rem);
+  overflow: auto;
+  padding: 0.75rem;
+  border: 1px solid var(--ds-border, #ccc);
+  border-radius: 12px;
+  background: var(--ds-surface, #fff);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 16%);
+}
+.inbox-notification-popover h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+.inbox-notification-popover ul {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.inbox-notification-popover li {
+  border-radius: 8px;
+}
+.inbox-notification-popover li[data-unread='true'] {
+  background: var(--ds-surface-2, #eee);
+}
+.inbox-notification-popover li a {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.65rem;
+  color: inherit;
+  text-decoration: none;
+}
+.inbox-notification-popover li a span {
+  color: var(--ds-text-muted, #666);
+  font-size: 0.85rem;
+}
+.inbox-notification-all {
+  display: block;
+  margin-top: 0.5rem;
+  padding: 0.55rem;
+  border-top: 1px solid var(--ds-border, #ccc);
+  color: var(--ds-primary, #1b6b3f);
+  text-align: center;
+  text-decoration: none;
+}
+.inbox-popover-error {
+  color: var(--ds-danger, #b3261e);
 }
 .inbox-page {
   max-width: 52rem;
@@ -144,4 +213,23 @@
   resize: vertical;
   min-height: 2.6rem;
   max-height: 10rem;
+}
+.notification-filter-tabs .horizontal-scroller__viewport {
+  overflow-x: auto;
+}
+.notification-filter-tabs .horizontal-scroller__viewport > button {
+  min-height: var(--ds-touch-target, 44px);
+  flex: 0 0 auto;
+  padding: 0 var(--ds-space-3);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-full, 999px);
+  background: var(--ds-surface);
+  color: var(--ds-text);
+  font: inherit;
+  white-space: nowrap;
+}
+.notification-filter-tabs .horizontal-scroller__viewport > button[aria-selected='true'] {
+  border-color: var(--ds-primary);
+  background: var(--ds-primary);
+  color: var(--ds-on-primary);
 }

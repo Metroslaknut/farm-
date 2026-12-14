@@ -244,7 +244,7 @@ export default function TradesPage() {
             {
               key: 'no',
               header: t('trades.col.order'),
-              cell: (o) => <Link to={`/market/orders/${o.id}`}>{o.orderNo}</Link>,
+              cell: (o) => <Link to={`/farms/orders/${o.id}`}>{o.orderNo}</Link>,
             },
             {
               key: 'item',

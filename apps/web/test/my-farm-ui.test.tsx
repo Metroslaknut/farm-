@@ -148,6 +148,29 @@ describe('farm setup (step by step)', () => {
 });
 
 describe('editing the farm (from the profile)', () => {
+  it('without finite coordinates: no NaN in the map, no marker, and "Location not set."', async () => {
+    mockApi({
+      'GET /animal-types': () => ({ animalTypes: TYPES }),
+      'GET /farms/f1': () => {
+        const result = detail(['farm.read', 'farm.update']);
+        return {
+          ...result,
+          farm: {
+            ...result.farm,
+            location: { province: 'ขอนแก่น', latitude: Number.NaN, longitude: Number.NaN },
+          },
+        };
+      },
+    });
+    renderAt('/farms/f1/edit', <Route path="/farms/:farmId/edit" element={<FarmFormPage />} />);
+
+    await screen.findByDisplayValue('Happy Farm');
+    const src = screen.getByTitle('Map for selecting farm location').getAttribute('src')!;
+    expect(src).not.toContain('NaN');
+    expect(new URL(src).searchParams.has('marker')).toBe(false);
+    expect(screen.getByText('Location not set.')).toBeTruthy();
+  });
+
   it('prefills the farm and saves changes with PATCH', async () => {
     const patched = vi.fn((opts?: { body?: unknown }) => {
       void opts;

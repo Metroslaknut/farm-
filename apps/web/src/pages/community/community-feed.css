@@ -281,12 +281,13 @@
   outline: none;
 }
 .community-feed__menu {
-  display: flex;
+  min-width: 0;
   flex: 1 1 auto;
+}
+.community-feed__menu .horizontal-scroller__viewport {
+  display: flex;
   align-items: center;
   gap: var(--ds-space-1);
-  overflow-x: auto;
-  scrollbar-width: none;
 }
 .community-feed__menu a {
   display: inline-flex;
@@ -312,7 +313,7 @@
 .community-feed__live {
   display: inline-flex;
   flex: none;
-  min-height: 40px;
+  min-height: 44px;
   align-items: center;
   gap: var(--ds-space-1);
   margin-inline-start: auto;

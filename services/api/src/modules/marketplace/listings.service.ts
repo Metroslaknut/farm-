@@ -44,8 +44,10 @@ import {
   eventDTOs,
   isFarmArchived,
   isModerator,
+  isSellerUnavailable,
   isSellerSide,
   logEvent,
+  unavailableSellerIds,
 } from './common';
 import { cancelOpenNegotiations, completeNegotiation } from './negotiations.service';
 
@@ -94,6 +96,7 @@ export async function toListingDTOs(
   const mine = new Set(
     sellerFarms.filter((m) => maySell(m.role, m.permissions)).map((m) => String(m.farmId)),
   );
+  const owned = new Set(sellerFarms.filter((m) => m.role === 'owner').map((m) => String(m.farmId)));
   return listings.map((l) => {
     const sellerSide = mine.has(String(l.farmId));
     const showReview = sellerSide || opts.privileged;
@@ -132,6 +135,7 @@ export async function toListingDTOs(
       expiresAt: l.expiresAt?.toISOString() ?? null,
       viewer: {
         isSellerSide: sellerSide,
+        isOwner: owned.has(String(l.farmId)),
         favorited: fav.has(String(l._id)),
         negotiationId: neg.get(String(l._id)),
       },
@@ -632,10 +636,13 @@ export async function loadViewableListing(
 ): Promise<ListingDoc> {
   const l = await Listing.findById(id);
   if (!l) throw notFound('Listing not found');
-  // An ACTIVE listing of an archived farm is not on offer: hidden like a paused one (RESERVED/SOLD stay visible).
+  // An unavailable seller's ACTIVE listing is not on offer (RESERVED/SOLD stay visible).
   if (
     PUBLIC_STATUSES.includes(l.status) &&
-    !(l.status === 'ACTIVE' && (await isFarmArchived(l.farmId)))
+    !(
+      l.status === 'ACTIVE' &&
+      ((await isFarmArchived(l.farmId)) || (await isSellerUnavailable(l.sellerId)))
+    )
   )
     return l;
   if (actor && (isModerator(actor) || (await isSellerSide(actor.userId, l.farmId)))) return l;
@@ -655,6 +662,7 @@ export async function searchListings(
     { status: 'ACTIVE' },
     { $or: [{ expiresAt: null }, { expiresAt: { $gt: new Date() } }] },
     { farmId: { $nin: await archivedFarmIds() } },
+    { sellerId: { $nin: await unavailableSellerIds() } },
   ];
   if (q.animalTypeId) and.push({ 'animal.animalTypeId': new Types.ObjectId(q.animalTypeId) });
   if (q.sex) and.push({ 'animal.sex': q.sex });

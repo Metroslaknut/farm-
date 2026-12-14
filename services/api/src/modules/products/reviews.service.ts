@@ -7,6 +7,8 @@ import { recordAudit } from '../../services/audit.service';
 import { authorOf, authorsById, isDuplicateKey } from '../community/shared';
 import { beforeCursor, createdKey, pageOf } from '../finance/shared';
 import { isOnSellingTeam } from '../marketplace/common';
+import { sellerSideUserIds } from '../notifications/events';
+import { notify } from '../notifications/service';
 
 const err = (status: number, code: string, message: string) => new HttpError(status, code, message);
 
@@ -87,6 +89,16 @@ export async function createReview(
     throw error;
   }
   await adjustAggregate(productId, 1, input.rating);
+  await notify({
+    to: await sellerSideUserIds(product.farmId),
+    exclude: [actor.userId],
+    type: 'market.review_new',
+    params: {
+      productTitle: product.title,
+      link: `/shop/product/${productId}`,
+    },
+    eventKey: `review:${review._id}`,
+  });
   return (await dtos(actor, [review]))[0]!;
 }
 

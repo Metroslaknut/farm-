@@ -70,8 +70,8 @@ entries) use `authenticateOptional`. A request without a token is a visitor; a r
 still `401`, so clients refresh instead of silently browsing as a visitor.
 
 - Visitors get the same public rules as members: published listings (`ACTIVE`, and `RESERVED`/`SOLD` by id) and
-  `ACTIVE` products in open categories, of every seller. Drafts, pending, paused, rejected or suspended items, and
-  active listings of archived farms, are `404`.
+  `ACTIVE` products in open categories, of every available seller. Drafts, pending, paused, rejected or suspended
+  items, items belonging to unavailable sellers, and active items of archived farms are `404`.
 - No personal data: the seller is a public author (name, avatar), the place is province/district. Personal fields are
   off (`viewer.favorited` / `isSellerSide` false, no `negotiationId`, review `eligible: false`).
 - Visitors have their own per-address limit (`publicBrowse`, 300 per 15 min) and get `Cache-Control: public,

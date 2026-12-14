@@ -2,14 +2,24 @@
 import request from 'supertest';
 import { Types } from 'mongoose';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { Notification, NotificationPreference } from '../src/models';
+import {
+  BreedingRecord,
+  AdminAnnouncement,
+  FarmMember,
+  HealthRecord,
+  Notification,
+  NotificationPreference,
+} from '../src/models';
 import { orderMoved } from '../src/modules/notifications/events';
+import { runPendingAdminAnnouncements } from '../src/modules/notifications/admin-announcements';
+import { runFarmDueReminders } from '../src/modules/notifications/farm-reminders';
 import { notify } from '../src/modules/notifications/service';
 import { createWorld, SHIPPING, type World } from './commerce-fixtures';
 import { payOrder } from './finance-helpers';
 import {
   addFarmMember,
   createUser,
+  createStaff,
   mkAnimal,
   startHarness,
   type Session,
@@ -162,6 +172,118 @@ describe('who is notified of offers, counter-offers and moderation', () => {
   });
 });
 
+describe('scheduled farm due-date reminders', () => {
+  it('notifies only farm members with the matching read permission and is idempotent', async () => {
+    const d = await w.deal({ delivery: false });
+    const now = new Date('2026-01-01T12:00:00.000Z');
+    const due = new Date('2026-01-08T00:00:00.000Z');
+    const animal = await mkAnimal(h.app, d.seller, d.farmId, {
+      animalTypeId: w.buffalo,
+      sex: 'female',
+      birthDate: '2021-01-01',
+    });
+    const farmId = new Types.ObjectId(d.farmId);
+    const health = await HealthRecord.create({
+      farmId,
+      animalId: new Types.ObjectId(animal.id),
+      createdBy: new Types.ObjectId(d.seller.id),
+      type: 'vaccination',
+      recordedOn: now,
+      title: 'Vaccination',
+      nextDueOn: due,
+    });
+    const breeding = await BreedingRecord.create({
+      farmId,
+      damId: new Types.ObjectId(animal.id),
+      createdBy: new Types.ObjectId(d.seller.id),
+      method: 'natural',
+      breedingDate: now,
+      status: 'pregnant',
+      expectedDeliveryDate: due,
+    });
+    await HealthRecord.create({
+      farmId,
+      animalId: new Types.ObjectId(animal.id),
+      createdBy: new Types.ObjectId(d.seller.id),
+      type: 'checkup',
+      recordedOn: now,
+      title: 'Later follow-up',
+      nextDueOn: new Date('2026-01-09T00:00:00.000Z'),
+    });
+    const restricted = await createUser(h.app);
+    await FarmMember.create({
+      farmId,
+      userId: new Types.ObjectId(restricted.id),
+      role: 'viewer',
+      permissions: ['farm.read'],
+      addedBy: new Types.ObjectId(d.seller.id),
+    });
+
+    await runFarmDueReminders(now);
+    await runFarmDueReminders(now);
+
+    for (const recipient of [d.seller, d.manager]) {
+      const reminders = (await mine(recipient)).filter((n) =>
+        ['farm.health_due', 'farm.breeding_due'].includes(n.type),
+      );
+      expect(reminders).toHaveLength(2);
+      expect(reminders.map((n) => n.link)).toEqual(
+        expect.arrayContaining([
+          `/farms/${d.farmId}/health?recordId=${health._id}`,
+          `/farms/${d.farmId}/breeding/${breeding._id}`,
+        ]),
+      );
+    }
+    expect(await types(d.buyer)).not.toContain('farm.health_due');
+    expect(await types(d.buyer)).not.toContain('farm.breeding_due');
+    expect(await types(restricted)).not.toContain('farm.health_due');
+    expect(await types(restricted)).not.toContain('farm.breeding_due');
+  });
+});
+
+describe('admin system announcements', () => {
+  it('requires settings management and resumes idempotent fanout to active accounts', async () => {
+    const publisher = await createStaff(h.app, ['super_admin']);
+    const recipient = await createUser(h.app);
+    const payload = {
+      title: 'Service update',
+      body: 'Marketplace maintenance is complete.',
+      link: '/notifications',
+      reason: 'Share the completed maintenance update',
+    };
+
+    expect((await request(h.app).post(`${API}/admin/announcements`).send(payload)).status).toBe(
+      401,
+    );
+    expect((await send('post', w.mod, '/admin/announcements', payload)).status).toBe(403);
+
+    const created = await send('post', publisher, '/admin/announcements', payload);
+    expect(created.status, JSON.stringify(created.body)).toBe(202);
+    const announcementId = created.body.announcement.id as string;
+    await runPendingAdminAnnouncements();
+
+    const delivered = await Notification.find({
+      userId: new Types.ObjectId(recipient.id),
+      type: 'moderation.system_announcement',
+    });
+    expect(delivered).toHaveLength(1);
+    expect(delivered[0]).toMatchObject({
+      title: payload.title,
+      body: payload.body,
+      link: payload.link,
+    });
+    expect(await AdminAnnouncement.findById(announcementId)).toMatchObject({ status: 'sent' });
+
+    await runPendingAdminAnnouncements();
+    expect(
+      await Notification.countDocuments({
+        userId: new Types.ObjectId(recipient.id),
+        type: 'moderation.system_announcement',
+      }),
+    ).toBe(1);
+  });
+});
+
 describe('order status notifications', () => {
   it('every step of a pickup order tells the right side, once, in plain facts', async () => {
     const d = await w.deal({ delivery: false });
@@ -177,11 +299,16 @@ describe('order status notifications', () => {
     expect(await types(d.seller)).not.toContain('order.processing');
     expect((await w.call('post', d.buyer, `/orders/${o.id}/confirm-delivery`)).status).toBe(200);
     const seller = await types(d.seller);
-    expect(seller).toEqual(expect.arrayContaining(['order.delivered', 'farm.sale_completed']));
+    expect(seller).toEqual(
+      expect.arrayContaining(['order.delivered', 'farm.sale_completed', 'market.wallet_credited']),
+    );
     expect(await types(d.buyer)).not.toContain('order.delivered'); // the buyer did it
     const placed = (await mine(d.seller)).find((n) => n.type === 'order.placed');
     expect(placed.body).toContain(o.orderNo);
     expect(placed.category).toBe('orders');
+    const credited = (await mine(d.seller)).find((n) => n.type === 'market.wallet_credited');
+    expect(credited?.body).toContain(o.orderNo);
+    expect(credited?.link).toBe('/farms/wallet');
     // idempotent: replaying the same transition cannot announce it twice
     const before = await Notification.countDocuments({});
     const { Order } = await import('../src/models');
@@ -302,9 +429,49 @@ describe('reading, unread counters and scoping', () => {
       if (!cursor) break;
     }
     expect(ids.size).toBe(26); // no gaps, no duplicates
-    expect((await get(u, '/notifications?category=moderation')).body.items).toHaveLength(1);
+    expect((await get(u, '/notifications?category=system')).body.items).toHaveLength(1);
     expect((await get(u, '/notifications?cursor=nope')).status).toBe(400);
     expect((await get(u, '/notifications?bogus=1')).status).toBe(400);
+  });
+
+  it('folds repeated post reactions together and keeps chat-message badges separate from the bell', async () => {
+    const user = await createUser(h.app);
+    const firstActor = new Types.ObjectId();
+    const secondActor = new Types.ObjectId();
+    await notify({
+      to: [user.id],
+      actorId: firstActor,
+      type: 'social.post_reacted',
+      params: { who: 'Alice', link: '/community/posts/p1' },
+      eventKey: 'reaction:1',
+      groupKey: 'post:p1:reactions',
+    });
+    await notify({
+      to: [user.id],
+      actorId: secondActor,
+      type: 'social.post_reacted',
+      params: { who: 'Ben', link: '/community/posts/p1' },
+      eventKey: 'reaction:2',
+      groupKey: 'post:p1:reactions',
+    });
+    const grouped = await Notification.findOne({ userId: user.id, groupKey: 'post:p1:reactions' });
+    expect(grouped).toMatchObject({
+      count: 2,
+      actorId: firstActor,
+      target: '/community/posts/p1',
+    });
+    expect(grouped?.body).toContain('Alice and 1 other reacted');
+
+    await notify({
+      to: [user.id],
+      type: 'message.new',
+      params: { who: 'Charlie', link: '/farms/messages/c1' },
+      groupKey: 'conversation:c1',
+    });
+    expect(await unread(user)).toMatchObject({
+      notifications: 1,
+      byCategory: { social: 1, messages: 1 },
+    });
   });
 
   it('is private: nobody can read, mark or delete another user’s notifications; anonymous is refused', async () => {

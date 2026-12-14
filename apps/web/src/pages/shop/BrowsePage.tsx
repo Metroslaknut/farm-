@@ -10,6 +10,7 @@ import { parseBahtToMinor } from '@farmplus/shared-utils';
 import { api } from '../../api';
 import { shopCategories } from '../../lib/shopCategories';
 import { Alert, Button, Checkbox, Modal, Select, TextField } from '../../components/ui';
+import { HorizontalScroller } from '../../components/layout/HorizontalScroller';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useAsync } from '../../lib/useAsync';
 import { usePageMeta } from '../../lib/usePageMeta';
@@ -240,21 +241,23 @@ export default function ShopBrowsePage() {
         </form>
       </section>
 
-      <section className="shop-widget">
-        <h2 className="shop-widget__title">{t('browse.categories')}</h2>
-        <div className="shop-widget__body shop-checklist">
-          {cats.data?.categories
-            .filter((c) => c.salesEnabled)
-            .map((c) => (
-              <Checkbox
-                key={c.key}
-                label={categoryLabel(c, locale)}
-                checked={applied.category === c.key}
-                onChange={(e) => applyNow({ category: e.target.checked ? c.key : '' })}
-              />
-            ))}
-        </div>
-      </section>
+      {!narrow && (
+        <section className="shop-widget">
+          <h2 className="shop-widget__title">{t('browse.categories')}</h2>
+          <div className="shop-widget__body shop-checklist">
+            {cats.data?.categories
+              .filter((c) => c.salesEnabled)
+              .map((c) => (
+                <Checkbox
+                  key={c.key}
+                  label={categoryLabel(c, locale)}
+                  checked={applied.category === c.key}
+                  onChange={(e) => applyNow({ category: e.target.checked ? c.key : '' })}
+                />
+              ))}
+          </div>
+        </section>
+      )}
 
       <section className="shop-widget">
         <h2 className="shop-widget__title">{t('browse.moreFilters')}</h2>
@@ -277,6 +280,26 @@ export default function ShopBrowsePage() {
 
   return (
     <div className="shop-page">
+      {narrow && (
+        <HorizontalScroller
+          label={t('browse.categories')}
+          activeKey={applied.category}
+          className="shop-category-chips"
+        >
+          {(cats.data?.categories ?? [])
+            .filter((c) => c.salesEnabled)
+            .map((c) => (
+              <button
+                key={c.key}
+                type="button"
+                aria-pressed={applied.category === c.key}
+                onClick={() => applyNow({ category: applied.category === c.key ? '' : c.key })}
+              >
+                {categoryLabel(c, locale)}
+              </button>
+            ))}
+        </HorizontalScroller>
+      )}
       <div className="shop-layout">
         {/* ───────── Sidebar (phones and tablets: a "Filters" button opens it in a sheet, staging QA Q6) ───────── */}
         {narrow ? (
@@ -305,47 +328,49 @@ export default function ShopBrowsePage() {
             <span role="status" className="shop-bar__count">
               {data ? t('browse.showing', { count: data.total }) : t('loading')}
             </span>
-            <div className="shop-bar__tools">
-              {narrow && (
-                <Button
-                  className="shop-bar__filters"
-                  aria-haspopup="dialog"
-                  onClick={() => setFiltersOpen(true)}
+            <HorizontalScroller label={t('browse.filterAria')} className="shop-toolbar-scroller">
+              <div className="shop-bar__tools">
+                {narrow && (
+                  <Button
+                    className="shop-bar__filters"
+                    aria-haspopup="dialog"
+                    onClick={() => setFiltersOpen(true)}
+                  >
+                    {activeCount
+                      ? t('browse.filtersCount', { count: activeCount })
+                      : t('browse.filters')}
+                  </Button>
+                )}
+                <TextField
+                  label={t('browse.search')}
+                  value={draft.q}
+                  onChange={(e) => setDraft({ ...draft, q: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') applyNow({ q: draft.q });
+                  }}
+                />
+                <Select
+                  label={t('browse.sortBy')}
+                  value={applied.sort}
+                  onChange={(e) => applyNow({ sort: e.target.value as ProductSort })}
                 >
-                  {activeCount
-                    ? t('browse.filtersCount', { count: activeCount })
-                    : t('browse.filters')}
-                </Button>
-              )}
-              <TextField
-                label={t('browse.search')}
-                value={draft.q}
-                onChange={(e) => setDraft({ ...draft, q: e.target.value })}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') applyNow({ q: draft.q });
-                }}
-              />
-              <Select
-                label={t('browse.sortBy')}
-                value={applied.sort}
-                onChange={(e) => applyNow({ sort: e.target.value as ProductSort })}
-              >
-                {PRODUCT_SORTS.map((s) => (
-                  <option key={s} value={s}>
-                    {t(`sort.${s}`)}
-                  </option>
-                ))}
-              </Select>
-              <ViewToggle
-                view={view}
-                onChange={setView}
-                labels={{
-                  group: t('browse.viewAria'),
-                  grid: t('browse.gridView'),
-                  list: t('browse.listView'),
-                }}
-              />
-            </div>
+                  {PRODUCT_SORTS.map((s) => (
+                    <option key={s} value={s}>
+                      {t(`sort.${s}`)}
+                    </option>
+                  ))}
+                </Select>
+                <ViewToggle
+                  view={view}
+                  onChange={setView}
+                  labels={{
+                    group: t('browse.viewAria'),
+                    grid: t('browse.gridView'),
+                    list: t('browse.listView'),
+                  }}
+                />
+              </div>
+            </HorizontalScroller>
           </div>
 
           {list.error && <Alert tone="danger">{list.error}</Alert>}

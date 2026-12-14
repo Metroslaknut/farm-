@@ -2,7 +2,7 @@ import type { Types } from 'mongoose';
 import type { Actor } from '../../context';
 import { notFound } from '../../lib/errors';
 import { Follow, Media, Post, type MediaDoc } from '../../models';
-import { loadVisiblePost } from '../community/posts.service';
+import { visiblePostForUser } from '../community/posts.service';
 
 /** True when `viewerId` may see a published video of `ownerId` with this visibility. */
 export async function mayViewVisibility(
@@ -21,15 +21,23 @@ export async function mayViewVisibility(
  * everyone else needs: published, finished processing, and the visibility rule. Anything else is a plain 404.
  */
 export async function loadVisibleVideo(actor: Actor, id: Types.ObjectId): Promise<MediaDoc> {
+  const video = await visibleVideoForUser(actor.userId, id);
+  if (!video) throw notFound('Video not found');
+  return video;
+}
+
+/** Reuses video and attached-post visibility rules for notification recipients. */
+export async function visibleVideoForUser(
+  viewerId: string,
+  id: Types.ObjectId,
+): Promise<MediaDoc | null> {
   const video = await Media.findById(id);
-  if (!video || video.status === 'deleted') throw notFound('Video not found');
-  if (String(video.ownerId) === actor.userId) return video;
-  if (video.status !== 'published' || video.processing.state !== 'ready')
-    throw notFound('Video not found');
-  if (!(await mayViewVisibility(actor.userId, video.ownerId, video.visibility)))
-    throw notFound('Video not found');
+  if (!video || video.status === 'deleted') return null;
+  if (String(video.ownerId) === viewerId) return video;
+  if (video.status !== 'published' || video.processing.state !== 'ready') return null;
+  if (!(await mayViewVisibility(viewerId, video.ownerId, video.visibility))) return null;
   const post = await Post.findOne({ 'media.mediaId': video._id }).select('_id');
-  if (post) await loadVisiblePost(actor, post._id);
+  if (post && !(await visiblePostForUser(viewerId, post._id))) return null;
   return video;
 }
 

@@ -251,7 +251,7 @@ describe('site header and footer', () => {
   it('the footer links only to pages that exist', () => {
     renderAs(<SiteFooter />, { route: '/' });
     const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href'));
-    expect(hrefs).toContain('/market/orders');
+    expect(hrefs).toContain('/farms/orders');
     for (const href of hrefs)
       expect(href).toMatch(/^\/(shop|market|farms|community|videos|live|messages|help)/);
   });
@@ -346,7 +346,7 @@ describe('language switch (TH | EN)', () => {
     act(() => setLocale('en'));
     expect(screen.getByRole('navigation', { name: 'For sellers' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'My orders' }).getAttribute('href')).toBe(
-      '/market/orders',
+      '/farms/orders',
     );
   });
 });

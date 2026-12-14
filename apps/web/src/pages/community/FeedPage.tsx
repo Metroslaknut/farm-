@@ -4,6 +4,7 @@ import type { FeedScope, LiveDTO, PostDTO } from '@farmplus/shared-types';
 import { api } from '../../api';
 import { Alert, Button } from '../../components/ui';
 import { Icon } from '../../components/layout/Icon';
+import { HorizontalScroller } from '../../components/layout/HorizontalScroller';
 import { useAuth } from '../../auth/AuthContext';
 import { SignInPrompt } from '../../components/auth/SignInPrompt';
 import { buttonClass } from '../../components/ui/Button';
@@ -153,33 +154,35 @@ export default function FeedPage() {
             </label>
           </form>
           <nav className="community-feed__menu" aria-label={t('side.menu')}>
-            {side.map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                aria-label={item.aria}
-                aria-current={here === item.to ? 'page' : undefined}
+            <HorizontalScroller label={t('side.menu')} activeKey={here}>
+              {side.map((item) => (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  aria-label={item.aria}
+                  aria-current={here === item.to ? 'page' : undefined}
+                >
+                  <span aria-hidden="true">{item.icon}</span> {item.label}
+                </Link>
+              ))}
+              <button
+                type="button"
+                className="community-feed__live"
+                onClick={goLive}
+                aria-label={
+                  liveItems.length
+                    ? t('side.liveCount', { count: liveItems.length })
+                    : t('side.liveFull')
+                }
               >
-                <span aria-hidden="true">{item.icon}</span> {item.label}
-              </Link>
-            ))}
-            <button
-              type="button"
-              className="community-feed__live"
-              onClick={goLive}
-              aria-label={
-                liveItems.length
-                  ? t('side.liveCount', { count: liveItems.length })
-                  : t('side.liveFull')
-              }
-            >
-              <span aria-hidden="true">🔴</span> {t('side.live')}
-              {liveItems.length > 0 && (
-                <span className="community-feed__live-count" aria-hidden="true">
-                  {liveItems.length > 9 ? '9+' : liveItems.length}
-                </span>
-              )}
-            </button>
+                <span aria-hidden="true">🔴</span> {t('side.live')}
+                {liveItems.length > 0 && (
+                  <span className="community-feed__live-count" aria-hidden="true">
+                    {liveItems.length > 9 ? '9+' : liveItems.length}
+                  </span>
+                )}
+              </button>
+            </HorizontalScroller>
           </nav>
         </div>
         <StoryCarousel />

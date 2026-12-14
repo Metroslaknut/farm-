@@ -8,6 +8,7 @@ import {
   User,
   UserRole,
   VerificationToken,
+  Notification,
 } from '../src/models';
 import {
   FORGOT_PASSWORD_RESPONSE_MS,
@@ -107,6 +108,24 @@ describe('registration', () => {
 });
 
 describe('login', () => {
+  it('creates a protected notification once for each previously unseen user-agent', async () => {
+    const user = await createUser(h.app);
+    const loginFrom = (userAgent: string) =>
+      api()
+        .post('/api/v1/auth/login')
+        .set('User-Agent', userAgent)
+        .send({ identifier: user.email, password: PASSWORD });
+    expect((await loginFrom('FarmPlus test device A')).status).toBe(200);
+    expect((await loginFrom('FarmPlus test device A')).status).toBe(200);
+    expect((await loginFrom('FarmPlus test device B')).status).toBe(200);
+    expect(
+      await Notification.countDocuments({
+        userId: user.id,
+        type: 'moderation.new_device_login',
+      }),
+    ).toBe(2);
+  });
+
   it('returns tokens, and the access token authenticates', async () => {
     const s = await createUser(h.app);
     const me = await api().get('/api/v1/auth/me').set(s.auth);
