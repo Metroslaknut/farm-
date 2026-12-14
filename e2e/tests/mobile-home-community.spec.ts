@@ -137,7 +137,11 @@ test.describe('community, desktop (1440 × 900)', () => {
       page.evaluate(() => {
         const header = document.querySelector('header.site-header')!.getBoundingClientRect();
         const right = document.querySelector('.community-feed__right')!.getBoundingClientRect();
-        return [Math.round(right.top - header.bottom), Math.round(right.bottom - innerHeight)];
+        // `+ 0` turns -0 into 0: a sub-pixel scroll offset rounds to -0, and toEqual tells them apart.
+        return [
+          Math.round(right.top - header.bottom) + 0,
+          Math.round(right.bottom - innerHeight) + 0,
+        ];
       });
     expect(await fits()).toEqual([0, 0]);
     await page.mouse.wheel(0, 600);
