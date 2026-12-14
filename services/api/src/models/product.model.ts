@@ -26,7 +26,8 @@ export interface ProductAttrs {
   priceMinor: number;
   promotion?: { priceMinor: number; startsAt: Date; endsAt: Date } | null;
   specs: { name: string; value: string }[];
-  photos: { url: string; caption?: string | null }[];
+  /** `thumbUrl`: the 400 px copy of a photo uploaded from the seller's device (links have none). */
+  photos: { url: string; caption?: string | null; thumbUrl?: string }[];
   deliveryOptions: DeliveryOption[];
   shipping?: ShippingConfig | null;
   minOrderQty: number;

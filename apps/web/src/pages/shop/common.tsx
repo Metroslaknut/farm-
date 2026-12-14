@@ -9,6 +9,7 @@ import type {
 import { formatBaht, localName } from '@farmplus/shared-utils';
 import { Badge, type Tone } from '../../components/ui';
 import { useLocale, useT, type Translate } from '../../i18n';
+import { ProductImage } from './ProductImage';
 
 export const PRODUCT_TONE: Record<ProductStatus, Tone> = {
   DRAFT: 'neutral',
@@ -94,27 +95,10 @@ export function ProductCard({ product, to }: { product: ProductDTO; to: string }
       aria-label={product.title}
       style={{ display: 'grid', gap: 'var(--ds-space-2)' }}
     >
-      {photo ? (
-        <img
-          src={photo.url}
-          alt={photo.caption ?? product.title}
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          style={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', borderRadius: 8 }}
-        />
-      ) : (
-        <div
-          style={{
-            aspectRatio: '4 / 3',
-            display: 'grid',
-            placeItems: 'center',
-            background: 'var(--ds-surface-alt, #eee)',
-            borderRadius: 8,
-          }}
-        >
-          {t('card.noPhoto')}
-        </div>
-      )}
+      <ProductImage
+        photo={photo}
+        alt={photo ? (photo.caption ?? product.title) : t('card.noPhoto')}
+      />
       <h2 style={{ margin: 0, fontSize: '1.05rem' }}>
         <Link to={to}>{product.title}</Link>
       </h2>

@@ -102,6 +102,22 @@ export function imageFor(key: string, index: number): string {
   if (list.length > 0) return list[index % list.length]!.url;
   return `https://placehold.co/640x480/png?text=${encodeURIComponent(key.replace(/^[a-z]+:/, ''))}`;
 }
+/**
+ * Caption with the photo credit Commons licences ask for (author, licence, source), e.g.
+ * "อาหารไก่ไข่ — ภาพ: Dinesh Valke · CC BY-SA 2.0 · Wikimedia Commons". Placeholder images get the caption alone;
+ * with no author on Commons the file name stands in.
+ * Captions are capped at 200 characters (the product/animal caption limit).
+ */
+export function withCredit(caption: string, url: string): string {
+  const image = Object.values(IMAGES)
+    .flat()
+    .find((i) => i.url === url);
+  if (!image) return caption;
+  // No author on Commons: the file name still identifies the work and where its licence is.
+  const by = image.author ?? image.title.replace(/^File:/, '');
+  const credit = [by, image.license, 'Wikimedia Commons'].filter(Boolean).join(' · ');
+  return `${caption} — ภาพ: ${credit}`.slice(0, 200);
+}
 const avatarFor = (code: string) =>
   `https://placehold.co/256x256/2e7d32/ffffff/png?text=${encodeURIComponent(code)}`;
 
@@ -363,7 +379,12 @@ async function seedShopProducts(
               }
             : null,
         specs: [{ name: 'กลุ่มสินค้า', value: group.label }, ...t.specs],
-        photos: [{ url: imageFor(t.image, shopIndex + j), caption: t.title }],
+        photos: [
+          {
+            url: imageFor(t.image, shopIndex + j),
+            caption: withCredit(t.title, imageFor(t.image, shopIndex + j)),
+          },
+        ],
         deliveryOptions: ['pickup'],
         shipping: null,
         minOrderQty: 1,
@@ -585,7 +606,7 @@ async function seedFarmAnimals(
             kind: 'photo',
             url: plan.photo,
             mimeType: 'image/jpeg',
-            caption: `${plan.type.nameTh}พันธุ์${plan.breed.nameTh}`,
+            caption: withCredit(`${plan.type.nameTh}พันธุ์${plan.breed.nameTh}`, plan.photo),
             uploadedBy: ownerId,
             uploadedAt: createdAt,
           },
