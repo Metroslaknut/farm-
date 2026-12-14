@@ -29,6 +29,8 @@ import { escapeRegex, isModerator, isOnSellingTeam } from '../marketplace/common
 import { getBooleanSetting } from '../settings/settings.service';
 import { assertCategoryOpen, assertContentAllowed, loadCategory } from './compliance';
 import { recordInitialStock } from './inventory.service';
+import type { PhotoStorage } from '../animals/photo-storage';
+import { assertProductPhotosUsable, claimProductPhotos, storedPhotoKey } from './photos.service';
 
 type By = 'seller' | 'moderator' | 'system';
 const err = (status: number, code: string, message: string, path?: string) =>
@@ -120,7 +122,7 @@ export async function toProductDTOs(
       effectivePriceMinor: price.priceMinor,
       onSale: price.onSale,
       specs: p.specs,
-      photos: p.photos.map((x) => ({ url: x.url, caption: x.caption ?? null })),
+      photos: p.photos.map(photoDoc),
       deliveryOptions: p.deliveryOptions,
       ...(mine || p.deliveryOptions.includes('delivery') ? { shipping: p.shipping ?? null } : {}),
       minOrderQty: p.minOrderQty,
@@ -243,14 +245,35 @@ async function assertMaySell(actor: Actor): Promise<void> {
     );
 }
 
-function checkPhotos(photos: { url: string }[], policy: MediaPolicy): void {
+type PhotoInput = {
+  url: string;
+  caption?: string | null | undefined;
+  thumbUrl?: string | undefined;
+};
+
+/** Stored shape of a photo; `thumbUrl` (the 400 px copy of an uploaded photo) only when there is one. */
+const photoDoc = (p: PhotoInput) => ({
+  url: p.url,
+  caption: p.caption ?? null,
+  ...(p.thumbUrl ? { thumbUrl: p.thumbUrl } : {}),
+});
+
+/** Links must come from an allowed media host; photos uploaded to this API are checked by `assertProductPhotosUsable`. */
+function checkPhotos(
+  photos: PhotoInput[],
+  policy: MediaPolicy,
+  storage: PhotoStorage | null,
+): void {
   const seen = new Set<string>();
   photos.forEach((p, i) => {
-    assertMediaUrlAllowed(p.url, policy);
+    for (const url of [p.url, ...(p.thumbUrl ? [p.thumbUrl] : [])])
+      if (!storedPhotoKey(url, storage)) assertMediaUrlAllowed(url, policy);
     if (seen.has(p.url)) throw invalid(`photos.${i}.url`, 'This photo is added twice');
     seen.add(p.url);
   });
 }
+const photoUrls = (photos: PhotoInput[]) =>
+  photos.flatMap((p) => [p.url, ...(p.thumbUrl ? [p.thumbUrl] : [])]);
 
 const promotionDoc = (
   p: { priceMinor: number; startsAt: string; endsAt: string } | null | undefined,
@@ -271,13 +294,15 @@ export async function createProduct(
   access: FarmAccess,
   input: CreateProductInput,
   policy: MediaPolicy,
+  storage: PhotoStorage | null = null,
 ): Promise<ProductDTO> {
   requireFarmPermission(access, 'listings.manage');
   assertFarmActive(access);
   await assertMaySell(actor);
   const cat = await loadCategory(input.categoryKey);
   assertCategoryOpen(cat);
-  checkPhotos(input.photos, policy);
+  checkPhotos(input.photos, policy, storage);
+  const photoKeys = await assertProductPhotosUsable(access, null, photoUrls(input.photos), storage);
   await assertContentAllowed(
     cat,
     {
@@ -304,7 +329,7 @@ export async function createProduct(
       priceMinor: input.priceMinor,
       promotion: promotionDoc(input.promotion),
       specs: input.specs,
-      photos: input.photos.map((p) => ({ url: p.url, caption: p.caption ?? null })),
+      photos: input.photos.map(photoDoc),
       deliveryOptions: input.deliveryOptions,
       shipping: input.shipping ?? null,
       minOrderQty: input.minOrderQty,
@@ -327,6 +352,7 @@ export async function createProduct(
       throw err(409, 'SKU_TAKEN', 'Another product of this farm already uses that SKU', 'sku');
     throw error;
   }
+  await claimProductPhotos(access, doc._id, photoKeys);
   await recordInitialStock(doc, actor.userId);
   await audit(actor, 'product.created', doc);
   return (await toProductDTOs(actor, [doc], { sellerView: true }))[0]!;
@@ -384,6 +410,7 @@ export async function updateProduct(
   id: Types.ObjectId,
   input: UpdateProductInput,
   policy: MediaPolicy,
+  storage: PhotoStorage | null = null,
 ): Promise<ProductDTO> {
   requireFarmPermission(access, 'listings.manage');
   assertFarmActive(access);
@@ -403,7 +430,7 @@ export async function updateProduct(
   if (material) {
     const cat = await loadCategory(next.categoryKey);
     if (input.categoryKey !== undefined) assertCategoryOpen(cat);
-    if (input.photos) checkPhotos(input.photos, policy);
+    if (input.photos) checkPhotos(input.photos, policy, storage);
     await assertContentAllowed(
       cat,
       {
@@ -441,8 +468,10 @@ export async function updateProduct(
   assign('priceMinor', input.priceMinor);
   if (input.promotion !== undefined) set['promotion'] = promotionDoc(input.promotion);
   assign('specs', input.specs);
-  if (input.photos)
-    set['photos'] = input.photos.map((x) => ({ url: x.url, caption: x.caption ?? null }));
+  const photoKeys = input.photos
+    ? await assertProductPhotosUsable(access, p._id, photoUrls(input.photos), storage)
+    : null;
+  if (input.photos) set['photos'] = input.photos.map(photoDoc);
   assign('deliveryOptions', input.deliveryOptions);
   assign('shipping', input.shipping);
   assign('minOrderQty', input.minOrderQty);
@@ -480,6 +509,7 @@ export async function updateProduct(
   }
   if (!updated)
     throw err(409, 'STATE_CHANGED', 'This product was just changed: reload and try again');
+  if (photoKeys) await claimProductPhotos(access, p._id, photoKeys);
   if (backToReview)
     updated = await move(updated, 'PENDING_REVIEW', 'system', actor.userId, {
       type: 'material_edit',

@@ -222,7 +222,15 @@ export default defineMessages({
     'form.addSpec': 'เพิ่มข้อมูลจำเพาะ',
     'form.cardPhotos': 'รูปภาพ',
     'form.photoLink': 'ลิงก์รูปภาพ {n} (https)',
-    'form.addPhoto': 'เพิ่มรูปภาพ',
+    'form.addPhoto': 'เพิ่มลิงก์รูปภาพ',
+    'form.uploadPhotos': 'อัปโหลดรูปจากเครื่อง',
+    'form.uploadingPhoto': 'กำลังอัปโหลด {done}/{total}…',
+    'form.uploadPhotosHint':
+      'JPEG, PNG หรือ WebP ไม่เกิน {max} รูป ระบบย่อรูปให้อัตโนมัติก่อนอัปโหลด',
+    'form.uploadedPhoto': 'รูปที่อัปโหลด {n}',
+    'form.photoSkipped':
+      'บางไฟล์ไม่ได้อัปโหลด: รับเฉพาะรูป JPEG, PNG หรือ WebP และไม่เกิน {max} รูป',
+    'form.photoUploadFailed': 'อัปโหลดรูปไม่สำเร็จ: {error}',
     'form.cardDelivery': 'การรับและจัดส่งสินค้า',
     'form.pickup': 'ผู้ซื้อมารับสินค้าเองได้',
     'form.delivery': 'ฉันจัดส่งให้',
@@ -494,7 +502,15 @@ export default defineMessages({
     'form.addSpec': 'Add specification',
     'form.cardPhotos': 'Photos',
     'form.photoLink': 'Photo {n} link (https)',
-    'form.addPhoto': 'Add photo',
+    'form.addPhoto': 'Add photo link',
+    'form.uploadPhotos': 'Upload photos from this device',
+    'form.uploadingPhoto': 'Uploading {done}/{total}…',
+    'form.uploadPhotosHint':
+      'JPEG, PNG or WebP, up to {max} photos. Photos are resized automatically before upload',
+    'form.uploadedPhoto': 'Uploaded photo {n}',
+    'form.photoSkipped':
+      'Some files were not uploaded: only JPEG, PNG or WebP photos, up to {max} in total',
+    'form.photoUploadFailed': 'The photo could not be uploaded: {error}',
     'form.cardDelivery': 'Pickup and delivery',
     'form.pickup': 'Buyers can collect it',
     'form.delivery': 'I deliver',

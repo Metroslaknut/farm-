@@ -320,6 +320,7 @@ POST /api/v1/farms/:farmId/products/:id/pause
 POST /api/v1/farms/:farmId/products/:id/resume
 POST /api/v1/farms/:farmId/products/:id/stock
 POST /api/v1/farms/:farmId/products/:id/submit
+POST /api/v1/farms/:farmId/products/photos
 POST /api/v1/farms/:farmId/restore
 POST /api/v1/farms/:farmId/weights
 POST /api/v1/farms/:farmId/weights/:id/attachments

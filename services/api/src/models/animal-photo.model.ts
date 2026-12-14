@@ -18,6 +18,12 @@ export interface AnimalPhotoAttrs {
   communityExpiresAt?: Date | null;
   /** Set when the photo was uploaded for a breeding record (it is then filed under the record's dam). */
   breedingRecordId?: Types.ObjectId | null;
+  /**
+   * Product photos (shop): uploaded under the farm (`farmId`) before the product is saved, so `productId` is null and
+   * `productExpiresAt` set until a product claims it; unclaimed or released uploads are deleted by the media cleanup.
+   */
+  productId?: Types.ObjectId | null;
+  productExpiresAt?: Date | null;
   uploadedBy: Types.ObjectId;
   mimeType: string;
   sizeBytes: number;
@@ -36,6 +42,8 @@ const schema = new Schema<AnimalPhotoAttrs>(
     communityStoryId: { type: Schema.Types.ObjectId, default: null, index: true },
     communityExpiresAt: { type: Date, default: null },
     breedingRecordId: { type: Schema.Types.ObjectId, default: null },
+    productId: { type: Schema.Types.ObjectId, default: null },
+    productExpiresAt: { type: Date, default: null },
     uploadedBy: { type: Schema.Types.ObjectId, required: true },
     mimeType: { type: String, required: true },
     sizeBytes: { type: Number, required: true },
@@ -48,6 +56,11 @@ const schema = new Schema<AnimalPhotoAttrs>(
 schema.index(
   { communityExpiresAt: 1 },
   { partialFilterExpression: { communityExpiresAt: { $type: 'date' } } },
+);
+
+schema.index(
+  { productExpiresAt: 1 },
+  { partialFilterExpression: { productExpiresAt: { $type: 'date' } } },
 );
 
 export type AnimalPhotoDoc = HydratedDocument<AnimalPhotoAttrs>;

@@ -27,6 +27,10 @@ export default defineMessages({
     'tip.first-animal.body':
       'ฟาร์มนี้ยังไม่มีสัตว์ เพิ่มสัตว์เพื่อเริ่มบันทึกน้ำหนัก สุขภาพ และการให้อาหาร',
     'tip.first-animal.action': 'เพิ่มสัตว์',
+    'tip.no-animals-on-farm.title': 'ตอนนี้ไม่มีสัตว์ที่กำลังเลี้ยง',
+    'tip.no-animals-on-farm.body':
+      'สัตว์ของฟาร์มนี้ขาย ย้าย หรือเก็บถาวรหมดแล้ว ประวัติเดิมยังอยู่ เพิ่มสัตว์ใหม่เพื่อเริ่มบันทึกต่อ',
+    'tip.no-animals-on-farm.action': 'เพิ่มสัตว์',
     'tip.weigh-overdue.title': 'สัตว์ {count} ตัวยังไม่ได้ชั่งน้ำหนัก',
     'tip.weigh-overdue.body':
       'ไม่มีการชั่งน้ำหนักในช่วง {days} วันที่ผ่านมา ชั่งน้ำหนักเพื่อติดตามการเจริญเติบโต',
@@ -176,6 +180,10 @@ export default defineMessages({
     'tip.first-animal.body':
       'This farm has no animals yet. Add one to start recording weight, health and feeding',
     'tip.first-animal.action': 'Add an animal',
+    'tip.no-animals-on-farm.title': 'No animals on the farm right now',
+    'tip.no-animals-on-farm.body':
+      'Every animal of this farm was sold, moved or archived; their history is kept. Add an animal to start recording again',
+    'tip.no-animals-on-farm.action': 'Add an animal',
     'tip.weigh-overdue.title': '{count} animals have not been weighed',
     'tip.weigh-overdue.body':
       'No weighing in the last {days} days. Weigh them to follow their growth',

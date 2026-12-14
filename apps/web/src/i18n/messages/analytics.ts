@@ -468,10 +468,10 @@ export default defineMessages({
     'def.farm.growth.animalsWeighed.includes': 'เหมือนกับการชั่งน้ำหนัก',
     'def.farm.growth.animalsWeighed.excludes': 'บันทึกที่ยกเลิก',
     'def.farm.growth.animalsWithGainEstimate.definition':
-      'สัตว์ที่ชั่งน้ำหนักอย่างน้อยสองครั้ง ห่างกันหนึ่งสัปดาห์ขึ้นไป ในช่วงวันที่เลือก',
+      'สัตว์ที่ยังอยู่ในฟาร์ม (กำลังเลี้ยงหรือประกาศขาย ไม่ถูกเก็บถาวร) ที่ชั่งน้ำหนักอย่างน้อยสองครั้ง ห่างกันหนึ่งสัปดาห์ขึ้นไป ในช่วงวันที่เลือก',
     'def.farm.growth.animalsWithGainEstimate.includes': 'ตามที่กล่าวข้างต้น',
     'def.farm.growth.animalsWithGainEstimate.excludes':
-      'สัตว์ที่ชั่งน้ำหนักครั้งเดียว หรือชั่งห่างกันไม่ถึง 7 วัน',
+      'สัตว์ที่ชั่งน้ำหนักครั้งเดียว หรือชั่งห่างกันไม่ถึง 7 วัน และสัตว์ที่ขาย ตาย ย้ายออก สูญหาย หรือเก็บถาวรแล้ว',
     'def.farm.growth.animalsWithGainEstimate.caveats':
       'การชั่งที่ห่างกันน้อยกว่านี้ ส่วนใหญ่เป็นความคลาดเคลื่อนจากการวัด',
     'def.farm.growth.averageDailyGainG.definition':
@@ -1094,10 +1094,10 @@ export default defineMessages({
     'def.farm.growth.animalsWeighed.includes': 'Same as weighings.',
     'def.farm.growth.animalsWeighed.excludes': 'Voided records.',
     'def.farm.growth.animalsWithGainEstimate.definition':
-      'Animals weighed at least twice, a week or more apart, inside the dates.',
+      'Animals still on the farm (active or for sale, not archived) weighed at least twice, a week or more apart, inside the dates.',
     'def.farm.growth.animalsWithGainEstimate.includes': 'As above.',
     'def.farm.growth.animalsWithGainEstimate.excludes':
-      'Animals with a single weighing or weighings closer than 7 days.',
+      'Animals with a single weighing or weighings closer than 7 days; sold, deceased, transferred, lost or archived animals.',
     'def.farm.growth.animalsWithGainEstimate.caveats':
       'Closer readings are mostly measurement noise.',
     'def.farm.growth.averageDailyGainG.definition':
