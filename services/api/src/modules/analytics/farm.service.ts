@@ -21,6 +21,7 @@ import {
   Product,
   WeightRecord,
 } from '../../models';
+import { ON_FARM_STATUSES, onFarmAnimalFilter } from '../animals/on-farm';
 import type { FarmAccess } from '../farms/farm-access';
 import { getNumberSetting } from '../settings/settings.service';
 import { reportCache } from './cache';
@@ -172,7 +173,7 @@ async function animals(c: FarmCtx): Promise<DashboardSection> {
     ]);
   const total = rows.reduce((a, r) => a + r.n, 0);
   const onFarm = rows
-    .filter((r) => r._id.s === 'active' || r._id.s === 'for_sale')
+    .filter((r) => (ON_FARM_STATUSES as readonly string[]).includes(r._id.s))
     .reduce((a, r) => a + r.n, 0);
   return section({
     metrics: { animalsOnFarm: onFarm, totalRecorded: total },
@@ -227,7 +228,7 @@ async function growth(c: FarmCtx): Promise<DashboardSection> {
       { $group: { _id: bucket('$weighedOn', c.range.granularity), v: { $sum: 1 } } },
     ]),
   ]);
-  const gains = perAnimal
+  const candidates = perAnimal
     .map((a) => ({
       id: a._id,
       days: Math.floor((a.lastOn.getTime() - a.firstOn.getTime()) / DAY),
@@ -235,12 +236,17 @@ async function growth(c: FarmCtx): Promise<DashboardSection> {
     }))
     .filter((x) => x.a.n >= 2 && x.days >= 7)
     .map((x) => ({ ...x, adg: ((x.a.lastKg - x.a.firstKg) / x.days) * 1000 }));
+  // Gains (the "best growers" list and the average) are about the animals still on the farm, like every other
+  // animal figure on the page; sold/dead/archived animals' weighings still count as weighings done.
   const codes = new Map(
-    (await Animal.find({ _id: { $in: gains.map((g) => g.id) } }).select('animalCode')).map((a) => [
-      String(a._id),
-      a.animalCode,
-    ]),
+    (
+      await Animal.find({
+        ...onFarmAnimalFilter(c.farmId),
+        _id: { $in: candidates.map((g) => g.id) },
+      }).select('animalCode')
+    ).map((a) => [String(a._id), a.animalCode]),
   );
+  const gains = candidates.filter((g) => codes.has(String(g.id)));
   const mean = gains.length
     ? Math.round((gains.reduce((a, g) => a + g.adg, 0) / gains.length) * 10) / 10
     : null;
@@ -255,7 +261,15 @@ async function growth(c: FarmCtx): Promise<DashboardSection> {
     },
     tables: {
       gainByAnimal: {
-        columns: ['Animal', 'First kg', 'Latest kg', 'Days', 'Average daily gain (g/day)'],
+        columns: [
+          'Animal',
+          'First kg',
+          'Latest kg',
+          'Days',
+          'Average daily gain (g/day)',
+          'First weighed',
+          'Latest weighed',
+        ],
         rows: gains
           .sort((a, b) => b.adg - a.adg)
           .slice(0, 50)
@@ -265,6 +279,8 @@ async function growth(c: FarmCtx): Promise<DashboardSection> {
             g.a.lastKg,
             g.days,
             Math.round(g.adg),
+            bangkokDay(g.a.firstOn),
+            bangkokDay(g.a.lastOn),
           ]),
       },
     },

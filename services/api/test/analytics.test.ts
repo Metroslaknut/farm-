@@ -535,7 +535,8 @@ describe('farm dashboard: every metric reconciles with the source records', () =
     });
     expect(raw).toBe(5);
     const table = (await dash(fx.owner)).body.sections.growth.tables.gainByAnimal.rows;
-    expect(table).toEqual([['B1', 300, 330, 30, 1000]]);
+    const day = expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/);
+    expect(table).toEqual([['B1', 300, 330, 30, 1000, day, day]]); // + first / latest weighing day
   });
 
   it('health: counts by type, voided and out-of-range records left out, running withdrawals and due vaccinations counted from "now"', async () => {

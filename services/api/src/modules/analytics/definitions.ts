@@ -72,10 +72,12 @@ export const DEFINITIONS: MetricDefinition[] = [
     timeBasis: R,
   }),
   def('farm', 'growth', 'animalsWithGainEstimate', 'Animals with a gain estimate', 'count', {
-    definition: 'Animals weighed at least twice, a week or more apart, inside the dates.',
-    formula: 'count(animals with ≥2 weighings and last date − first date ≥ 7 days)',
+    definition:
+      'Animals still on the farm (active or for sale, not archived) weighed at least twice, a week or more apart, inside the dates.',
+    formula: 'count(on-farm animals with ≥2 weighings and last date − first date ≥ 7 days)',
     includes: 'As above.',
-    excludes: 'Animals with a single weighing or weighings closer than 7 days.',
+    excludes:
+      'Animals with a single weighing or weighings closer than 7 days; sold, deceased, transferred, lost or archived animals.',
     source: 'weight_records',
     caveats: 'Closer readings are mostly measurement noise.',
     timeBasis: R,

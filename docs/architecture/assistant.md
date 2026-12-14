@@ -127,7 +127,8 @@ is not built: the web words every tip from its TH/EN catalog by rule, so nothing
 | ----------------------------------------------------- | ------------------------------------------------------------------------------------------- | ---------------------------- |
 | `create-farm`                                         | no farm, may create one                                                                     | the person                   |
 | `owner-request` / `owner-request-pending`             | no farm, may not create one; reason when refused / request under review                     | the person                   |
-| `first-animal`                                        | farm has no animals on it                                                                   | members with `animals.write` |
+| `first-animal`                                        | farm never had an animal (none, archived ones included)                                     | members with `animals.write` |
+| `no-animals-on-farm`                                  | farm had animals but none is on it now (all sold, moved, dead, lost or archived)            | members with `animals.write` |
 | `weigh-overdue`                                       | animals not weighed in `farms.growthCheckDays` (existing dashboard figure)                  | members with `records.read`  |
 | `growth-outside`                                      | latest weight outside the growth criterion (existing figure)                                | members with `records.read`  |
 | `withdrawal`                                          | animals on the farm with a health record whose `withdrawalEndsOn` is today or later         | members with `records.read`  |
