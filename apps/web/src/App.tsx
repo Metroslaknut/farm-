@@ -4,6 +4,7 @@ import type { CursorPage, ListingDTO, Page, PostDTO, ProductDTO } from '@farmplu
 import { formatDate } from '@farmplus/i18n';
 import { formatBaht, localName } from '@farmplus/shared-utils';
 import { api } from './api';
+import { apiFileUrl } from './lib/fileUrl';
 import { shopCategories } from './lib/shopCategories';
 import { AuthContext } from './auth/AuthContext';
 import { Icon, type IconName } from './components/layout/Icon';
@@ -564,11 +565,14 @@ function Loaded<T extends { items: unknown[] }>({
 
 function Thumb({
   url,
+  thumbUrl,
   alt,
   icon,
   to,
 }: {
   url: string | undefined;
+  /** 400 px copy of an uploaded product photo: cards then load it instead of the 800 px one. */
+  thumbUrl?: string | undefined;
   alt: string;
   icon: IconName;
   to?: string;
@@ -578,9 +582,14 @@ function Thumb({
   const inner =
     url && !broken ? (
       <img
-        src={url}
+        src={apiFileUrl(url)}
+        srcSet={thumbUrl ? `${apiFileUrl(thumbUrl)} 400w, ${apiFileUrl(url)} 800w` : undefined}
+        sizes={thumbUrl ? '(min-width: 1024px) 20vw, 50vw' : undefined}
         alt={alt}
+        width={800}
+        height={600}
         loading="lazy"
+        decoding="async"
         referrerPolicy="no-referrer"
         onError={() => setBroken(true)}
       />
@@ -605,7 +614,13 @@ function StoreProductCard({ product: p }: { product: ProductDTO }) {
   const to = `/shop/product/${p.id}`;
   return (
     <article className="home-card" aria-label={p.title}>
-      <Thumb url={p.photos[0]?.url} alt={p.photos[0]?.caption ?? p.title} icon="box" to={to} />
+      <Thumb
+        url={p.photos[0]?.url}
+        thumbUrl={p.photos[0]?.thumbUrl}
+        alt={p.photos[0]?.caption ?? p.title}
+        icon="box"
+        to={to}
+      />
       {off > 0 && <span className="home-badge">{t('product.discount', { percent: off })}</span>}
       <div className="home-card__body">
         <h3>

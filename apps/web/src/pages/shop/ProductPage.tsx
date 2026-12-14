@@ -19,6 +19,7 @@ import {
   productCategoryLabel,
   useShopT,
 } from './common';
+import { ProductImage } from './ProductImage';
 
 type ReviewPage = CursorPage<ProductReviewDTO> & {
   eligibility: { eligible: boolean; reason?: string; reviewed: boolean };
@@ -114,15 +115,25 @@ export default function ProductPage() {
               style={{ listStyle: 'none', padding: 0, display: 'grid', gap: 'var(--ds-space-2)' }}
               aria-label={t('product.photos')}
             >
-              {p.photos.map((x) => (
+              {p.photos.map((x, i) => (
                 <li key={x.url}>
-                  <img
-                    src={x.url}
-                    alt={x.caption ?? p.title}
-                    loading="lazy"
-                    referrerPolicy="no-referrer"
-                    style={{ width: '100%', borderRadius: 8 }}
-                  />
+                  <figure style={{ margin: 0 }}>
+                    <ProductImage
+                      photo={x}
+                      alt={x.caption ?? p.title}
+                      sizes="(min-width: 768px) 50vw, 100vw"
+                      eager={i === 0}
+                    />
+                    {/* A caption that says more than the title (e.g. a photo credit) is shown under the photo. */}
+                    {x.caption && x.caption !== p.title && (
+                      <figcaption
+                        className="ds-field__hint"
+                        style={{ marginTop: 'var(--ds-space-1)' }}
+                      >
+                        {x.caption}
+                      </figcaption>
+                    )}
+                  </figure>
                 </li>
               ))}
             </ul>

@@ -93,6 +93,8 @@ const rateLimitTable = (env: ApiEnv) => ({
   report: limiter(env, { windowMs: 60 * MINUTE, limit: 30 }),
   /** Video & live (Part 10). */
   upload: limiter(env, { windowMs: 60 * MINUTE, limit: 20 }),
+  /** Shop product photos: the browser sends two sizes per photo and a product holds up to 8, so 120/hour. */
+  productPhoto: limiter(env, { windowMs: 60 * MINUTE, limit: 120 }),
   view: limiter(env, { windowMs: 60 * MINUTE, limit: 1200 }),
   // Help centre "was this helpful?" (public, anonymous): enough for one reader, not for stuffing the counters.
   helpFeedback: limiter(env, { windowMs: 60 * MINUTE, limit: 30 }),
