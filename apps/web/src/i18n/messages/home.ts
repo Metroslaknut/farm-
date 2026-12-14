@@ -57,6 +57,8 @@ export default defineMessages({
 
     'cats.shopTitle': 'หมวดหมู่สินค้า',
     'cats.browseTitle': 'เลือกดูตามหมวดหมู่',
+    'cats.market': 'ตลาด{type}',
+    'cats.deals': 'สินค้าลดราคา',
 
     'deals.title': 'สินค้าลดราคา',
     'deals.more': 'ดูทั้งหมด',
@@ -65,6 +67,9 @@ export default defineMessages({
     'listings.title': 'สัตว์ประกาศขายล่าสุด',
     'listings.more': 'ดูตลาดสัตว์',
     'listings.empty': 'ยังไม่มีสัตว์ประกาศขาย',
+    'listings.emptyTitle': 'ยังไม่มีประกาศ — ลงประกาศขายสัตว์ตัวแรก',
+    'listings.emptyText': 'สัตว์ที่บันทึกไว้ในฟาร์มของคุณ ลงประกาศขายได้ในไม่กี่ขั้นตอน',
+    'listings.emptyAction': 'ลงประกาศขาย',
     'listings.negotiable': 'ต่อรองได้',
     'listings.details': 'ดูรายละเอียด',
 
@@ -143,6 +148,8 @@ export default defineMessages({
 
     'cats.shopTitle': 'Product categories',
     'cats.browseTitle': 'Browse by category',
+    'cats.market': '{type} market',
+    'cats.deals': 'On sale',
 
     'deals.title': 'Discounted products',
     'deals.more': 'See all',
@@ -151,6 +158,9 @@ export default defineMessages({
     'listings.title': 'Latest animals for sale',
     'listings.more': 'Go to the livestock market',
     'listings.empty': 'No animals for sale yet',
+    'listings.emptyTitle': 'No listings yet — list the first animal for sale',
+    'listings.emptyText': 'Animals recorded on your farm can be listed in a few steps',
+    'listings.emptyAction': 'List an animal',
     'listings.negotiable': 'Negotiable',
     'listings.details': 'View details',
 

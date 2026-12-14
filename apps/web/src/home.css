@@ -2,27 +2,30 @@
  * FARM+ home — full-width storefront bands (slider + promo tiles, category cards, features, product grids),
  * flat colours, 6px radii and #E2E2E2 hairlines. Store tokens live in components/layout/site.css.
  */
+/* One light grey canvas with white cards, and the same space between every section (48px; 32px on phones). */
 .home {
-  padding-bottom: 0;
-}
-.home-band {
-  padding-block: 40px;
-  background: var(--store-paper);
-}
-.home-band:first-child {
-  padding-top: 30px;
-}
-.home-band + .home-band:not([class*='--']) {
-  padding-top: 0;
-}
-.home-band--soft {
-  padding-block: 60px;
+  display: grid;
+  gap: 48px;
+  padding-block: 24px 48px;
   background: var(--store-soft);
 }
-.home-band--green {
-  padding-block: 50px;
-  background: var(--store-green);
-  color: var(--store-on-green);
+.home-band {
+  min-width: 0;
+}
+/* Shared card look: white, 12px corners, a soft shadow (a hairline in dark mode, where shadows do not show). */
+.home-slider,
+.home-promo,
+.home-feature,
+.home-card,
+.home-cta,
+.home-about,
+.home-empty-cta,
+.home-skeleton,
+.home-teaser {
+  border: 1px solid var(--ds-card-border);
+  border-radius: 12px;
+  background: var(--store-paper);
+  box-shadow: var(--ds-shadow-card);
 }
 
 /* ---- buttons */
@@ -51,16 +54,6 @@
   background: var(--store-green);
   color: var(--store-on-green);
 }
-.home-btn--light {
-  border-color: var(--store-on-green);
-  background: var(--store-on-green);
-  color: var(--store-green);
-}
-.home-btn--light:hover {
-  background: transparent;
-  color: var(--store-on-green);
-}
-
 /* ---- hero: slider + two promo tiles */
 .home-hero {
   display: grid;
@@ -69,23 +62,38 @@
 }
 .home-slider {
   position: relative;
-  display: flex;
-  align-items: center;
-  min-height: 460px;
-  padding: 60px clamp(28px, 6vw, 100px);
-  border-radius: var(--store-radius);
-}
-.home-slider--green {
-  background: light-dark(#e7f0dc, #1d2a14);
-}
-.home-slider--sand {
-  background: light-dark(#f4ecdf, #2a241a);
-}
-.home-slider--ink {
-  background: light-dark(#e6ebe7, #1b2220);
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  height: 360px;
+  overflow: hidden;
 }
 .home-slider__slide {
-  max-width: 640px;
+  align-self: center;
+  padding: 32px 40px 56px;
+}
+/* The picture side: the slide's photo, or its tone with a line icon until the photo exists. */
+.home-slider__media {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: color-mix(in srgb, var(--store-on-green) 80%, transparent);
+}
+.home-slider--green .home-slider__media {
+  background: linear-gradient(135deg, #84b64b, #2e4714);
+}
+.home-slider--sand .home-slider__media {
+  background: linear-gradient(135deg, #c8a46b, #5a4322);
+}
+.home-slider--ink .home-slider__media {
+  background: linear-gradient(135deg, #6b8a7a, #1b2a22);
+}
+.home-slider__media img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .home-slider__eyebrow {
   display: inline-block;
@@ -95,22 +103,23 @@
   letter-spacing: 0.02em;
 }
 .home-slider h1 {
-  margin: 12px 0 18px;
+  margin: 8px 0 12px;
   color: var(--store-ink);
-  font-size: clamp(2rem, 3.6vw, 3.5rem);
+  font-size: clamp(1.75rem, 2.6vw, 2.25rem);
   font-weight: 700;
-  line-height: 1.18;
+  line-height: 1.3;
 }
 .home-slider p {
-  margin: 0 0 34px;
+  margin: 0 0 20px;
   color: var(--store-body);
-  font-size: 1.125rem;
+  font-size: 1rem;
   line-height: 1.6;
 }
 .home-slider__controls {
   position: absolute;
-  right: 24px;
-  bottom: 24px;
+  right: 16px;
+  bottom: 16px;
+  z-index: 1;
   display: flex;
   gap: 8px;
 }
@@ -132,8 +141,8 @@
 }
 .home-slider__dots {
   position: absolute;
-  left: clamp(28px, 6vw, 100px);
-  bottom: 32px;
+  left: 40px;
+  bottom: 24px;
   display: flex;
   gap: 8px;
 }
@@ -161,14 +170,14 @@
   flex-direction: column;
   justify-content: center;
   gap: 8px;
-  padding: 36px;
-  border-radius: var(--store-radius);
+  padding: 24px 28px;
+  border-left: 4px solid var(--store-accent);
   text-decoration: none;
 }
 .home-promo strong {
-  font-size: 1.625rem;
-  font-weight: 700;
-  line-height: 1.25;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.35;
 }
 .home-promo__eyebrow {
   font-size: 0.875rem;
@@ -184,17 +193,11 @@
   font-weight: 600;
 }
 .home-promo--soft {
-  border: 1px solid var(--store-line);
-  background: var(--store-soft);
   color: var(--store-ink);
 }
 .home-promo--soft .home-promo__eyebrow,
 .home-promo--soft .home-promo__link {
   color: var(--store-green);
-}
-.home-promo--green {
-  background: var(--store-green);
-  color: var(--store-on-green);
 }
 .home-promo:hover .home-promo__link {
   text-decoration: underline;
@@ -203,28 +206,26 @@
 /* ---- section heads */
 .home-section {
   display: grid;
-  gap: 30px;
+  gap: 16px;
 }
 .home-section__head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 16px 24px;
-  padding-bottom: 18px;
-  border-bottom: 1px solid var(--store-line);
+  gap: 12px 24px;
 }
 .home-section__head h2 {
   margin: 0;
   color: var(--store-ink);
-  font-size: clamp(1.5rem, 2.2vw, 1.875rem);
-  font-weight: 700;
+  font-size: 1.25rem;
+  font-weight: 600;
 }
 .home-section__more {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   margin-left: auto;
-  color: var(--store-ink);
+  color: var(--store-green);
   font-weight: 600;
   text-decoration: none;
 }
@@ -237,47 +238,63 @@
 }
 
 /* ---- category cards */
+/* Round icons in one row: spread across on wide screens, scrolled sideways (snapping) on phones. */
 .home-cats {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 20px;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
   margin: 0;
-  padding: 0;
+  padding: 4px 2px 8px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
   list-style: none;
+}
+.home-cats li {
+  flex: 0 0 auto;
+  scroll-snap-align: start;
 }
 .home-cat {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 16px;
-  height: 161px;
-  padding: 25px 20px;
-  border: 1px solid var(--store-line);
-  border-radius: var(--store-radius);
-  background: var(--store-paper);
+  gap: 8px;
+  width: 112px;
   color: var(--store-ink);
-  font-weight: 600;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.4;
   text-align: center;
   text-decoration: none;
-  transition:
-    border-color 0.3s,
-    box-shadow 0.3s;
 }
-.home-cat svg {
-  flex: none; /* a long name must not squeeze the icon */
+.home-cat__icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border: 1px solid color-mix(in srgb, var(--store-accent) 25%, transparent);
+  border-radius: 50%;
+  background: var(--store-paper);
+  box-shadow: var(--ds-shadow-card);
   color: var(--store-accent);
+  transition:
+    border-color 0.15s,
+    transform 0.15s;
 }
-.home-cat span {
+.home-cat__label {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
 }
-.home-cat:hover {
+.home-cat:hover .home-cat__icon {
   border-color: var(--store-accent);
-  box-shadow: 0 14px 21px rgb(0 0 0 / 0.05);
+}
+@media (hover: hover) {
+  .home-cat:hover .home-cat__icon {
+    transform: translateY(-2px);
+  }
 }
 
 /* ---- features */
@@ -292,12 +309,8 @@
 .home-feature {
   display: flex;
   align-items: flex-start;
-  gap: 20px;
-  padding: 30px;
-  border: 1px solid var(--store-line);
-  border-radius: var(--store-radius);
-  background: var(--store-paper);
-  box-shadow: 0 14px 21px rgb(0 0 0 / 0.03);
+  gap: 16px;
+  padding: 20px;
 }
 .home-feature__icon {
   display: inline-grid;
@@ -310,10 +323,10 @@
   color: var(--store-green);
 }
 .home-feature h3 {
-  margin: 0 0 6px;
+  margin: 0 0 4px;
   color: var(--store-ink);
-  font-size: 1.125rem;
-  font-weight: 700;
+  font-size: 1rem;
+  font-weight: 600;
 }
 .home-feature p {
   margin: 0;
@@ -347,30 +360,26 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  padding: 15px;
-  border: 1px solid transparent;
-  border-radius: var(--store-radius);
-  background: var(--store-card);
-  transition: border-color 0.3s;
+  padding: 12px;
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
 }
-.home-band--soft .home-card {
-  border-color: var(--store-line);
-  background: var(--store-paper);
-}
-.home-card:hover {
-  border-color: var(--store-accent);
+/* Lift on hover, only where there is a hover (not on touch screens). */
+@media (hover: hover) {
+  .home-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--ds-shadow-md);
+  }
 }
 .home-thumb {
   display: grid;
   place-items: center;
-  aspect-ratio: 1 / 0.82;
+  aspect-ratio: 4 / 3;
   overflow: hidden;
-  border-radius: var(--store-radius);
-  background: var(--store-paper);
-  color: color-mix(in srgb, var(--store-body) 55%, transparent);
-}
-.home-band--soft .home-thumb {
+  border-radius: 8px;
   background: var(--store-card);
+  color: color-mix(in srgb, var(--store-body) 55%, transparent);
 }
 .home-thumb img {
   width: 100%;
@@ -552,12 +561,77 @@
   align-items: center;
   justify-content: space-between;
   gap: 24px;
+  padding: 28px 32px;
 }
 .home-cta h2,
 .home-about h2 {
   margin: 0 0 8px;
-  font-size: clamp(1.5rem, 2.2vw, 2rem);
-  font-weight: 700;
+  color: var(--store-ink);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+.home-cta p {
+  color: var(--store-body);
+}
+
+/* ---- loading skeletons (the size of a real card) and the "first listing" invitation */
+.home-skeleton {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+}
+.home-skeleton span {
+  display: block;
+  border-radius: 6px;
+  background: var(--store-card);
+  animation: home-pulse 1.4s ease-in-out infinite;
+}
+.home-skeleton__img {
+  aspect-ratio: 4 / 3;
+}
+.home-skeleton__line {
+  height: 14px;
+}
+.home-skeleton__line--short {
+  width: 55%;
+}
+@keyframes home-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+.home-empty-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 20px;
+  padding: 24px;
+  border-color: color-mix(in srgb, var(--store-accent) 30%, transparent);
+  background: color-mix(in srgb, var(--store-green) 6%, var(--store-paper));
+}
+.home-empty-cta__icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--store-paper);
+  color: var(--store-green);
+}
+.home-empty-cta h3 {
+  margin: 0 0 4px;
+  color: var(--store-ink);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.home-empty-cta p {
+  margin: 0;
+  color: var(--store-body);
+  font-size: 0.9375rem;
+}
+.home-empty-cta .home-btn {
+  margin-left: auto;
 }
 .home-cta p,
 .home-about p {
@@ -590,16 +664,42 @@
   }
 }
 @media (max-width: 767px) {
-  .home-band,
-  .home-band--soft {
-    padding-block: 32px;
+  .home {
+    gap: 32px;
+    padding-block: 16px 32px;
   }
+  /* Phones: the picture fills the slide, a dark gradient under the text keeps it readable (AA). */
   .home-slider {
-    min-height: 0;
-    padding: 32px 22px 84px;
+    grid-template-columns: 1fr;
+    height: 280px;
+  }
+  .home-slider__media {
+    position: absolute;
+    inset: 0;
+  }
+  .home-slider__media svg {
+    display: none;
+  }
+  .home-slider__slide {
+    position: relative;
+    z-index: 1;
+    align-self: end;
+    padding: 20px 20px 64px;
+    background: linear-gradient(180deg, rgb(0 0 0 / 0) 0%, rgb(0 0 0 / 0.7) 45%);
+  }
+  .home-slider h1,
+  .home-slider p,
+  .home-slider__eyebrow {
+    color: #fff;
+  }
+  .home-slider h1 {
+    font-size: 1.5rem;
+  }
+  .home-slider p {
+    display: none;
   }
   .home-slider__dots {
-    left: 22px;
+    left: 20px;
   }
   .home-hero__side,
   .home-features {
@@ -609,11 +709,25 @@
     padding: 24px;
   }
   .home-cats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-content: flex-start;
     gap: 12px;
   }
   .home-cat {
-    height: 130px;
+    width: 80px;
+    font-size: 0.875rem;
+  }
+  .home-cat__icon {
+    width: 60px;
+    height: 60px;
+  }
+  .home-cta,
+  .home-about {
+    padding: 20px;
+  }
+  .home-empty-cta .home-btn {
+    width: 100%;
+    margin-left: 0;
+    justify-content: center;
   }
   .home-feature {
     padding: 20px;
@@ -631,6 +745,10 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .home-skeleton span {
+    animation: none;
+  }
+  .home-cat__icon,
   .home-cat,
   .home-card,
   .home-btn,
@@ -682,6 +800,7 @@
 .home-teaser {
   display: grid;
   gap: 16px;
+  padding: 20px;
 }
 .home-teaser__head {
   display: flex;
