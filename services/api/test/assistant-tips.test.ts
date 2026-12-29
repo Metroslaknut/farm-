@@ -149,7 +149,7 @@ describe('person rules', () => {
     });
   });
 
-  it('offers waiting for my reply (buyer and seller side), listings in review, and a seller without two-step sign-in', async () => {
+  it('offers waiting for my reply (buyer and seller side), listings in review; sellers are not told to turn on two-step sign-in', async () => {
     const owner = await createFarmer(h.app);
     const farmId = await makeFarm(h.app, owner);
     await grant(owner, 'seller');
@@ -176,7 +176,7 @@ describe('person rules', () => {
     });
 
     const mine = await tips(owner);
-    expect(mine.map((t) => t.rule)).toEqual(['offers-waiting', 'enable-mfa', 'listings-in-review']);
+    expect(mine.map((t) => t.rule)).toEqual(['offers-waiting', 'listings-in-review']);
     expect(mine[0]).toMatchObject({ params: { count: 1 }, action: { route: '/market/offers' } });
     expect(await tips(buyer)).toContainEqual(
       expect.objectContaining({ rule: 'offers-waiting', params: { count: 1 } }),
@@ -272,8 +272,12 @@ describe('farm rules', () => {
       sellerId: new Types.ObjectId(owner.id),
       status: 'PENDING_REVIEW',
     });
-    // withdrawal, weigh-overdue, enable-mfa, listings-in-review → the first 3
-    expect(await rules(owner, farmId)).toEqual(['withdrawal', 'weigh-overdue', 'enable-mfa']);
+    // withdrawal, weigh-overdue, listings-in-review (nothing about two-step sign-in)
+    expect(await rules(owner, farmId)).toEqual([
+      'withdrawal',
+      'weigh-overdue',
+      'listings-in-review',
+    ]);
   });
 });
 

@@ -6,6 +6,7 @@ import request from 'supertest';
 import { apiEnvSchema, parseEnv, type ApiEnv } from '@farmplus/config/server';
 import { createApp, createContext } from '../src/app';
 import { connectDb, disconnectDb } from '../src/db/connect';
+import { requiresMfa } from '../src/rbac/access';
 import { hashPassword } from '../src/lib/password';
 import { currentStep, totpAt } from '../src/lib/totp';
 import { Role, User, UserRole } from '../src/models';
@@ -175,7 +176,7 @@ export interface Staff extends Session {
 
 /**
  * Creates a staff account directly in the database (there is intentionally no API for self-serving
- * admin roles), then enrols MFA through the real API so the session is MFA-verified.
+ * admin roles), then enrols MFA (administrators only) through the real API so the session is MFA-verified.
  */
 export async function createStaff(
   app: Express,
@@ -195,7 +196,8 @@ export async function createStaff(
   const session = await login(app, email);
   let totpSecret = '';
   let recoveryCodes: string[] = [];
-  if (options.enrollMfa !== false) {
+  // Only administrators may enrol; ordinary roles sign in with the password alone.
+  if (options.enrollMfa !== false && (await requiresMfa(user._id))) {
     const setup = await request(app).post('/api/v1/auth/mfa/setup').set(session.auth);
     totpSecret = setup.body.secret;
     const enable = await request(app)

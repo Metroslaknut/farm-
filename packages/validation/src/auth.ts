@@ -29,8 +29,14 @@ export const registerSchema = z
   });
 
 export const loginSchema = z
-  .object({ identifier: z.string().trim().min(3).max(254), password: z.string().min(1).max(128) })
-  .strict();
+  .object({
+    identifier: z.string().trim().min(3).max(254),
+    password: z.string().min(1).max(128),
+    /** Accepted and dropped: a verification code sent here is never checked. It belongs to `/auth/mfa/verify`. */
+    code: z.unknown().optional(),
+  })
+  .strict()
+  .transform(({ identifier, password }) => ({ identifier, password }));
 
 export const refreshSchema = z.object({ refreshToken: z.string().min(20).max(200) }).strict();
 

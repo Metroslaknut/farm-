@@ -9,6 +9,25 @@ export interface Access {
   withheld: Set<string>;
 }
 
+/** An administrator role: flagged `requiresMfa`, or carrying any permission (fails closed if the flag is missing). */
+const isAdminRole = (role: { requiresMfa: boolean }, permissionCount: number): boolean =>
+  role.requiresMfa || permissionCount > 0;
+
+/**
+ * The one decision on who needs the second factor: holders of an administrator role, read from the database every
+ * time (built-in and custom roles alike). Buyers, sellers, farm owners and farm staff never do, even if they switched
+ * two-step verification on in the past. Every sign-in path and the MFA settings use this.
+ */
+export async function requiresMfa(userId: Types.ObjectId | string): Promise<boolean> {
+  const roleIds = (await UserRole.find({ userId }).select('roleId').lean()).map((l) => l.roleId);
+  if (roleIds.length === 0) return false;
+  const [flagged, withPermissions] = await Promise.all([
+    Role.exists({ _id: { $in: roleIds }, requiresMfa: true }),
+    RolePermission.exists({ roleId: { $in: roleIds } }),
+  ]);
+  return Boolean(flagged ?? withPermissions);
+}
+
 export async function resolveAccess(
   userId: Types.ObjectId | string,
   mfaVerified: boolean,
@@ -49,8 +68,9 @@ export async function loadAccess(
     const permissions = new Set<string>();
     const withheld = new Set<string>();
     for (const role of roles) {
-      const target = role.requiresMfa && !mfaVerified ? withheld : permissions;
-      for (const key of keysOfRole.get(String(role._id)) ?? []) target.add(key);
+      const keys = keysOfRole.get(String(role._id)) ?? [];
+      const target = isAdminRole(role, keys.length) && !mfaVerified ? withheld : permissions;
+      for (const key of keys) target.add(key);
     }
     for (const key of permissions) withheld.delete(key);
     return { roleKeys: roles.map((r) => r.key), permissions, withheld };

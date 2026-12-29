@@ -22,6 +22,7 @@ import {
   type UserDoc,
   Passkey,
 } from '../models';
+import { requiresMfa } from '../rbac/access';
 import { DEFAULT_ROLE_KEY } from '../rbac/definitions';
 import { recordAudit } from './audit.service';
 import { MfaService } from './mfa.service';
@@ -116,6 +117,23 @@ export class AuthService {
       );
   }
 
+  /**
+   * The end of every sign-in path, once the first factor (password, Google/Facebook, PIN/Face ID, passkey) is proven:
+   * account checks, then the second factor for administrators only (`requiresMfa`). An administrator who has not
+   * enrolled yet gets a session whose admin permissions stay withheld until they do.
+   */
+  private async signInOrChallenge(
+    user: UserDoc,
+    meta: RequestMeta,
+    origin?: SessionOriginInfo,
+  ): Promise<LoginResponse> {
+    this.assertCanAuthenticate(user);
+    if (user.mfa.enabled && (await requiresMfa(user._id))) {
+      return { status: 'mfa_required', mfaToken: await this.ctx.signer.signMfa(String(user._id)) };
+    }
+    return this.finishLogin(user, false, meta, origin);
+  }
+
   async login(input: LoginInput, meta: RequestMeta): Promise<LoginResponse> {
     const identifier = input.identifier.trim();
     const user = await User.findOne(
@@ -133,49 +151,33 @@ export class AuthService {
       await this.registerFailure(user, meta);
       throw INVALID_CREDENTIALS();
     }
-    this.assertCanAuthenticate(user);
-
-    if (user.mfa.enabled) {
-      return { status: 'mfa_required', mfaToken: await this.ctx.signer.signMfa(String(user._id)) };
-    }
-    return this.finishLogin(user, false, meta);
+    return this.signInOrChallenge(user, meta);
   }
 
   /**
    * Sign-in already proven by an external identity (Google/Facebook): the same account checks as a password login,
-   * and MFA still applies when the account has it.
+   * and administrators still need their second factor.
    */
   async loginVerifiedUser(user: UserDoc, meta: RequestMeta): Promise<LoginResponse> {
-    this.assertCanAuthenticate(user);
-    if (user.mfa.enabled) {
-      return { status: 'mfa_required', mfaToken: await this.ctx.signer.signMfa(String(user._id)) };
-    }
-    return this.finishLogin(user, false, meta);
+    return this.signInOrChallenge(user, meta);
   }
 
   /**
    * Quick unlock on a registered device (the device and its PIN or Face ID were already checked): the same account
-   * checks as any sign-in, and MFA still applies, because the PIN or the face only stands in for the password.
+   * checks as any sign-in, and administrators still need their second factor: the PIN or the face only stands in for
+   * the password.
    */
   async loginFromDevice(
     user: UserDoc,
     deviceId: Types.ObjectId,
     meta: RequestMeta,
   ): Promise<LoginResponse> {
-    this.assertCanAuthenticate(user);
-    if (user.mfa.enabled) {
-      return { status: 'mfa_required', mfaToken: await this.ctx.signer.signMfa(String(user._id)) };
-    }
-    return this.finishLogin(user, false, meta, { via: 'device', deviceId });
+    return this.signInOrChallenge(user, meta, { via: 'device', deviceId });
   }
 
-  /** Signed in with a passkey (already verified): the same account checks as any sign-in; MFA still applies. */
+  /** Signed in with a passkey (already verified): the same checks as any sign-in, MFA for administrators. */
   async loginWithPasskey(user: UserDoc, meta: RequestMeta): Promise<LoginResponse> {
-    this.assertCanAuthenticate(user);
-    if (user.mfa.enabled) {
-      return { status: 'mfa_required', mfaToken: await this.ctx.signer.signMfa(String(user._id)) };
-    }
-    return this.finishLogin(user, false, meta, { via: 'passkey' });
+    return this.signInOrChallenge(user, meta, { via: 'passkey' });
   }
 
   async completeMfaLogin(

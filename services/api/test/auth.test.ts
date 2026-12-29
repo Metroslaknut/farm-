@@ -518,11 +518,10 @@ describe('password reset & change', () => {
   });
 });
 
-describe('MFA enrolment for ordinary users', () => {
-  it('requires a TOTP code at login once enabled, and consumes recovery codes once', async () => {
+describe('MFA codes at sign-in', () => {
+  it('requires a code from an enrolled administrator, and consumes recovery codes once', async () => {
     const { createStaff } = await import('./helpers');
-    // A buyer can opt in to MFA too; reuse the helper by granting only the buyer role.
-    const staff = await createStaff(h.app, []);
+    const staff = await createStaff(h.app, ['support']);
     const first = await api()
       .post('/api/v1/auth/login')
       .send({ identifier: staff.email, password: PASSWORD });

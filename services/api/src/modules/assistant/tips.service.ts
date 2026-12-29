@@ -10,7 +10,6 @@ import {
   Listing,
   Negotiation,
   Registration,
-  User,
 } from '../../models';
 import { ON_FARM_STATUSES as ON_FARM } from '../animals/on-farm';
 import { loadFarmAccess, type FarmAccess } from '../farms/farm-access';
@@ -39,7 +38,6 @@ const RULE_ORDER: AssistantTipRule[] = [
   'create-farm',
   'owner-request',
   'seller-apply',
-  'enable-mfa',
   'owner-request-pending',
   'seller-pending',
   'listings-in-review',
@@ -74,11 +72,10 @@ const latest = (userId: string, type: 'farm_owner' | 'seller') =>
 async function personTips(actor: Actor, now: Date): Promise<Tip[]> {
   const userId = actor.userId;
   const uid = new Types.ObjectId(userId);
-  const [memberships, owner, seller, user, eligibility] = await Promise.all([
+  const [memberships, owner, seller, eligibility] = await Promise.all([
     FarmMember.find({ userId: uid }).select('farmId role').lean(),
     latest(userId, 'farm_owner'),
     latest(userId, 'seller'),
-    User.findById(uid).select('mfa.enabled').lean(),
     sellEligibility(actor),
   ]);
   const tips: Tip[] = [];
@@ -139,8 +136,6 @@ async function personTips(actor: Actor, now: Date): Promise<Tip[]> {
     tips.push(tip('offers-waiting', 'action', { count: offers }, { route: '/market/offers' }));
   if (inReview > 0)
     tips.push(tip('listings-in-review', 'info', { count: inReview }, { route: '/market/sell' }));
-  if (actor.access.roleKeys.includes('seller') && !user?.mfa?.enabled)
-    tips.push(tip('enable-mfa', 'action', {}, { route: '/farms/settings' }));
   return tips;
 }
 

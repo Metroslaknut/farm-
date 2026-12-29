@@ -5,17 +5,25 @@ import { decryptSecret, encryptSecret, sha256Hex } from '../lib/crypto';
 import { conflict, forbidden, unauthorized } from '../lib/errors';
 import { verifyPassword } from '../lib/password';
 import { otpauthUrl, generateTotpSecret, verifyTotp } from '../lib/totp';
-import { Role, Session, User, UserRole, type UserDoc } from '../models';
+import { Session, User, type UserDoc } from '../models';
+import { requiresMfa } from '../rbac/access';
 import { recordAudit } from './audit.service';
 import { revokeAllSessions } from './session.service';
 
 const RECOVERY_CODE_COUNT = 10;
 const normalizeRecovery = (code: string): string => code.trim().toLowerCase();
 
+/** Only administrators enrol: a planted secret on an ordinary account would become live if it were promoted. */
+async function assertAdministrator(user: UserDoc): Promise<void> {
+  if (!(await requiresMfa(user._id)))
+    throw forbidden('Two-step verification is for administrators only', 'MFA_ADMIN_ONLY');
+}
+
 export class MfaService {
   constructor(private readonly ctx: AppContext) {}
 
   async setup(user: UserDoc): Promise<MfaSetupResponse> {
+    await assertAdministrator(user);
     if (user.mfa.enabled) throw conflict('MFA is already enabled', 'MFA_ALREADY_ENABLED');
     const secret = generateTotpSecret();
     user.mfa.pendingSecretEnc = encryptSecret(secret, this.ctx.mfaKey);
@@ -25,6 +33,7 @@ export class MfaService {
   }
 
   async enable(user: UserDoc, code: string, actor: Actor): Promise<MfaEnableResponse> {
+    await assertAdministrator(user);
     if (user.mfa.enabled) throw conflict('MFA is already enabled', 'MFA_ALREADY_ENABLED');
     if (!user.mfa.pendingSecretEnc) throw conflict('Start MFA setup first', 'MFA_SETUP_REQUIRED');
     const secret = decryptSecret(user.mfa.pendingSecretEnc, this.ctx.mfaKey);
@@ -54,11 +63,7 @@ export class MfaService {
 
   async disable(user: UserDoc, password: string, code: string, actor: Actor): Promise<void> {
     if (!user.mfa.enabled) throw conflict('MFA is not enabled', 'MFA_NOT_ENABLED');
-    const adminRoles = await Role.find({
-      _id: { $in: (await UserRole.find({ userId: user._id })).map((l) => l.roleId) },
-      requiresMfa: true,
-    });
-    if (adminRoles.length > 0) {
+    if (await requiresMfa(user._id)) {
       throw forbidden(
         'MFA cannot be disabled while you hold an administrator role',
         'MFA_REQUIRED_BY_ROLE',
