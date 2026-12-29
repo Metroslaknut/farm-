@@ -385,22 +385,6 @@ const SCENES: Record<string, (c: Ctx) => Promise<void>> = {
   },
 
   async 'sign-in'(c) {
-    const email = `mfa.${c.locale}${c.width}@example.com`;
-    const user = await verifiedUser(c.request, email, c.L('[ตัวอย่าง] สมชาย', '[Example] Somchai'));
-    // Turn on two-step verification for this example account (through the API, as the user).
-    const login = await (
-      await c.request.post(`${API()}/api/v1/auth/login`, {
-        data: { identifier: email, password: PASSWORD },
-      })
-    ).json();
-    const auth = { headers: { authorization: `Bearer ${login.tokens.accessToken}` } };
-    const setup = await (await c.request.post(`${API()}/api/v1/auth/mfa/setup`, auth)).json();
-    await c.request.post(`${API()}/api/v1/auth/mfa/enable`, {
-      ...auth,
-      data: { code: totpAt(setup.secret, currentStep()) },
-    });
-    void user;
-
     await c.page.goto('/');
     await c.shot('sign-in', '1', signInEntry(c));
     await c.page.goto('/farms/sign-in');
@@ -412,12 +396,6 @@ const SCENES: Record<string, (c: Ctx) => Promise<void>> = {
     await c.shot('sign-in', '3', pw);
     const submit = button(c, 'เข้าสู่ระบบ', 'Sign in');
     await c.shot('sign-in', '4', submit);
-    await id.fill(email); // the account that has two-step verification on
-    await submit.click();
-    const code = field(c, 'รหัสจากแอปยืนยันตัวตนหรือรหัสกู้คืน', 'Authenticator or recovery code');
-    await code.fill('123456');
-    await c.shot('sign-in', '5', code);
-    await c.shot('sign-in', '6', button(c, 'ยืนยัน', 'Verify'));
   },
 
   async 'forgot-password'(c) {
@@ -469,7 +447,8 @@ const SCENES: Record<string, (c: Ctx) => Promise<void>> = {
 
   async 'two-step-verification'(c) {
     const email = `security.${c.locale}${c.width}@example.com`;
-    await verifiedUser(c.request, email, c.L('[ตัวอย่าง] สมชาย', '[Example] Somchai'));
+    const user = await verifiedUser(c.request, email, c.L('[ตัวอย่าง] สมชาย', '[Example] Somchai'));
+    await grant(user.id, ['support']); // the setup is for administrators only
     await signIn(c.page, email, c.L);
     await c.page.goto('/admin/account/security');
     const title = c.page.getByRole('heading', {

@@ -49,7 +49,7 @@
   ],
   "id": "th:account-overview:1",
   "heading": "ขั้นตอน",
-  "text": "1. ทุกคนเริ่มจากสมัคร ยืนยัน และเข้าสู่ระบบ จากนั้นเลือกทางที่ต้องการ: เลี้ยงสัตว์ ขายของ หรือซื้อของ\n2. สมัครสมาชิกด้วย อีเมล เบอร์โทรศัพท์ หรือ บัญชี Google\n3. ยืนยันบัญชี: กดลิงก์ในอีเมล หรือกรอกรหัสยืนยัน 6 หลักจาก SMS\n4. เข้าสู่ระบบ ถ้าจำรหัสผ่านไม่ได้ ดู ลืมรหัสผ่าน\n5. ถ้าจะเลี้ยงและจดบันทึกสัตว์: ขอสิทธิ์เจ้าของฟาร์ม แล้วสร้างฟาร์มและเพิ่มสัตว์\n6. ถ้าจะขายสัตว์หรือสินค้า: ยืนยันตัวตนและสมัครเป็นผู้ขาย แล้วลงประกาศขาย\n7. ถ้าจะซื้อ: ซื้อได้ทันทีที่ ร้านค้า หรือ ตลาดสัตว์\nเพิ่มความปลอดภัย\nแนะนำให้เปิด การยืนยันตัวตนสองขั้นตอน เพื่อกันคนอื่นเข้าบัญชีของคุณ"
+  "text": "1. ทุกคนเริ่มจากสมัคร ยืนยัน และเข้าสู่ระบบ จากนั้นเลือกทางที่ต้องการ: เลี้ยงสัตว์ ขายของ หรือซื้อของ\n2. สมัครสมาชิกด้วย อีเมล เบอร์โทรศัพท์ หรือ บัญชี Google\n3. ยืนยันบัญชี: กดลิงก์ในอีเมล หรือกรอกรหัสยืนยัน 6 หลักจาก SMS\n4. เข้าสู่ระบบ ถ้าจำรหัสผ่านไม่ได้ ดู ลืมรหัสผ่าน\n5. ถ้าจะเลี้ยงและจดบันทึกสัตว์: ขอสิทธิ์เจ้าของฟาร์ม แล้วสร้างฟาร์มและเพิ่มสัตว์\n6. ถ้าจะขายสัตว์หรือสินค้า: ยืนยันตัวตนและสมัครเป็นผู้ขาย แล้วลงประกาศขาย\n7. ถ้าจะซื้อ: ซื้อได้ทันทีที่ ร้านค้า หรือ ตลาดสัตว์"
  },
  {
   "slug": "add-animal",
@@ -1292,8 +1292,6 @@
    "ยืนยันอีเมล",
    "ลองหลายครั้ง",
    "บ่อยเกินไป",
-   "รหัสจากแอป",
-   "รหัสกู้คืน",
    "ให้เข้าสู่ระบบใหม่"
   ],
   "relatedRoutes": [
@@ -1301,7 +1299,7 @@
   ],
   "id": "th:sign-in:0",
   "heading": "",
-  "text": "เข้าสู่ระบบ FARM+ ด้วยอีเมลหรือเบอร์โทรศัพท์และรหัสผ่าน และกรอกรหัสจากแอปถ้าเปิดการยืนยันตัวตนสองขั้นตอนไว้\nใช้อีเมลหรือเบอร์โทรศัพท์ที่สมัครไว้ คู่กับรหัสผ่านของคุณ ถ้าสมัครด้วย Google ให้กด \"ดำเนินการต่อด้วย Google\" แทน"
+  "text": "เข้าสู่ระบบ FARM+ ด้วยอีเมลหรือเบอร์โทรศัพท์และรหัสผ่าน\nใช้อีเมลหรือเบอร์โทรศัพท์ที่สมัครไว้ คู่กับรหัสผ่านของคุณ ถ้าสมัครด้วย Google ให้กด \"ดำเนินการต่อด้วย Google\" แทน"
  },
  {
   "slug": "sign-in",
@@ -1318,8 +1316,6 @@
    "ยืนยันอีเมล",
    "ลองหลายครั้ง",
    "บ่อยเกินไป",
-   "รหัสจากแอป",
-   "รหัสกู้คืน",
    "ให้เข้าสู่ระบบใหม่"
   ],
   "relatedRoutes": [
@@ -1327,12 +1323,12 @@
   ],
   "id": "th:sign-in:1",
   "heading": "ขั้นตอน",
-  "text": "1. กด \"เข้าสู่ระบบ\" ที่มุมขวาบนของหน้า (บนมือถือ กดไอคอนรูปคนที่มุมขวาบน)\n2. กรอกอีเมลหรือเบอร์มือถือที่ช่อง \"อีเมลหรือเบอร์โทรศัพท์\"\n3. กรอก \"รหัสผ่าน\"\n4. กด \"เข้าสู่ระบบ\"\n5. ถ้าเปิดการยืนยันตัวตนสองขั้นตอนไว้ ให้เปิดแอปยืนยันตัวตนในมือถือ แล้วกรอกรหัสที่ช่อง \"รหัสจากแอปยืนยันตัวตนหรือรหัสกู้คืน\"\n6. กด \"ยืนยัน\" แล้วคุณจะเข้าสู่ระบบ\nขึ้นว่า \"กรุณายืนยันอีเมลหรือเบอร์โทรศัพท์ก่อนเข้าสู่ระบบ\"\nคุณยังไม่ได้กดลิงก์ยืนยันในอีเมล หรือยังไม่ได้กรอกรหัสจาก SMS\n- กด \"ส่งลิงก์ยืนยันอีกครั้ง\" ที่ใต้ข้อความนี้\n- เปิดอีเมลจาก FARM+ แล้วกดลิงก์ยืนยัน จากนั้นกลับมาเข้าสู่ระบบอีกครั้ง\nขึ้นว่า \"ข้อมูลเข้าสู่ระบบหรือรหัสผ่านไม่ถูกต้อง\"\n- ตรวจว่าพิมพ์อีเมลหรือเบอร์ถูกต้อง และปุ่มภาษาบนแป้นพิมพ์ไม่ได้เป็นภาษาไทยอยู่\n- ถ้าจำรหัสผ่านไม่ได้ กด \"ลืมรหัสผ่าน?\" แล้วทำตาม ลืมรหัสผ่าน\nขึ้นว่า \"ทำรายการบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่\"\nคุณลองเข้าสู่ระบบผิดหลายครั้งเกินไป ให้รอประมาณ 15 นาที แล้วลองใหม่\nเปิดลิงก์ในแท็บใหม่ แล้วระบบให้เข้าสู่ระบบอีกครั้ง\nบางครั้งแท็บใหม่ยังไม่รู้ว่าคุณเข้าสู่ระบบแล้ว ให้เข้าสู่ระบบอีกครั้งในแท็บนั้น หรือกลับไปใช้แท็บเดิม"
+  "text": "1. กด \"เข้าสู่ระบบ\" ที่มุมขวาบนของหน้า (บนมือถือ กดไอคอนรูปคนที่มุมขวาบน)\n2. กรอกอีเมลหรือเบอร์มือถือที่ช่อง \"อีเมลหรือเบอร์โทรศัพท์\"\n3. กรอก \"รหัสผ่าน\"\n4. กด \"เข้าสู่ระบบ\" แล้วคุณจะเข้าใช้งานได้ทันที\nสำหรับผู้ดูแลระบบ\nผู้ดูแลระบบต้องกรอกรหัสจากแอปยืนยันตัวตนเพิ่มอีกหนึ่งขั้น ดู การยืนยันตัวตนสองขั้นตอนสำหรับผู้ดูแลระบบ\nขึ้นว่า \"กรุณายืนยันอีเมลหรือเบอร์โทรศัพท์ก่อนเข้าสู่ระบบ\"\nคุณยังไม่ได้กดลิงก์ยืนยันในอีเมล หรือยังไม่ได้กรอกรหัสจาก SMS\n- กด \"ส่งลิงก์ยืนยันอีกครั้ง\" ที่ใต้ข้อความนี้\n- เปิดอีเมลจาก FARM+ แล้วกดลิงก์ยืนยัน จากนั้นกลับมาเข้าสู่ระบบอีกครั้ง\nขึ้นว่า \"ข้อมูลเข้าสู่ระบบหรือรหัสผ่านไม่ถูกต้อง\"\n- ตรวจว่าพิมพ์อีเมลหรือเบอร์ถูกต้อง และปุ่มภาษาบนแป้นพิมพ์ไม่ได้เป็นภาษาไทยอยู่\n- ถ้าจำรหัสผ่านไม่ได้ กด \"ลืมรหัสผ่าน?\" แล้วทำตาม ลืมรหัสผ่าน\nขึ้นว่า \"ทำรายการบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่\"\nคุณลองเข้าสู่ระบบผิดหลายครั้งเกินไป ให้รอประมาณ 15 นาที แล้วลองใหม่\nเปิดลิงก์ในแท็บใหม่ แล้วระบบให้เข้าสู่ระบบอีกครั้ง\nบางครั้งแท็บใหม่ยังไม่รู้ว่าคุณเข้าสู่ระบบแล้ว ให้เข้าสู่ระบบอีกครั้งในแท็บนั้น หรือกลับไปใช้แท็บเดิม"
  },
  {
   "slug": "two-step-verification",
   "locale": "th",
-  "title": "เปิดการยืนยันตัวตนสองขั้นตอน",
+  "title": "การยืนยันตัวตนสองขั้นตอนสำหรับผู้ดูแลระบบ",
   "keywords": [
    "ยืนยันตัวตนสองขั้นตอน",
    "สองขั้นตอน",
@@ -1358,12 +1354,12 @@
   ],
   "id": "th:two-step-verification:0",
   "heading": "",
-  "text": "เพิ่มความปลอดภัยให้บัญชี โดยต้องกรอกรหัสจากแอปในมือถือทุกครั้งที่เข้าสู่ระบบ\nการยืนยันตัวตนสองขั้นตอน (MFA) ช่วยกันคนอื่นเข้าบัญชีของคุณ แม้เขาจะรู้รหัสผ่าน เพราะต้องกรอกรหัส 6 หลักจากแอปในมือถือของคุณด้วย"
+  "text": "ผู้ดูแลระบบต้องกรอกรหัสจากแอปในมือถือทุกครั้งที่เข้าสู่ระบบ ผู้ใช้ทั่วไปไม่ต้องใช้\nการยืนยันตัวตนสองขั้นตอน (MFA) ใช้สำหรับ ผู้ดูแลระบบ เท่านั้น ช่วยกันคนอื่นเข้าบัญชีผู้ดูแล แม้เขาจะรู้รหัสผ่าน เพราะต้องกรอกรหัส 6 หลักจากแอปในมือถือด้วย\nผู้ซื้อ ผู้ขาย เจ้าของฟาร์ม และพนักงานฟาร์ม\nไม่ต้องตั้งค่าและไม่ต้องกรอกรหัสนี้ แม้เคยเปิดไว้ก่อนหน้านี้ ใช้แค่รหัสผ่านก็ เข้าสู่ระบบ ได้เลย"
  },
  {
   "slug": "two-step-verification",
   "locale": "th",
-  "title": "เปิดการยืนยันตัวตนสองขั้นตอน",
+  "title": "การยืนยันตัวตนสองขั้นตอนสำหรับผู้ดูแลระบบ",
   "keywords": [
    "ยืนยันตัวตนสองขั้นตอน",
    "สองขั้นตอน",
@@ -1389,7 +1385,7 @@
   ],
   "id": "th:two-step-verification:1",
   "heading": "ขั้นตอน",
-  "text": "1. ติดตั้งแอปยืนยันตัวตนในมือถือ เช่น Google Authenticator, Authy หรือ 1Password\n2. เข้าสู่ระบบ FARM+ แล้วเปิดหน้า ความปลอดภัยของบัญชี\n3. ที่หัวข้อ \"การยืนยันตัวตนสองขั้นตอน (TOTP)\" กด \"เริ่มตั้งค่า\"\n4. เปิดแอปในมือถือ กดเพิ่มบัญชี แล้วสแกนคิวอาร์โค้ดที่ขึ้นบนหน้าจอ\n5. ถ้าสแกนไม่ได้ ให้พิมพ์ตัวอักษรที่อยู่หลัง \"คีย์ลับ:\" ลงในแอปแทน\n6. แอปจะแสดงตัวเลข 6 หลัก ให้กรอกที่ช่อง \"รหัส 6 หลัก\"\n7. กด \"เปิดใช้ MFA\"\n8. เมื่อเห็น \"เปิดใช้ MFA แล้ว\" ให้จดหรือเก็บ \"รหัสกู้คืน\" ทั้งหมดไว้ทันที\nเก็บรหัสกู้คืนไว้ให้ดี\nรหัสกู้คืนจะแสดง เพียงครั้งเดียว และแต่ละรหัสใช้ได้ครั้งเดียว จดลงกระดาษหรือเก็บไว้ในที่ปลอดภัย ไม่ส่งให้ใคร\nข้อความเรื่องผู้ดูแลระบบ\nหน้านี้อาจมีข้อความว่า \"ผู้ดูแลระบบต้องใช้ MFA\" ข้อความนี้สำหรับผู้ดูแลระบบ สมาชิกทั่วไปเปิดใช้ได้เช่นกัน\nครั้งต่อไปที่ เข้าสู่ระบบ หลังกรอกรหัสผ่าน ให้เปิดแอปแล้วกรอกรหัส 6 หลักที่ช่อง \"รหัสจากแอปยืนยันตัวตนหรือรหัสกู้คืน\"\nมือถือหาย หรือเปลี่ยนมือถือใหม่\nตอนเข้าสู่ระบบ ให้กรอก รหัสกู้คืน หนึ่งรหัสที่จดไว้ ลงในช่อง \"รหัสจากแอปยืนยันตัวตนหรือรหัสกู้คืน\" แล้วกด \"ยืนยัน\" ขีดฆ่ารหัสที่ใช้แล้วทิ้ง เพราะใช้ซ้ำไม่ได้\nขึ้นว่า \"รหัสยืนยันไม่ถูกต้อง\"\n- รหัสในแอปเปลี่ยนทุก 30 วินาที ให้กรอกรหัสที่แสดงอยู่ตอนนี้\n- ตั้งเวลาในมือถือเป็นแบบอัตโนมัติ ถ้าเวลาเพี้ยน รหัสจะไม่ตรง\nคิวอาร์โค้ดไม่ขึ้น\nถ้าเห็น \"สร้างคิวอาร์โค้ดไม่สำเร็จ โปรดใช้คีย์ตั้งค่าด้านล่างแทน\" ให้ทำตามขั้นตอนที่ 5 คือพิมพ์คีย์ลับลงในแอป"
+  "text": "1. ติดตั้งแอปยืนยันตัวตนในมือถือ เช่น Google Authenticator, Authy หรือ 1Password\n2. เข้าสู่ระบบ FARM+ ด้วยบัญชีผู้ดูแลระบบ แล้วเปิดหน้า ความปลอดภัยของบัญชี\n3. ที่หัวข้อ \"การยืนยันตัวตนสองขั้นตอน (TOTP)\" กด \"เริ่มตั้งค่า\"\n4. เปิดแอปในมือถือ กดเพิ่มบัญชี แล้วสแกนคิวอาร์โค้ดที่ขึ้นบนหน้าจอ\n5. ถ้าสแกนไม่ได้ ให้พิมพ์ตัวอักษรที่อยู่หลัง \"คีย์ลับ:\" ลงในแอปแทน\n6. แอปจะแสดงตัวเลข 6 หลัก ให้กรอกที่ช่อง \"รหัส 6 หลัก\"\n7. กด \"เปิดใช้ MFA\"\n8. เมื่อเห็น \"เปิดใช้ MFA แล้ว\" ให้จดหรือเก็บ \"รหัสกู้คืน\" ทั้งหมดไว้ทันที\nเก็บรหัสกู้คืนไว้ให้ดี\nรหัสกู้คืนจะแสดง เพียงครั้งเดียว และแต่ละรหัสใช้ได้ครั้งเดียว จดลงกระดาษหรือเก็บไว้ในที่ปลอดภัย ไม่ส่งให้ใคร\nสิทธิ์ผู้ดูแลจะใช้ได้หลังตั้งค่าเสร็จ\nก่อนตั้งค่าเสร็จ สิทธิ์ผู้ดูแลระบบจะถูกพักไว้ และผู้ดูแลระบบปิดการยืนยันตัวตนสองขั้นตอนเองไม่ได้\nครั้งต่อไปที่ เข้าสู่ระบบ หลังกรอกรหัสผ่าน จะเห็นหน้า \"ยืนยันตัวตนผู้ดูแลระบบ\" ให้เปิดแอปแล้วกรอกรหัส 6 หลักที่ช่อง \"รหัสจากแอปยืนยันตัวตนหรือรหัสกู้คืน\" แล้วกด \"ยืนยัน\"\nมือถือหาย หรือเปลี่ยนมือถือใหม่\nตอนเข้าสู่ระบบ ให้กรอก รหัสกู้คืน หนึ่งรหัสที่จดไว้ ลงในช่อง \"รหัสจากแอปยืนยันตัวตนหรือรหัสกู้คืน\" แล้วกด \"ยืนยัน\" ขีดฆ่ารหัสที่ใช้แล้วทิ้ง เพราะใช้ซ้ำไม่ได้\nขึ้นว่า \"รหัสยืนยันไม่ถูกต้อง\"\n- รหัสในแอปเปลี่ยนทุก 30 วินาที ให้กรอกรหัสที่แสดงอยู่ตอนนี้\n- ตั้งเวลาในมือถือเป็นแบบอัตโนมัติ ถ้าเวลาเพี้ยน รหัสจะไม่ตรง\nคิวอาร์โค้ดไม่ขึ้น\nถ้าเห็น \"สร้างคิวอาร์โค้ดไม่สำเร็จ โปรดใช้คีย์ตั้งค่าด้านล่างแทน\" ให้ทำตามขั้นตอนที่ 5 คือพิมพ์คีย์ลับลงในแอป"
  },
  {
   "slug": "verify-identity-seller",
@@ -1567,7 +1563,7 @@
   ],
   "id": "en:account-overview:1",
   "heading": "Steps",
-  "text": "1. Everyone starts by registering, verifying and signing in. Then choose your path: raise animals, sell, or buy\n2. Register with your email, your phone number or your Google account\n3. Verify your account: press the link in the email, or enter the 6-digit code from the SMS\n4. Sign in. If you cannot remember your password, see Forgot your password\n5. To raise and record animals: request farm-owner access, then create a farm and add your animals\n6. To sell animals or products: verify your identity and become a seller, then list for sale\n7. To buy: you can buy right away in the Shop or the Livestock market\nExtra security\nWe recommend turning on two-step verification so nobody else can get into your account"
+  "text": "1. Everyone starts by registering, verifying and signing in. Then choose your path: raise animals, sell, or buy\n2. Register with your email, your phone number or your Google account\n3. Verify your account: press the link in the email, or enter the 6-digit code from the SMS\n4. Sign in. If you cannot remember your password, see Forgot your password\n5. To raise and record animals: request farm-owner access, then create a farm and add your animals\n6. To sell animals or products: verify your identity and become a seller, then list for sale\n7. To buy: you can buy right away in the Shop or the Livestock market"
  },
  {
   "slug": "add-animal",
@@ -2800,8 +2796,6 @@
    "not verified",
    "verify email",
    "too many attempts",
-   "authenticator code",
-   "recovery code",
    "asked to sign in again"
   ],
   "relatedRoutes": [
@@ -2809,7 +2803,7 @@
   ],
   "id": "en:sign-in:0",
   "heading": "",
-  "text": "Sign in to FARM+ with your email or phone number and password, plus a code from your app if two-step verification is on\nUse the email or phone number you registered with, together with your password. If you registered with Google, press \"Continue with Google\" instead."
+  "text": "Sign in to FARM+ with your email or phone number and password\nUse the email or phone number you registered with, together with your password. If you registered with Google, press \"Continue with Google\" instead."
  },
  {
   "slug": "sign-in",
@@ -2825,8 +2819,6 @@
    "not verified",
    "verify email",
    "too many attempts",
-   "authenticator code",
-   "recovery code",
    "asked to sign in again"
   ],
   "relatedRoutes": [
@@ -2834,12 +2826,12 @@
   ],
   "id": "en:sign-in:1",
   "heading": "Steps",
-  "text": "1. Press \"Sign in\" at the top right of the page (on a phone, press the person icon at the top right)\n2. Type your email or mobile number in \"Email or phone\"\n3. Type your \"Password\"\n4. Press \"Sign in\"\n5. If two-step verification is on, open the authenticator app on your phone and type the code in \"Authenticator or recovery code\"\n6. Press \"Verify\". You are signed in\nIt says \"Verify your email or phone number before signing in.\"\nYou have not opened the verification link in the email, or not entered the SMS code yet.\n- Press \"Send the link again\" below the message\n- Open the email from FARM+, press the verification link, then come back and sign in\nIt says \"The sign-in details or password are incorrect.\"\n- Check the spelling of your email or number, and that your keyboard is not set to Thai\n- If you forgot your password, press \"Forgot your password?\" and follow Forgot your password\nIt says \"Too many attempts. Please wait a moment and try again.\"\nThere were too many failed sign-ins. Wait about 15 minutes, then try again\nA link opened in a new tab asks you to sign in again\nSometimes a new tab does not know you are signed in yet. Sign in again in that tab, or go back to the original tab"
+  "text": "1. Press \"Sign in\" at the top right of the page (on a phone, press the person icon at the top right)\n2. Type your email or mobile number in \"Email or phone\"\n3. Type your \"Password\"\n4. Press \"Sign in\". You are signed in right away\nFor administrators\nAdministrators also enter a code from their authenticator app. See Two-step verification for administrators\nIt says \"Verify your email or phone number before signing in.\"\nYou have not opened the verification link in the email, or not entered the SMS code yet.\n- Press \"Send the link again\" below the message\n- Open the email from FARM+, press the verification link, then come back and sign in\nIt says \"The sign-in details or password are incorrect.\"\n- Check the spelling of your email or number, and that your keyboard is not set to Thai\n- If you forgot your password, press \"Forgot your password?\" and follow Forgot your password\nIt says \"Too many attempts. Please wait a moment and try again.\"\nThere were too many failed sign-ins. Wait about 15 minutes, then try again\nA link opened in a new tab asks you to sign in again\nSometimes a new tab does not know you are signed in yet. Sign in again in that tab, or go back to the original tab"
  },
  {
   "slug": "two-step-verification",
   "locale": "en",
-  "title": "Turn on two-step verification",
+  "title": "Two-step verification for administrators",
   "keywords": [
    "two-step verification",
    "two-factor",
@@ -2864,12 +2856,12 @@
   ],
   "id": "en:two-step-verification:0",
   "heading": "",
-  "text": "Protect your account by entering a code from an app on your phone every time you sign in\nTwo-step verification (MFA) stops other people from getting into your account even if they know your password, because they also need the 6-digit code from the app on your phone."
+  "text": "Administrators enter a code from an app on their phone every time they sign in. Other users do not need it\nTwo-step verification (MFA) is for administrators only. It stops other people from getting into an administrator's account even if they know the password, because they also need the 6-digit code from the app on the phone.\nBuyers, sellers, farm owners and farm staff\nYou do not set this up or enter this code, even if you turned it on before. Just sign in with your password"
  },
  {
   "slug": "two-step-verification",
   "locale": "en",
-  "title": "Turn on two-step verification",
+  "title": "Two-step verification for administrators",
   "keywords": [
    "two-step verification",
    "two-factor",
@@ -2894,7 +2886,7 @@
   ],
   "id": "en:two-step-verification:1",
   "heading": "Steps",
-  "text": "1. Install an authenticator app on your phone, such as Google Authenticator, Authy or 1Password\n2. Sign in to FARM+ and open the Account security page\n3. Under \"Two-factor authentication (TOTP)\", press \"Start setup\"\n4. Open the app on your phone, add an account, and scan the QR code on the screen\n5. If you cannot scan it, type the letters after \"Secret:\" into the app instead\n6. The app shows a 6-digit number. Type it in \"6-digit code\"\n7. Press \"Enable MFA\"\n8. When you see \"MFA is enabled.\", write down or save all the \"Recovery codes\" right away\nKeep your recovery codes safe\nRecovery codes are shown only once and each works one time. Write them on paper or keep them somewhere safe. Never send them to anyone\nThe message about administrators\nThe page may say that administrators must use MFA. That message is for administrators. Ordinary members can turn it on too\nThe next time you sign in, after your password, open the app and type the 6-digit code in \"Authenticator or recovery code\".\nYou lost your phone or got a new one\nWhen signing in, type one of the recovery codes you saved in \"Authenticator or recovery code\" and press \"Verify\". Cross out the code you used, because it cannot be used again\nIt says \"The verification code is incorrect.\"\n- The code in the app changes every 30 seconds. Type the code that is showing now\n- Set your phone's clock to automatic. If the time is off, the codes will not match\nThe QR code does not appear\nIf you see \"Could not create the QR code. Use the setup key below instead.\", follow step 5 and type the secret key into the app"
+  "text": "1. Install an authenticator app on your phone, such as Google Authenticator, Authy or 1Password\n2. Sign in to FARM+ with your administrator account and open the Account security page\n3. Under \"Two-factor authentication (TOTP)\", press \"Start setup\"\n4. Open the app on your phone, add an account, and scan the QR code on the screen\n5. If you cannot scan it, type the letters after \"Secret:\" into the app instead\n6. The app shows a 6-digit number. Type it in \"6-digit code\"\n7. Press \"Enable MFA\"\n8. When you see \"MFA is enabled.\", write down or save all the \"Recovery codes\" right away\nKeep your recovery codes safe\nRecovery codes are shown only once and each works one time. Write them on paper or keep them somewhere safe. Never send them to anyone\nAdmin permissions start after setup\nUntil setup is finished your admin permissions stay on hold. Administrators cannot turn two-step verification off\nThe next time you sign in, after your password, you see \"Verify it’s you, administrator\". Open the app, type the 6-digit code in \"Authenticator or recovery code\" and press \"Verify\".\nYou lost your phone or got a new one\nWhen signing in, type one of the recovery codes you saved in \"Authenticator or recovery code\" and press \"Verify\". Cross out the code you used, because it cannot be used again\nIt says \"The verification code is incorrect.\"\n- The code in the app changes every 30 seconds. Type the code that is showing now\n- Set your phone's clock to automatic. If the time is off, the codes will not match\nThe QR code does not appear\nIf you see \"Could not create the QR code. Use the setup key below instead.\", follow step 5 and type the secret key into the app"
  },
  {
   "slug": "verify-identity-seller",

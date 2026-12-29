@@ -135,7 +135,6 @@ is not built: the web words every tip from its TH/EN catalog by rule, so nothing
 | `seller-apply` / `seller-rejected` / `seller-pending` | animals marked for sale but no seller access; refused (with reason) / under review          | owner or manager             |
 | `offers-waiting`                                      | open offers whose turn is this person's (buyer, or seller side of their farms), not expired | the person                   |
 | `listings-in-review`                                  | own listings in `PENDING_REVIEW`                                                            | the person                   |
-| `enable-mfa`                                          | has the seller role, two-step sign-in off                                                   | the person                   |
 
 - Not built: "add and verify a second contact channel" — FARM+ has no way to add a phone or e-mail after
   registration, so there is nothing to link to. No rule uses costs, so staff without `expenses.read` lose nothing.

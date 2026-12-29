@@ -34,6 +34,30 @@ farms/animals/listings — the owner passes, anyone else needs the named bypass 
 
 ### MFA for administrators
 
+**Only administrators use a second factor (since 29 Dec 2026).** One function decides, `requiresMfa(userId)` in
+`services/api/src/rbac/access.ts`: true for anyone holding a role flagged `requiresMfa` or carrying any permission
+(built-in and custom roles), read from the database at every sign-in, never taken from the client. Buyers, sellers,
+farm owners and farm staff sign in with the password alone, even if they switched MFA on in the past.
+
+| Account                                   | After the right password (or Google/Facebook, PIN, Face ID, passkey)               |
+| ----------------------------------------- | ---------------------------------------------------------------------------------- |
+| Ordinary user, MFA never or previously on | signed in at once                                                                  |
+| Administrator, enrolled                   | `mfa_required`, then `/auth/mfa/verify`                                            |
+| Administrator, not enrolled               | signed in, admin permissions withheld; the admin pages lead to the setup           |
+| Ordinary user promoted to administrator   | every session and quick unlock ends **before** the role is granted; signs in again |
+| Administrator demoted to ordinary user    | sessions end; the next sign-in asks for no code                                    |
+
+- The password is always checked first: a wrong one gives the same `INVALID_CREDENTIALS` for everybody, so nobody can
+  find out which accounts are administrators. A `code` sent to `/auth/login` is accepted and ignored.
+- `POST /auth/mfa/setup` and `/enable` answer `403 MFA_ADMIN_ONLY` to ordinary users: a secret planted with a stolen
+  session would otherwise become live if the account were promoted later.
+- Secrets and recovery codes of ordinary users who had enrolled stay stored (no migration) and apply again if the
+  person becomes an administrator. If they lost both the app and the codes they cannot sign in then, and there is no
+  reset tool yet.
+- **Why:** the code step kept ordinary users out of their accounts. **Accepted risk:** an ordinary account is protected
+  mainly by its password. Withdrawals and payout-account changes ask for that same password, so someone who has it can
+  do both. What is left: rate limits, the account lock, the new-device notification and the audit log.
+
 Admin roles (`super_admin, admin, registration_admin, finance_admin, moderator, support`) have `requiresMfa`.
 Their permissions are **withheld** until the session is MFA-verified (TOTP, RFC 6238, replay-protected, plus
 10 single-use recovery codes). Without MFA the API answers `403 MFA_REQUIRED` and `/auth/me` reports
@@ -53,7 +77,7 @@ Server-side OAuth 2.0 authorization-code flow with PKCE, under `/api/v1/auth/oau
    `account_suspended`, `account_deactivated`).
 3. **Exchange** — `POST /exchange {ticket, verifier}` returns the same body as `POST /auth/login`. The ticket is
    single-use, lives 2 minutes and only works with the verifier behind the challenge from step 1, so a ticket seen in a
-   URL, a browser history or another app's deep-link handler is useless elsewhere. Accounts with MFA still get
+   URL, a browser history or another app's deep-link handler is useless elsewhere. Administrators with MFA still get
    `mfa_required`.
 
 **Which account signs in**
@@ -116,7 +140,7 @@ normal sign-in**. It replaces the password on that phone only; it is not a new c
   timing as a PIN check) and is **not** counted against the PIN. Wrong PINs are counted on the server: `INVALID_PIN`
   with `remainingAttempts`; 5 in a row lock the device for 15 minutes (`DEVICE_LOCKED`, 429); 10 since the last
   success switch quick unlock off on that device. Own rate limits per address and per device, never shared with
-  `/login`. The answer is the same `LoginResponse` as `/login`: an account with MFA gets `mfa_required`, and the
+  `/login`. The answer is the same `LoginResponse` as `/login`: an administrator with MFA gets `mfa_required`, and the
   session starts with `mfaVerified=false`, so admin permissions stay withheld until TOTP.
 - **Manage** (signed in, own devices only, others are 404): `GET /auth/devices`, `PATCH /auth/devices/:id` (rename;
   a new PIN or turning Face ID on needs `currentPin` or `password`; a wrong `currentPin` counts as a wrong PIN),
@@ -134,15 +158,15 @@ normal sign-in**. It replaces the password on that phone only; it is not a new c
 
 Threat model:
 
-| Threat                                   | Mitigation                                                                                                 |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Guessing the PIN                         | Needs the device key first; counted server-side (lock after 5, off after 10); own rate limits              |
-| PIN seen over a shoulder, no phone       | Useless without the device key (Keychain/Keystore, `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, not in backups)       |
-| PIN key extracted from the phone         | Still needs the PIN; it cannot be used for a "biometric" unlock, which needs the separate biometric key    |
-| Database leak                            | Only SHA-256 of 256-bit random keys and scrypt of the PIN; no biometric data exists on the server (PDPA)   |
-| Stolen access token used to add a device | Needs a real sign-in within 5 minutes or the password; hand-off and quick-unlock sessions do not qualify   |
-| Lost phone                               | Remove it under Security (ends its sessions too), or sign out everywhere / change the password             |
-| Skipping MFA                             | Device unlock replaces the password only: `mfa_required` as for `/login`, admin rights withheld until TOTP |
+| Threat                                   | Mitigation                                                                                                                    |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Guessing the PIN                         | Needs the device key first; counted server-side (lock after 5, off after 10); own rate limits                                 |
+| PIN seen over a shoulder, no phone       | Useless without the device key (Keychain/Keystore, `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, not in backups)                          |
+| PIN key extracted from the phone         | Still needs the PIN; it cannot be used for a "biometric" unlock, which needs the separate biometric key                       |
+| Database leak                            | Only SHA-256 of 256-bit random keys and scrypt of the PIN; no biometric data exists on the server (PDPA)                      |
+| Stolen access token used to add a device | Needs a real sign-in within 5 minutes or the password; hand-off and quick-unlock sessions do not qualify                      |
+| Lost phone                               | Remove it under Security (ends its sessions too), or sign out everywhere / change the password                                |
+| Skipping MFA                             | Device unlock replaces the password only: `mfa_required` for administrators as for `/login`, admin rights withheld until TOTP |
 
 A key pair in the Secure Enclave / Android Keystore (challenge–response, nothing secret ever sent) would be stronger,
 but needs a native module Expo Go does not have; it can replace the device keys later without changing the PIN rules.
@@ -160,7 +184,7 @@ the private key and unlocks it; the server keeps only the public key (`webauthn_
 - **Sign in** (public, own rate limit): `POST /auth/passkeys/login/options` (no account named: the browser offers its
   passkeys) then `POST /auth/passkeys/login`. The answer must be signed by a registered passkey over that challenge,
   with user verification, from an allowed origin, with a counter that never goes backwards, and the user handle must
-  be the passkey's account. The result is the same `LoginResponse` as `/login`: **MFA still applies** (an account
+  be the passkey's account. The result is the same `LoginResponse` as `/login`: **MFA still applies to administrators** (one
   with MFA gets `mfa_required`; admin rights stay withheld until TOTP). The session starts with `via: 'passkey'`.
 - **Challenges**: random, stored server-side (`webauthn_challenges`, TTL 5 minutes), taken once
   (`findOneAndDelete`), bound to their purpose and, for adding, to the signed-in user.

@@ -1,22 +1,26 @@
 ---
 slug: two-step-verification
-title: Turn on two-step verification
-summary: Protect your account by entering a code from an app on your phone every time you sign in
+title: Two-step verification for administrators
+summary: Administrators enter a code from an app on their phone every time they sign in. Other users do not need it
 audience: member
 category: account
 relatedRoutes: [/admin/account/security, /farms/sign-in]
 keywords: [two-step verification, two-factor, 2FA, MFA, TOTP, security, authenticator app, Google Authenticator, Authy, 1Password, scan QR, QR code, recovery code, lost phone, new phone, code is incorrect]
 order: 6
-updatedAt: 2026-11-24
+updatedAt: 2026-12-29
 goTo: /admin/account/security
 ---
 
-Two-step verification (MFA) stops other people from getting into your account even if they know your password, because they also need the 6-digit code from the app on your phone.
+Two-step verification (MFA) is for **administrators** only. It stops other people from getting into an administrator's account even if they know the password, because they also need the 6-digit code from the app on the phone.
+
+:::note Buyers, sellers, farm owners and farm staff
+You do not set this up or enter this code, even if you turned it on before. Just [sign in](help:sign-in) with your password
+:::
 
 ## Steps
 
 1. Install an authenticator app on your phone, such as Google Authenticator, Authy or 1Password
-2. Sign in to FARM+ and open the [Account security](/admin/account/security) page
+2. Sign in to FARM+ with your administrator account and open the [Account security](/admin/account/security) page
    ![The Account security page](img:2)
 3. Under "Two-factor authentication (TOTP)", press "Start setup"
    ![The Start setup button under two-factor authentication](img:3)
@@ -35,11 +39,11 @@ Two-step verification (MFA) stops other people from getting into your account ev
 Recovery codes are shown **only once** and each works one time. Write them on paper or keep them somewhere safe. Never send them to anyone
 :::
 
-:::note The message about administrators
-The page may say that administrators must use MFA. That message is for administrators. Ordinary members can turn it on too
+:::note Admin permissions start after setup
+Until setup is finished your admin permissions stay on hold. Administrators cannot turn two-step verification off
 :::
 
-The next time you [sign in](help:sign-in), after your password, open the app and type the 6-digit code in "Authenticator or recovery code".
+The next time you [sign in](help:sign-in), after your password, you see "Verify it’s you, administrator". Open the app, type the 6-digit code in "Authenticator or recovery code" and press "Verify".
 
 :::trouble You lost your phone or got a new one
 When signing in, type one of the **recovery codes** you saved in "Authenticator or recovery code" and press "Verify". Cross out the code you used, because it cannot be used again

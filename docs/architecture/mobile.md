@@ -68,7 +68,7 @@ bindings in `quick-unlock-native.ts`):
 - Stored on the phone: the device id and a random 32-byte device key, in the Keychain / Keystore with
   `WHEN_UNLOCKED_THIS_DEVICE_ONLY` (keys `farmplus.device`, `farmplus.device.pin_key`). **Never the PIN.**
 - When a PIN is set up, the sign-in screen opens the PIN screen (`/unlock`) instead, with "Use password instead" and
-  "Forgot PIN?" (forgets the device key here, back to the password). An account with MFA continues with the
+  "Forgot PIN?" (forgets the device key here, back to the password). An administrator with MFA continues with the
   authenticator code after the PIN.
 - The PIN screen shows how many tries are left, or until when the device is locked. When the API no longer accepts the
   device (removed, password changed, signed out everywhere, too many wrong PINs) the key is forgotten here and the
