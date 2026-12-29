@@ -44,8 +44,11 @@ export function Protected({
   anyOf: readonly string[];
   children: React.ReactNode;
 }) {
+  const { mfaRequired } = useAuth();
+  // An administrator without the second step is taken to its setup first (that page is not wrapped in this guard).
+  const fallback = mfaRequired ? <Navigate to="/admin/account/security" replace /> : <Forbidden />;
   return (
-    <PermissionGuard anyOf={anyOf} fallback={<Forbidden />}>
+    <PermissionGuard anyOf={anyOf} fallback={fallback}>
       {children}
     </PermissionGuard>
   );

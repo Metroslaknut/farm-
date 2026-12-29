@@ -9,6 +9,7 @@ import {
 } from 'react';
 import type { AuthTokens, LoginResponse, PublicUser } from '@farmplus/shared-types';
 import { api, publicApi, refreshSession } from '../api';
+import { mfaChallenge } from './mfaChallenge';
 import {
   announceSignOut,
   answerOtherTabs,
@@ -42,10 +43,11 @@ export interface AuthContextValue extends AuthState {
 
 export const AuthContext = createContext<AuthContextValue | null>(null);
 
-// Pending MFA challenge (short-lived, memory only). Module-level: it never needs to trigger a render.
-let pendingMfaToken: string | null = null;
-
 const ANONYMOUS: AuthState = { status: 'anonymous', permissions: [], mfaRequired: false };
+
+/** Administrators hold permissions, or have them withheld until the second factor; nobody else has any. */
+export const isAdministrator = (auth: Pick<AuthState, 'permissions' | 'mfaRequired'>): boolean =>
+  auth.mfaRequired || auth.permissions.length > 0;
 
 /** Build the permission helpers from state; also used by tests to supply a fake session. */
 export function withHelpers(
@@ -136,7 +138,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const actions = useMemo(() => {
     const completeSignIn = async (res: LoginResponse) => {
       if (res.status === 'mfa_required') {
-        pendingMfaToken = res.mfaToken;
+        mfaChallenge.set(res.mfaToken);
         return 'mfa_required' as const;
       }
       tokenStore.set(res.tokens);
@@ -149,9 +151,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       completeSignIn,
       async verifyMfa(code: string) {
-        if (!pendingMfaToken) throw new Error('Sign in again to continue');
-        const res = await publicApi.verifyMfa(pendingMfaToken, code);
-        pendingMfaToken = null;
+        const token = mfaChallenge.get();
+        if (!token)
+          throw Object.assign(new Error('Sign in again to continue'), { code: 'INVALID_TOKEN' });
+        const res = await publicApi.verifyMfa(token, code);
+        mfaChallenge.clear();
         tokenStore.set(res.tokens);
         await load();
       },

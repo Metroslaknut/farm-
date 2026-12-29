@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../auth/AuthContext';
+import { mfaChallenge, mustSignInAgain } from '../../../auth/mfaChallenge';
 import { errorMessage } from '../../../lib/format';
 import '../../../components/admin/admin.css';
 import { useAdminI18n } from '../../../components/admin/i18n';
@@ -22,8 +23,18 @@ export default function AdminLogin() {
 
   if (status === 'authenticated') return <Navigate to={from} replace />;
 
+  /** Back to the first step: the typed name stays, the password and the challenge do not. */
+  const startAgain = (message?: string) => {
+    mfaChallenge.clear();
+    setNeedsCode(false);
+    setCode('');
+    setPassword('');
+    setError(message);
+  };
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    const form = event.currentTarget as HTMLFormElement;
     setBusy(true);
     setError(undefined);
     try {
@@ -36,7 +47,13 @@ export default function AdminLogin() {
         navigate(from, { replace: true });
       }
     } catch (e) {
+      if (needsCode && mustSignInAgain(e)) {
+        const expired = (e as { code?: unknown }).code === 'INVALID_TOKEN';
+        return startAgain(expired ? t('login.expired') : errorMessage(e));
+      }
       setError(errorMessage(e));
+      // Back to the code box, so its error is read out and the next try can be typed at once.
+      if (needsCode) form.querySelector('input')?.focus();
     } finally {
       setBusy(false);
     }
@@ -49,7 +66,7 @@ export default function AdminLogin() {
           <LanguageToggle />
         </div>
         <div className="adm-card">
-          <h1>{t('login.title')}</h1>
+          <h1>{needsCode ? t('login.adminTitle') : t('login.title')}</h1>
           <form className="adm-form" onSubmit={submit}>
             {!needsCode ? (
               <>
@@ -74,10 +91,19 @@ export default function AdminLogin() {
               </>
             ) : (
               <label className="adm-field">
-                <span>{t('login.code')}</span>
+                <span>
+                  {t('login.code')}
+                  <span aria-hidden="true"> *</span>
+                </span>
                 <input
-                  inputMode="numeric"
                   autoComplete="one-time-code"
+                  // Recovery codes contain letters: no numeric keypad, and no "corrections".
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  maxLength={20}
+                  aria-invalid={error ? true : undefined}
+                  aria-describedby={error ? 'adm-login-error' : undefined}
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
                   required
@@ -86,13 +112,23 @@ export default function AdminLogin() {
               </label>
             )}
             {error && (
-              <p className="adm-error" role="alert">
+              <p id="adm-login-error" className="adm-error" role="alert">
                 {error}
               </p>
             )}
             <button type="submit" className="adm-btn adm-btn--primary" disabled={busy}>
               {busy ? t('login.signingIn') : needsCode ? t('login.verify') : t('login.signIn')}
             </button>
+            {needsCode && (
+              <button
+                type="button"
+                className="adm-btn"
+                disabled={busy}
+                onClick={() => startAgain()}
+              >
+                {t('login.back')}
+              </button>
+            )}
           </form>
         </div>
       </main>

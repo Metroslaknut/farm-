@@ -1,13 +1,23 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Alert, Button, Card, TextField } from '../../components/ui';
-import { useAuth } from '../../auth/AuthContext';
+import { isAdministrator, useAuth } from '../../auth/AuthContext';
 import { api } from '../../api';
 import { errorMessage } from '../../lib/format';
+import { mfaNotice } from '../../lib/mfaNotice';
 import { useT } from '../../i18n';
 import { PasskeysCard } from './PasskeysCard';
 
+/** People who switched two-step verification on before it became administrators-only are told once. */
+function NoMoreCodesNotice({ userId }: { userId: string }) {
+  const t = useT('layout');
+  const [show] = useState(() => mfaNotice.isNew(userId));
+  useEffect(() => mfaNotice.markSeen(userId), [userId]);
+  return show ? <Alert tone="info">{t('accountSettings.noMoreCodes')}</Alert> : null;
+}
+
 export default function AccountSettingsPage() {
-  const { user, reload } = useAuth();
+  const auth = useAuth();
+  const { user, reload } = auth;
   const t = useT('layout');
   const [displayName, setDisplayName] = useState(user?.displayName ?? '');
   const [busy, setBusy] = useState(false);
@@ -32,6 +42,7 @@ export default function AccountSettingsPage() {
 
   return (
     <>
+      {user?.mfaEnabled && !isAdministrator(auth) && <NoMoreCodesNotice userId={user.id} />}
       <Card title={t('accountSettings.title')} headingLevel={1} style={{ maxWidth: '36rem' }}>
         <form onSubmit={submit} noValidate>
           <TextField

@@ -516,6 +516,9 @@
   margin: 10vh auto;
   padding: 0 1rem;
 }
+.adm-login .adm-form :is(.adm-btn, input) {
+  min-height: 2.75rem;
+}
 
 @media (max-width: 900px) {
   .adm-menu-btn {

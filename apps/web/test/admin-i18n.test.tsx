@@ -32,7 +32,9 @@ describe('admin in Thai', () => {
 
   it('the header has a TH/EN switch that changes the admin language', async () => {
     setLocale('th');
-    renderAs(<AdminHeader menuOpen={false} onToggleMenu={() => undefined} />);
+    renderAs(<AdminHeader menuOpen={false} onToggleMenu={() => undefined} />, {
+      permissions: ['users.read'],
+    });
     expect(screen.getByRole('button', { name: 'ออกจากระบบ' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'ความปลอดภัย' })).toBeTruthy();
 

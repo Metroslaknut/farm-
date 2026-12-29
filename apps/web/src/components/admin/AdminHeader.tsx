@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { useAuth } from '../../auth/AuthContext';
+import { isAdministrator, useAuth } from '../../auth/AuthContext';
 import { LanguageToggle } from '../layout/LanguageToggle';
 import { useAdminI18n } from './i18n';
 
@@ -10,7 +10,8 @@ export function AdminHeader({
   menuOpen: boolean;
   onToggleMenu: () => void;
 }) {
-  const { user, logout } = useAuth();
+  const auth = useAuth();
+  const { user, logout } = auth;
   const { t, apiText } = useAdminI18n();
   return (
     <header className="adm-header">
@@ -34,9 +35,11 @@ export function AdminHeader({
         >
           {user?.displayName}
         </span>
-        <Link to="/admin/account/security" className="adm-link">
-          {t('header.security')}
-        </Link>
+        {isAdministrator(auth) && (
+          <Link to="/admin/account/security" className="adm-link">
+            {t('header.security')}
+          </Link>
+        )}
         <button type="button" className="adm-btn" onClick={() => void logout()}>
           {t('header.signOut')}
         </button>

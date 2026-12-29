@@ -191,6 +191,9 @@ export default defineMessages({
     'login.identifier': 'อีเมลหรือเบอร์โทรศัพท์',
     'login.password': 'รหัสผ่าน',
     'login.code': 'รหัสจากแอปยืนยันตัวตนหรือรหัสกู้คืน',
+    'login.adminTitle': 'ยืนยันตัวตนผู้ดูแลระบบ',
+    'login.back': 'ย้อนกลับ',
+    'login.expired': 'การเข้าสู่ระบบหมดอายุ กรุณาลองใหม่',
     'login.signingIn': 'กำลังเข้าสู่ระบบ…',
     'login.verify': 'ยืนยัน',
     'login.signIn': 'เข้าสู่ระบบ',
@@ -214,6 +217,10 @@ export default defineMessages({
     'security.enable': 'เปิดใช้ MFA',
     'security.required': 'ผู้ดูแลระบบต้องใช้ MFA สิทธิ์ผู้ดูแลจะถูกพักไว้จนกว่าจะเปิดใช้',
     'security.start': 'เริ่มตั้งค่า',
+    'security.adminOnly':
+      'การยืนยันตัวตนสองขั้นตอนใช้สำหรับผู้ดูแลระบบเท่านั้น บัญชีของคุณเข้าสู่ระบบด้วยรหัสผ่านได้เลย',
+    'security.signInAgain':
+      'ออกจากระบบ แล้วเข้าสู่ระบบอีกครั้งพร้อมรหัสจากแอปยืนยันตัวตน เพื่อใช้สิทธิ์ผู้ดูแลระบบ',
     'dashboard.updated': 'อัปเดตเมื่อ {time}',
     'dashboard.noSections': 'บทบาทของคุณไม่มีสิทธิ์ดูส่วนใดในแดชบอร์ด',
     'dashboard.total': 'ทั้งหมด',
@@ -1333,6 +1340,9 @@ export default defineMessages({
     'login.identifier': 'Email or phone',
     'login.password': 'Password',
     'login.code': 'Authenticator code or recovery code',
+    'login.adminTitle': 'Verify it’s you, administrator',
+    'login.back': 'Back',
+    'login.expired': 'Your sign-in expired. Please try again.',
     'login.signingIn': 'Signing in…',
     'login.verify': 'Verify',
     'login.signIn': 'Sign in',
@@ -1357,6 +1367,10 @@ export default defineMessages({
     'security.required':
       'Administrators must use MFA. Until it is enabled, admin permissions stay on hold.',
     'security.start': 'Start setup',
+    'security.adminOnly':
+      'Two-factor authentication is for administrators only. Your account signs in with its password.',
+    'security.signInAgain':
+      'Sign out, then sign in again with a code from your authenticator app to use your admin permissions.',
     'dashboard.updated': 'Updated {time}',
     'dashboard.noSections': 'Your roles do not include any dashboard sections.',
     'dashboard.total': 'Total',
