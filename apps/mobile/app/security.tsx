@@ -1,7 +1,7 @@
 import { formatDateTime } from '@farmplus/i18n';
 import { DEVICE_UNLOCK, type DeviceDTO } from '@farmplus/shared-types';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Vibration } from 'react-native';
 import { api } from '@/api/client';
 import { useAppLock } from '@/auth/AppLock';
@@ -52,11 +52,21 @@ function Security() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string>();
   const [notice, setNotice] = useState<string>();
+  const [noMoreCodes, setNoMoreCodes] = useState(false);
   const [shake, setShake] = useState(0);
   const devices = useAsync(
     (signal) => api.request<{ devices: DeviceDTO[] }>('GET', '/auth/devices', { signal }),
     [quickUnlock.device?.deviceId],
   );
+  // Told once: this account's sign-in used to ask for a code and no longer does.
+  const { takeMfaNotice } = auth;
+  useEffect(() => {
+    void takeMfaNotice().then((show) => {
+      if (show) setNoMoreCodes(true);
+    });
+    // Once per visit; the store remembers it was shown.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const kind = ta(`bio.kind.${quickUnlock.biometric.kind}`);
   const enrolled = Boolean(quickUnlock.device);
 
@@ -168,6 +178,11 @@ function Security() {
 
   return (
     <Screen>
+      {noMoreCodes ? (
+        <Card>
+          <Text>{t('security.noMoreCodes')}</Text>
+        </Card>
+      ) : null}
       {message ? <Text color={theme.colors.error.fg}>{message}</Text> : null}
       {notice ? <Text color={theme.colors.success.fg}>{notice}</Text> : null}
 

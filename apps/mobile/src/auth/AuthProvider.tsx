@@ -49,6 +49,8 @@ export interface AuthState {
   status: 'loading' | 'anonymous' | 'authenticated';
   user: PublicUser | null;
   permissions: string[];
+  /** Admin permissions are on hold until this session passes the second step. */
+  mfaRequired: boolean;
 }
 
 /** Result of unlocking with the PIN, as the PIN screen needs it. */
@@ -100,6 +102,12 @@ export interface AuthContextValue extends AuthState {
   dismissQuickUnlockOffer(): Promise<void>;
   signIn(identifier: string, password: string): Promise<'authenticated' | 'mfa_required'>;
   verifyMfa(code: string): Promise<void>;
+  /** An administrator's second step is waiting for its code (kept in memory only). */
+  hasMfaChallenge(): boolean;
+  /** Give the second step up and go back to the password. */
+  cancelMfa(): void;
+  /** True once per account on this phone, for people whose sign-in used to ask for a code and no longer does. */
+  takeMfaNotice(): Promise<boolean>;
   register(input: RegisterInput): Promise<void>;
   /** Confirm a phone number with the 6-digit SMS code (account must then sign in). */
   verifyPhone(phone: string, code: string): Promise<void>;
@@ -122,10 +130,20 @@ async function readQuickUnlock(): Promise<QuickUnlockState> {
   return { available, device: local?.device ?? null, biometric };
 }
 const NO_BIOMETRIC: BiometricSupport = { available: false, kind: 'biometric' };
-const ANONYMOUS: AuthState = { status: 'anonymous', user: null, permissions: [] };
+const ANONYMOUS: AuthState = {
+  status: 'anonymous',
+  user: null,
+  permissions: [],
+  mfaRequired: false,
+};
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AuthState>({ status: 'loading', user: null, permissions: [] });
+  const [state, setState] = useState<AuthState>({
+    status: 'loading',
+    user: null,
+    permissions: [],
+    mfaRequired: false,
+  });
   const mfaToken = useRef<string | null>(null);
   const [quickUnlock, setQuickUnlock] = useState<QuickUnlockState>({
     available: false,
@@ -157,7 +175,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const load = useCallback(async () => {
     const me = await api.getMyAccess();
     userRef.current = me.user;
-    setState({ status: 'authenticated', user: me.user, permissions: me.permissions });
+    setState({
+      status: 'authenticated',
+      user: me.user,
+      permissions: me.permissions,
+      mfaRequired: me.mfaRequired,
+    });
   }, []);
 
   useEffect(() => {
@@ -307,11 +330,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await publicApi.request('POST', '/auth/verify/resend', { body: { identifier } });
       },
       async verifyMfa(code) {
-        if (!mfaToken.current) throw new AppError(t('auth', 'mfa.signInAgain'));
+        if (!mfaToken.current)
+          throw Object.assign(new AppError(t('auth', 'mfa.signInAgain')), {
+            code: 'INVALID_TOKEN',
+          });
         const res = await publicApi.verifyMfa(mfaToken.current, code);
         mfaToken.current = null;
         await session.setTokens(res.tokens);
         await load();
+      },
+      hasMfaChallenge: () => mfaToken.current !== null,
+      cancelMfa() {
+        mfaToken.current = null;
+      },
+      async takeMfaNotice() {
+        const user = userRef.current;
+        const administrator = state.mfaRequired || state.permissions.length > 0;
+        if (!user?.mfaEnabled || administrator) return false;
+        const store = await quickUnlockStore;
+        if (await store.mfaNoticeSeen(user.id)) return false;
+        await store.markMfaNoticeSeen(user.id);
+        return true;
       },
       async register(input) {
         await publicApi.register(input);

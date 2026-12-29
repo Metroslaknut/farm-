@@ -19,6 +19,7 @@ import {
   verifyPinForLock,
   type RequestClient,
 } from '../src/auth/quick-unlock';
+import { mustSignInAgain } from '../src/auth/mfa';
 import type { SecureStoreLike } from '../src/auth/token-storage';
 
 function fakeStore() {
@@ -225,6 +226,14 @@ describe('the store', () => {
     expect(await store.offerSeen('u2')).toBe(false);
   });
 
+  it('"no more codes at sign-in" is remembered per account', async () => {
+    const store = createQuickUnlockStore(fakeStore().store);
+    expect(await store.mfaNoticeSeen('u1')).toBe(false);
+    await store.markMfaNoticeSeen('u1');
+    expect(await store.mfaNoticeSeen('u1')).toBe(true);
+    expect(await store.mfaNoticeSeen('u2')).toBe(false);
+  });
+
   it('without a secure store, quick unlock is simply not available', async () => {
     const store = createQuickUnlockStore(null);
     expect(store.available).toBe(false);
@@ -234,6 +243,16 @@ describe('the store', () => {
     );
     expect(await store.load()).toBeNull();
     expect(await store.offerSeen('u1')).toBe(true);
+  });
+});
+
+describe('the administrator’s second step', () => {
+  it('a wrong code is retried; an expired challenge or a locked account starts again', () => {
+    expect(mustSignInAgain(new ApiError(401, 'INVALID_MFA_CODE'))).toBe(false);
+    expect(mustSignInAgain(new ApiError(429, 'RATE_LIMITED'))).toBe(false);
+    expect(mustSignInAgain(new Error('offline'))).toBe(false);
+    for (const code of ['INVALID_TOKEN', 'INVALID_CREDENTIALS', 'ACCOUNT_SUSPENDED'])
+      expect(mustSignInAgain(new ApiError(401, code)), code).toBe(true);
   });
 });
 
