@@ -80,6 +80,7 @@ export default defineMessages({
     'accountSettings.displayName': 'ชื่อที่แสดง',
     'accountSettings.save': 'บันทึกการตั้งค่า',
     'accountSettings.saved': 'บันทึกการตั้งค่าแล้ว',
+    'accountSettings.noMoreCodes': 'การเข้าสู่ระบบไม่ต้องใช้รหัสจากแอปยืนยันตัวตนแล้ว',
     'passkeys.title': 'Passkey',
     'passkeys.intro':
       'เข้าสู่ระบบด้วย Face ID ลายนิ้วมือ หรือ PIN ของเครื่องแทนรหัสผ่าน กุญแจอยู่ในเครื่องหรือในตัวจัดการรหัสผ่านของคุณ FARM+ เก็บเพียงกุญแจสาธารณะ',
@@ -300,6 +301,7 @@ export default defineMessages({
     'accountSettings.displayName': 'Display name',
     'accountSettings.save': 'Save settings',
     'accountSettings.saved': 'Settings saved',
+    'accountSettings.noMoreCodes': 'Signing in no longer needs a code from your authenticator app',
     'passkeys.title': 'Passkeys',
     'passkeys.intro':
       'Sign in with Face ID, your fingerprint or this device’s PIN instead of your password. The key stays on your device or in your password manager; FARM+ only keeps a public key.',

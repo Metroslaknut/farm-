@@ -30,6 +30,9 @@ export interface QuickUnlockStore {
   /** The "sign in faster next time" offer is shown once per account on this phone. */
   offerSeen(userId: string): Promise<boolean>;
   markOfferSeen(userId: string): Promise<void>;
+  /** "No more codes at sign-in" is shown once per account on this phone. */
+  mfaNoticeSeen(userId: string): Promise<boolean>;
+  markMfaNoticeSeen(userId: string): Promise<void>;
   /** Saved with `requireAuthentication`: the OS asks for Face ID / fingerprint before it can be read again. */
   saveBiometricKey(secret: string, prompt: string): Promise<void>;
   /** Shows the OS biometric prompt. Null when cancelled, failed, or the key no longer works (faces changed). */
@@ -73,6 +76,7 @@ export const DEVICE_KEY = 'farmplus.device';
 export const DEVICE_PIN_KEY = 'farmplus.device.pin_key';
 export const DEVICE_BIO_KEY = 'farmplus.device.bio_key';
 export const AUTO_LOCK_KEY = 'farmplus.device.auto_lock';
+const mfaNoticeKey = (userId: string) => `farmplus.mfa_notice.${userId}`;
 const offerKey = (userId: string) => `farmplus.device.offer.${userId.replace(/[^A-Za-z0-9]/g, '')}`;
 const SECRET = /^[A-Za-z0-9_-]{43}$/;
 
@@ -85,6 +89,8 @@ export function createQuickUnlockStore(store: SecureStoreLike | null): QuickUnlo
       clear: async () => undefined,
       offerSeen: async () => true,
       markOfferSeen: async () => undefined,
+      mfaNoticeSeen: async () => true,
+      markMfaNoticeSeen: async () => undefined,
       saveBiometricKey: async () => undefined,
       readBiometricKey: async () => null,
       clearBiometricKey: async () => undefined,
@@ -135,6 +141,9 @@ export function createQuickUnlockStore(store: SecureStoreLike | null): QuickUnlo
     offerSeen: async (userId) => (await read(offerKey(userId))) === '1',
     markOfferSeen: (userId) =>
       store.setItemAsync(offerKey(userId), '1', options).catch(() => undefined),
+    mfaNoticeSeen: async (userId) => (await read(mfaNoticeKey(userId))) === '1',
+    markMfaNoticeSeen: (userId) =>
+      store.setItemAsync(mfaNoticeKey(userId), '1', options).catch(() => undefined),
     saveBiometricKey: (secret, prompt) =>
       store.setItemAsync(DEVICE_BIO_KEY, secret, {
         ...options,

@@ -58,9 +58,6 @@ export default defineMessages({
     'tip.listings-in-review.title': 'ประกาศ {count} รายการรอผู้ดูแลตรวจ',
     'tip.listings-in-review.body': 'ประกาศจะแสดงในตลาดเมื่อผ่านการตรวจ',
     'tip.listings-in-review.action': 'ดูประกาศ',
-    'tip.enable-mfa.title': 'เปิดการยืนยันตัวตนสองขั้นตอน',
-    'tip.enable-mfa.body': 'ผู้ขายควรเปิดไว้เพื่อป้องกันบัญชีและเงินจากการขาย',
-    'tip.enable-mfa.action': 'ไปที่การตั้งค่า',
     'act.title': 'ให้ผู้ช่วยช่วยทำ',
     'act.label': 'บอกสิ่งที่ต้องการทำ',
     'act.hint':
@@ -211,9 +208,6 @@ export default defineMessages({
     'tip.listings-in-review.title': '{count} listings are waiting for review',
     'tip.listings-in-review.body': 'A listing shows in the market once it passes review',
     'tip.listings-in-review.action': 'See listings',
-    'tip.enable-mfa.title': 'Turn on two-step verification',
-    'tip.enable-mfa.body': 'Sellers should turn it on to protect their account and sales income',
-    'tip.enable-mfa.action': 'Go to settings',
     'act.title': 'Ask the assistant to do it',
     'act.label': 'What do you want to do?',
     'act.hint':

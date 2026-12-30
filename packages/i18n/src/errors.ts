@@ -66,6 +66,7 @@ export const apiErrors = defineMessages({
     NO_PHONE: 'บัญชีนี้ยังไม่มีเบอร์โทรศัพท์',
     MFA_REQUIRED: 'ต้องยืนยันตัวตนแบบสองขั้นตอนก่อนทำรายการนี้',
     MFA_REQUIRED_BY_ROLE: 'ปิดการยืนยันตัวตนแบบสองขั้นตอนไม่ได้ขณะที่คุณมีบทบาทผู้ดูแลระบบ',
+    MFA_ADMIN_ONLY: 'การยืนยันตัวตนแบบสองขั้นตอนใช้สำหรับผู้ดูแลระบบเท่านั้น',
     MFA_SETUP_REQUIRED: 'กรุณาเริ่มตั้งค่าการยืนยันตัวตนแบบสองขั้นตอนก่อน',
     MFA_ALREADY_ENABLED: 'เปิดใช้การยืนยันตัวตนแบบสองขั้นตอนอยู่แล้ว',
     MFA_NOT_ENABLED: 'ยังไม่ได้เปิดใช้การยืนยันตัวตนแบบสองขั้นตอน',
@@ -308,6 +309,7 @@ export const apiErrors = defineMessages({
     MFA_REQUIRED: 'Two-step verification is required for this action.',
     MFA_REQUIRED_BY_ROLE:
       'Two-step verification cannot be turned off while you have an administrator role.',
+    MFA_ADMIN_ONLY: 'Two-step verification is for administrators only.',
     MFA_SETUP_REQUIRED: 'Start the two-step verification setup first.',
     MFA_ALREADY_ENABLED: 'Two-step verification is already on.',
     MFA_NOT_ENABLED: 'Two-step verification is not turned on.',

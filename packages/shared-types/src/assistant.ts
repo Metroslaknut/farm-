@@ -42,8 +42,7 @@ export type AssistantTipRule =
   | 'seller-rejected'
   | 'seller-pending'
   | 'offers-waiting'
-  | 'listings-in-review'
-  | 'enable-mfa';
+  | 'listings-in-review';
 
 export type AssistantTipAction = { route: string } | { tourId: string };
 

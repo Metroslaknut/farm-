@@ -12,7 +12,14 @@ import { revokeRole } from '../src/services/role.service';
 import type { Actor } from '../src/context';
 import { ROLE_DEFINITIONS } from '../src/rbac/definitions';
 import { ROLE_KEYS } from '@farmplus/shared-types';
-import { PASSWORD, createStaff, createUser, startHarness, type TestHarness } from './helpers';
+import {
+  PASSWORD,
+  createStaff,
+  createUser,
+  login,
+  startHarness,
+  type TestHarness,
+} from './helpers';
 
 let h: TestHarness;
 beforeAll(async () => {
@@ -252,10 +259,10 @@ describe('privilege escalation is prevented', () => {
       }),
     ).toBe(1);
 
-    // moderator is MFA-protected: until the target enrols MFA the permission is withheld, not granted.
-    expect((await api().get('/api/v1/users').set(target.auth)).body.error.code).toBe(
-      'MFA_REQUIRED',
-    );
+    // Becoming an administrator ends the old session; until the target enrols MFA the permission is withheld.
+    expect((await api().get('/api/v1/users').set(target.auth)).status).toBe(401);
+    const again = await login(h.app, target.email);
+    expect((await api().get('/api/v1/users').set(again.auth)).body.error.code).toBe('MFA_REQUIRED');
 
     const revoked = await api()
       .delete(`/api/v1/users/${target.id}/roles/moderator`)

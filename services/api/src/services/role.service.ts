@@ -4,7 +4,7 @@ import type { AdminRoleSummary, PermissionSummary, RoleSummary } from '@farmplus
 import type { Actor } from '../context';
 import { conflict, forbidden, notFound } from '../lib/errors';
 import { Permission, Role, RolePermission, User, UserRole } from '../models';
-import { isSubset, permissionKeysOfRole } from '../rbac/access';
+import { isSubset, permissionKeysOfRole, requiresMfa } from '../rbac/access';
 import { PROTECTED_ROLE_KEYS } from '../rbac/definitions';
 import { recordAudit } from './audit.service';
 import { revokeAllSessions } from './session.service';
@@ -120,6 +120,19 @@ async function withRoleMutationLock<T>(
   throw conflict('Another role change is in progress. Retry shortly.', 'ROLE_CHANGE_BUSY');
 }
 
+/**
+ * An ordinary user about to become an administrator signs in again: a session that passed a second factor before (or
+ * none at all) must not carry admin rights. Runs BEFORE the role is granted, so there is no moment in between.
+ */
+async function endSessionsBeforePromotion(
+  userId: Types.ObjectId,
+  role: InstanceType<typeof Role>,
+): Promise<void> {
+  if (!role.requiresMfa && !(await RolePermission.exists({ roleId: role._id }))) return;
+  if (await requiresMfa(userId)) return; // already an administrator: same rules before and after
+  await revokeAllSessions(userId, 'role_granted');
+}
+
 export async function assignRole(
   actor: Actor,
   targetId: Types.ObjectId,
@@ -128,6 +141,7 @@ export async function assignRole(
   if (!(await User.exists({ _id: targetId }))) throw notFound('User not found');
   const role = await requireRole(roleKey);
   await assertMayChangeRole(actor, targetId, role);
+  await endSessionsBeforePromotion(targetId, role);
   const res = await UserRole.updateOne(
     { userId: targetId, roleId: role._id },
     { $setOnInsert: { grantedBy: actor.userId, grantedAt: new Date() } },
@@ -371,6 +385,7 @@ export async function grantRoleInternal(
 ): Promise<void> {
   const role = await Role.findOne({ key: roleKey });
   if (!role) throw notFound('Role not found');
+  await endSessionsBeforePromotion(userId, role);
   await UserRole.updateOne(
     { userId, roleId: role._id },
     { $setOnInsert: { grantedBy, grantedAt: new Date() } },

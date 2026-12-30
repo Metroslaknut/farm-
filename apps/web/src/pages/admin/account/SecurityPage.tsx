@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import type { MfaEnableResponse, MfaSetupResponse } from '@farmplus/shared-types';
 import { api } from '../../../api';
-import { useAuth } from '../../../auth/AuthContext';
+import { isAdministrator, useAuth } from '../../../auth/AuthContext';
 import { useAdminI18n } from '../../../components/admin/i18n';
 import { errorMessage } from '../../../lib/format';
 
 /** TOTP enrolment. Administrator permissions only become active once MFA is enabled and verified. */
 export default function SecurityPage() {
-  const { user, reload } = useAuth();
+  const auth = useAuth();
+  const { user, reload, mfaRequired } = auth;
   const { t } = useAdminI18n();
   const [setup, setSetup] = useState<MfaSetupResponse>();
   // The QR image belongs to one otpauth URL: a result for another (older) setup is ignored when rendering, so
@@ -53,6 +54,15 @@ export default function SecurityPage() {
     }
   };
 
+  // The setup is for administrators; an ordinary account that opens this address is told so.
+  if (!isAdministrator(auth))
+    return (
+      <>
+        <h1>{t('security.title')}</h1>
+        <p className="adm-card">{t('security.adminOnly')}</p>
+      </>
+    );
+
   return (
     <>
       <h1>{t('security.title')}</h1>
@@ -68,7 +78,8 @@ export default function SecurityPage() {
             </pre>
           </>
         ) : user?.mfaEnabled ? (
-          <p>{t('security.enabled')}</p>
+          // Enrolled, but this session has not passed the second step: only a new sign-in can.
+          <p>{mfaRequired ? t('security.signInAgain') : t('security.enabled')}</p>
         ) : setup ? (
           <form
             className="adm-form"

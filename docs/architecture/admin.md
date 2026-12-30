@@ -46,7 +46,7 @@ when they do they must expose their own audited workflows and be mounted in `adm
 - Routing: `/admin/*` is a lazy chunk; `/` and every other path still render the original public page untouched.
   Admin styles are namespaced `adm-` and loaded only with the admin chunk.
 - Auth: `auth/` (in-memory access token, refresh token in `sessionStorage`, single-flight refresh, retry once on 401).
-  `/admin/login` supports the MFA step; `/admin/account/security` enrols TOTP.
+  `/admin/login` supports the MFA step; `/admin/account/security` enrols TOTP (administrators only).
 - `/admin/orders` and `/admin/orders/:id` are read-only (`payments.read`); the delivery contact is masked until
   "Show contact" (audited, rate limited). See [admin-farms-orders-reports.md](admin-farms-orders-reports.md) §3.
 - List state (search/filter/sort/page) lives in the URL. Native `<dialog>` for confirmations; sensitive actions require a reason.

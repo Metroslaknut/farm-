@@ -1,13 +1,13 @@
 ---
 slug: sign-in
 title: Sign in
-summary: Sign in to FARM+ with your email or phone number and password, plus a code from your app if two-step verification is on
+summary: Sign in to FARM+ with your email or phone number and password
 audience: guest
 category: getting-started
 relatedRoutes: [/farms/sign-in]
-keywords: [sign in, log in, login, cannot sign in, wrong password, forgot password, not verified, verify email, too many attempts, authenticator code, recovery code, asked to sign in again]
+keywords: [sign in, log in, login, cannot sign in, wrong password, forgot password, not verified, verify email, too many attempts, asked to sign in again]
 order: 4
-updatedAt: 2026-11-24
+updatedAt: 2026-12-29
 goTo: /farms/sign-in
 ---
 
@@ -21,12 +21,12 @@ Use the email or phone number you registered with, together with your password. 
    ![Email or phone filled in](img:2)
 3. Type your "Password"
    ![Password filled in](img:3)
-4. Press "Sign in"
+4. Press "Sign in". You are signed in right away
    ![The Sign in button below the form](img:4)
-5. If two-step verification is on, open the authenticator app on your phone and type the code in "Authenticator or recovery code"
-   ![The Authenticator or recovery code field](img:5)
-6. Press "Verify". You are signed in
-   ![The Verify button below the code field](img:6)
+
+:::note For administrators
+Administrators also enter a code from their authenticator app. See [Two-step verification for administrators](help:two-step-verification)
+:::
 
 :::trouble It says "Verify your email or phone number before signing in."
 You have not opened the verification link in the email, or not entered the SMS code yet.
