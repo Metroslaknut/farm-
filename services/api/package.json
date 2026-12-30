@@ -31,7 +31,7 @@
     "express-rate-limit": "^8.7.1",
     "helmet": "^8.3.0",
     "jose": "^6.2.12",
-    "mongoose": "^9.11.4",
+    "mongoose": "^9.13.6",
     "socket.io": "^4.8.4",
     "zod": "^4.6.7"
   },
