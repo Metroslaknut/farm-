@@ -61,6 +61,8 @@ async function staffWithMfa(
   name: string,
 ): Promise<Staff> {
   const u = await register(request, name);
+  // The role first: only administrators may set up two-step verification.
+  await grantRoles(u.id, roles);
   const setup = await request.post(`${api()}/api/v1/auth/mfa/setup`, authed(u));
   expect(setup.status(), await setup.text()).toBe(200);
   const { secret } = await setup.json();
@@ -70,7 +72,6 @@ async function staffWithMfa(
   });
   expect(enable.status(), await enable.text()).toBe(200);
   const { recoveryCodes } = await enable.json();
-  await grantRoles(u.id, roles);
   return { ...u, recoveryCodes: [...recoveryCodes] };
 }
 
